@@ -31,9 +31,16 @@ export interface ProvenanceManifest {
   concepts: Record<string, ExternalConceptRef>;
 }
 
+/**
+ * IASP terms' permanent IRIs: https://id.linkcite.org/iasp/<slug>. They resolve to each term's page, so
+ * rendered output needs no separate link for them. (Before December 2026 they were urn:iasp:concept:<slug>,
+ * which terminology-mcp keeps as an alias.)
+ */
+export const IASP_TERM_IRI_PREFIX = "https://id.linkcite.org/iasp/";
+
 const KNOWN_SCHEME_URNS: Record<string, string> = {
   "human-work": "urn:quote-mcp:concept:human-work:",
-  iasp: "urn:iasp:concept:",
+  iasp: IASP_TERM_IRI_PREFIX,
   "cc-subjects": "urn:concept-clusters:subject:",
 };
 
@@ -80,12 +87,16 @@ export function terminologyPublicBase(env: NodeJS.ProcessEnv = process.env): str
   return raw.replace(/\/+$/, "");
 }
 
-/** A term's public page under `base`, or undefined when there is no base. */
+/**
+ * A term's public page: for an IASP term its permanent IRI (whatever `base` is); for another scheme's term,
+ * `<base>/api/schemes/<scheme>/slugs/<slug>`, or undefined when there is no base.
+ */
 export function termPageUrl(base: string | null | undefined, scheme: string, slug: string): string | undefined {
+  if (scheme === "iasp") return `${IASP_TERM_IRI_PREFIX}${slug}`;
   return base ? `${base}/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}` : undefined;
 }
 
-/** A term's public page from TERMINOLOGY_PUBLIC_URL in `env`, or undefined when it is not set. */
+/** A term's public page (see termPageUrl), with the base from TERMINOLOGY_PUBLIC_URL in `env`. */
 export function termPublicUrl(scheme: string, slug: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   return termPageUrl(terminologyPublicBase(env), scheme, slug);
 }
