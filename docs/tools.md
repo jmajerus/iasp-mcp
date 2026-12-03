@@ -32,7 +32,7 @@ Every argument is optional, and they combine.
 |---|---|
 | `axis` | `"delivery-role"` (Axis A), `"modifier"` (Axis B), or `"any"`. |
 | `group` | Modifier group slug: `"argument-and-reasoning"`, `"exposition-and-support"`, `"reader-signals-and-stance"`, or `"reader-navigation"`. |
-| `set` | Profile concept set slug: `"core"`, `"delivery-order"`, or `"note-variants"`. When `"delivery-order"` is selected, terms are returned in reading order. |
+| `set` | Profile concept set slug: `"core"`, `"delivery-order"`, or `"note-variants"`. When `"delivery-order"` is selected, terms are returned in its listing order: a convention for listing the roles, not where they occur in a book. |
 | `query` | Case-insensitive substring search across label, alternative labels, Pandoc class notations, and scope note. |
 | `status` | `"active"` (default), `"provisional"`, `"retired"`, or `"any"`. |
 | `include_grouping` | Include axis/group container concepts that have no Pandoc class notation of their own (`true` by default). |

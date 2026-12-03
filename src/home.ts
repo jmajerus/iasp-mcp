@@ -111,7 +111,7 @@ export function homePage(db: DB, params = new URLSearchParams(), showAdmin = tru
 
     <section id="axis-a">
       <h2>Axis A — Delivery Roles</h2>
-      <p class="s">How a passage relates to the surrounding narrative flow. Listed in <code>delivery-order</code> reading order, followed by build extensions.</p>
+      <p class="s">How a passage relates to the surrounding narrative flow. Listed in <code>delivery-order</code> listing order (a convention for listing, not where the roles occur in a book), followed by build extensions.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Slug / Notation</th><th>Role</th><th>Scope Note</th><th>Set</th></tr></thead>

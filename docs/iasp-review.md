@@ -38,6 +38,19 @@ To decide: is any such pairing valid, such as an "appendix chapter"? If so, one 
 
 ## Vocabulary
 
+### How delivery roles are ordered
+
+`delivery-order` lists the Core delivery roles in one sequence. It is labelled a listing order: a convention for listing the roles, not a claim about where they occur in a book. Its roles are really ordered by different things:
+- structural divisions (`series` ⊃ `part` ⊃ `chapter` ⊃ `section`) by nesting;
+- `front-matter`, `endnotes` and `appendix` by position in the book;
+- connective and parallel text (`interlude`, `bridge`, `sidebar`, `note`, `footnote`) by nothing at all.
+
+To decide: keep the single listing order, or model the order properly. Two candidates:
+- an ordered collection of four tier collections, with only the structural tier ordered (plain SKOS);
+- real relations: a nesting property for the structural divisions, and a placement property (front, body, back) matching EPUB's frontmatter, bodymatter and backmatter, which IASP already links to with closeMatch.
+
+Whether the slug `delivery-order` should change too (e.g. to `listing-order`) is undecided. If it changes, iasp-mcp's set slug and docs change with it.
+
 ### Second class tokens
 
 Some terms carry two class tokens:
@@ -63,10 +76,6 @@ To decide: add that wording until the review is done, or leave the description a
 
 ### References to an unpublished source
 
-Two collection descriptions cite "Semantic Vocabulary §6–7", the IASP source text in `iasp_tooling`:
-- `delivery-order` cites §6;
-- `core` cites §6–7.
+The `core` collection's description cites "Semantic Vocabulary §6–7", the IASP source text in `iasp_tooling`. That text isn't published, so readers of id.linkcite.org can't follow the reference. (`delivery-order` cited §6 too; that citation is being dropped with its relabelling.)
 
-That text isn't published, so readers of id.linkcite.org can't follow either reference.
-
-To decide: publish the source text, say what the sections contain instead of citing them, or drop the references.
+To decide: publish the source text, say what the sections contain instead of citing them, or drop the reference.
