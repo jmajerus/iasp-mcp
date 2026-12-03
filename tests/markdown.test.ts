@@ -61,6 +61,22 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     expect(issue).toMatchObject({ severity: "warning", line: 2 });
   });
 
+  it("warns when a block names more than one delivery role, in any order or form", () => {
+    const db = openDb(":memory:");
+    const codesFor = (markdown: string) =>
+      validateMarkdown(db, { markdown }).issues.filter((i) => i.code === "multiple-delivery-roles");
+    for (const fence of ["::: note.sidebar", "::: sidebar.note", "::: {.insight .note .sidebar}"]) {
+      const found = codesFor([fence, "Text.", ":::"].join("\n"));
+      expect(found, fence).toHaveLength(1);
+      expect(found[0]).toMatchObject({ severity: "warning", line: 1 });
+    }
+    expect(codesFor("## Heading {.chapter .appendix}")).toHaveLength(1);
+    // One role, modifiers in any order, or the same role under two of its tokens: no warning.
+    for (const fence of ["::: note.insight", "::: insight.note", "::: {.sidebar .aside .example}"]) {
+      expect(codesFor([fence, "Text.", ":::"].join("\n")), fence).toHaveLength(0);
+    }
+  });
+
   it("wraps files by directory and manages front-matter AI disclosures", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-mcp-test-"));
     try {
