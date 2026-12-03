@@ -2456,8 +2456,8 @@
   "sets": [
     {
       "slug": "delivery-order",
-      "label": "Delivery roles in reading order",
-      "description": "IASP Core delivery roles in the order Semantic Vocabulary §6 lists them: framing, structural divisions from largest to smallest, connective and parallel text, then ancillary material.",
+      "label": "Delivery roles in listing order",
+      "description": "The IASP Core delivery roles in a conventional order for listing them: framing, structural divisions from largest to smallest, connective and parallel text, then ancillary material. The order is for presentation only; it does not say where the roles occur in a book.",
       "owner": "iasp",
       "kind": "profile",
       "ordered": true,

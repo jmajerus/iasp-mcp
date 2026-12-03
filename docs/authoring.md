@@ -15,7 +15,7 @@ Writing `::: note.insight` or `::: {.note .insight}` does not mean "insight is a
 
 ### Axis A — Delivery Roles
 
-Listed in `delivery-order` reading order, followed by build extensions:
+Listed in `delivery-order` listing order (a convention for listing the roles, not where they occur in a book), followed by build extensions:
 
 | Notation | Role | Rendering summary |
 |---|---|---|
