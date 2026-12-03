@@ -97,7 +97,7 @@ function firstString(...values: unknown[]): string | undefined {
 export function ghostPostDetails(
   markdown: string,
   options: { title?: string; slug?: string; excerpt?: string; tags?: string[] } = {},
-): { title: string; slug: string; excerpt?: string; tags: string[]; warnings: string[] } {
+): { title: string; slug: string; excerpt?: string; tags: string[]; setTags: boolean; warnings: string[] } {
   const { data, error } = readFrontMatter(markdown);
   const warnings: string[] = error ? [error] : [];
   const title = firstString(options.title, data.title, leadingTitleH1(markdown));
@@ -111,8 +111,11 @@ export function ghostPostDetails(
     warnings.push(`The excerpt is ${excerpt.length} characters; Ghost allows ${GHOST_EXCERPT_MAX}, so it was cut.`);
     excerpt = `${excerpt.slice(0, GHOST_EXCERPT_MAX - 1).trimEnd()}…`;
   }
-  const tags = [...new Set(options.tags?.length ? options.tags.map((t) => t.trim()).filter(Boolean) : stringList(data.tags))];
-  return { title, slug, ...(excerpt ? { excerpt } : {}), tags, warnings };
+  // Explicit tags (even an empty list, which clears them) win over front matter.
+  const tags = [...new Set(options.tags !== undefined ? options.tags.map((t) => t.trim()).filter(Boolean) : stringList(data.tags))];
+  // Send tags when the caller gave them or the front matter has some; otherwise leave Ghost's alone.
+  const setTags = options.tags !== undefined || tags.length > 0;
+  return { title, slug, ...(excerpt ? { excerpt } : {}), tags, setTags, warnings };
 }
 
 interface GhostPost {
@@ -207,7 +210,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     lexical: lexicalMarkdownDocument(artifact.content),
     // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
     ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),
-    ...(details.tags.length ? { tags: details.tags.map((name) => ({ name })) } : {}),
+    ...(details.setTags ? { tags: details.tags.map((name) => ({ name })) } : {}),
   };
   let saved;
   if (existing) {

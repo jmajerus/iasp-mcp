@@ -137,6 +137,7 @@ describe("publish_to_ghost", () => {
     expect(put.body.posts[0].updated_at).toBe("2026-12-01T00:00:00.000Z");
     expect(put.body.posts[0]).not.toHaveProperty("status");
     expect(put.body.posts[0]).not.toHaveProperty("custom_excerpt"); // Ghost's own excerpt is left alone
+    expect(put.body.posts[0].tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
     expect(result).toMatchObject({
       action: "updated",
       status: "published",
@@ -147,6 +148,16 @@ describe("publish_to_ghost", () => {
         estimatedMinutes: 4,
       },
     });
+  });
+
+  it("clears tags on an explicit empty list, and leaves them alone when none are given", async () => {
+    const existing = { id: "p9", slug: "only-heading", status: "draft", updated_at: "2026-12-01T00:00:00.000Z" };
+    const cleared = stubGhost(existing);
+    await publishToGhost({ markdown: "# Only Heading\n\ntext", tags: [], env: ENV, fetchImpl: cleared.fetchImpl });
+    expect(cleared.calls[1].body.posts[0].tags).toEqual([]);
+    const untouched = stubGhost(existing);
+    await publishToGhost({ markdown: "# Only Heading\n\ntext", env: ENV, fetchImpl: untouched.fetchImpl });
+    expect(untouched.calls[1].body.posts[0]).not.toHaveProperty("tags");
   });
 
   it("explains a redirect from something in front of the Admin API", async () => {

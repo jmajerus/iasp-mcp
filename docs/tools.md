@@ -169,7 +169,7 @@ Renders an article with the `ghost` format and saves it as a Ghost post through 
 | Title | `title`, front-matter `title`, the leading `# Title` heading (which the render leaves out of the body) |
 | Slug | `slug`, front-matter `slug`, the title |
 | Excerpt | `excerpt`, front-matter `summary`, `description` (at most 300 characters) |
-| Tags | `tags`, front-matter `tags` (a list or a comma-separated string) |
+| Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
 The slug is also how a post is found. A new slug creates a post, a draft unless `status` is `published`. A slug Ghost already has replaces that post's body and title, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). An existing post keeps its status unless `status` is given, so re-publishing to a live post changes the live page.
 

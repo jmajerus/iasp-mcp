@@ -266,7 +266,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         title: z.string().optional().describe("Post title (default: front-matter title, then the leading H1)"),
         slug: z.string().optional().describe("Post slug (default: front-matter slug, then made from the title); also how an existing post is found"),
         excerpt: z.string().optional().describe("Custom excerpt, at most 300 characters (default: front-matter summary or description)"),
-        tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags. Omit to use front-matter tags, or to leave an existing post's tags alone"),
+        tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags ([] removes them all). Omit to use front-matter tags, or to leave an existing post's tags alone"),
         status: z
           .enum(["draft", "published"])
           .optional()
@@ -276,7 +276,8 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         bibtex_content: z.string().optional().describe("Optional inline BibTeX; missing cited keys are fetched as render_document does"),
         csl: z.string().optional().describe("Optional .csl citation style"),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      // Destructive: a known slug's body is replaced, and a published post's page changes live.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
     ({ bibtex_content, ...rest }) => runAsync(() => publishToGhost({ ...rest, bibtexContent: bibtex_content })),
   );
