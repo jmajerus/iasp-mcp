@@ -24,7 +24,7 @@
       "notations": [
         {
           "value": "analogy",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -61,7 +61,7 @@
       "notations": [
         {
           "value": "appendix",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -140,7 +140,7 @@
       "notations": [
         {
           "value": "assumption",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -177,7 +177,7 @@
       "notations": [
         {
           "value": "backmatter",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -216,7 +216,7 @@
       "notations": [
         {
           "value": "background",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -253,7 +253,7 @@
       "notations": [
         {
           "value": "breadcrumb",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -290,7 +290,7 @@
       "notations": [
         {
           "value": "bridge",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -333,7 +333,7 @@
       "notations": [
         {
           "value": "callout",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -376,7 +376,7 @@
       "notations": [
         {
           "value": "case-study",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -415,7 +415,7 @@
       "notations": [
         {
           "value": "caution",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -456,7 +456,7 @@
       "notations": [
         {
           "value": "chapter",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -497,7 +497,7 @@
       "notations": [
         {
           "value": "checklist",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -534,7 +534,7 @@
       "notations": [
         {
           "value": "claim",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -571,7 +571,7 @@
       "notations": [
         {
           "value": "closing",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -611,7 +611,7 @@
       "notations": [
         {
           "value": "context",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -648,7 +648,7 @@
       "notations": [
         {
           "value": "contrast",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -687,7 +687,7 @@
       "notations": [
         {
           "value": "counterpoint",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -724,7 +724,7 @@
       "notations": [
         {
           "value": "definition",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -804,7 +804,7 @@
       "notations": [
         {
           "value": "diagnostic",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -843,7 +843,7 @@
       "notations": [
         {
           "value": "disclosure",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -886,11 +886,11 @@
       "notations": [
         {
           "value": "endnotes",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         },
         {
           "value": "footnotes",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -938,7 +938,7 @@
       "notations": [
         {
           "value": "epigraph",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -981,7 +981,7 @@
       "notations": [
         {
           "value": "epigraph-inline",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1015,7 +1015,7 @@
       "notations": [
         {
           "value": "example",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1102,7 +1102,7 @@
       "notations": [
         {
           "value": "footnote",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1148,11 +1148,11 @@
       "notations": [
         {
           "value": "front-matter",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         },
         {
           "value": "frontmatter",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1191,7 +1191,7 @@
       "notations": [
         {
           "value": "gloss",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1228,7 +1228,7 @@
       "notations": [
         {
           "value": "idea",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1265,7 +1265,7 @@
       "notations": [
         {
           "value": "implication",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1297,7 +1297,7 @@
       "notations": [
         {
           "value": "insight",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1336,7 +1336,7 @@
       "notations": [
         {
           "value": "integration",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1373,7 +1373,7 @@
       "notations": [
         {
           "value": "interlude",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1414,7 +1414,7 @@
       "notations": [
         {
           "value": "limitation",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1459,7 +1459,7 @@
       "notations": [
         {
           "value": "insight.major",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1493,7 +1493,7 @@
       "notations": [
         {
           "value": "methodology",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1525,7 +1525,7 @@
       "notations": [
         {
           "value": "misuse",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1600,7 +1600,7 @@
       "notations": [
         {
           "value": "navigation",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1640,7 +1640,7 @@
       "notations": [
         {
           "value": "note",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1677,7 +1677,7 @@
       "notations": [
         {
           "value": "notice",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1718,7 +1718,7 @@
       "notations": [
         {
           "value": "part",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1759,7 +1759,7 @@
       "notations": [
         {
           "value": "prelude",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1796,7 +1796,7 @@
       "notations": [
         {
           "value": "provocation",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1828,7 +1828,7 @@
       "notations": [
         {
           "value": "qualification",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1937,7 +1937,7 @@
       "notations": [
         {
           "value": "reflection",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1978,7 +1978,7 @@
       "notations": [
         {
           "value": "reflexive",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2017,7 +2017,7 @@
       "notations": [
         {
           "value": "responsibility",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2051,7 +2051,7 @@
       "notations": [
         {
           "value": "scope",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2090,7 +2090,7 @@
       "notations": [
         {
           "value": "section",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2122,7 +2122,7 @@
       "notations": [
         {
           "value": "series",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2154,11 +2154,11 @@
       "notations": [
         {
           "value": "sidebar",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         },
         {
           "value": "aside",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2205,7 +2205,7 @@
       "notations": [
         {
           "value": "sidebar-inline",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2239,7 +2239,7 @@
       "notations": [
         {
           "value": "synthesis",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2276,7 +2276,7 @@
       "notations": [
         {
           "value": "thesis",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2313,7 +2313,7 @@
       "notations": [
         {
           "value": "transition",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2350,7 +2350,7 @@
       "notations": [
         {
           "value": "uncertainty",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2382,7 +2382,7 @@
       "notations": [
         {
           "value": "usage",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -2416,7 +2416,7 @@
       "notations": [
         {
           "value": "warning",
-          "datatype": "https://id.linkcite.org/iasp/datatypes/pandoc-class"
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],

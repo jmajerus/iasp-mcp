@@ -39,7 +39,7 @@ describe("terminology-mcp subscriber sync for iasp", () => {
                   scheme: "iasp",
                   slug: "coda",
                   label: "coda",
-                  notations: [{ value: "coda", datatype: "https://id.linkcite.org/iasp/datatypes/pandoc-class" }],
+                  notations: [{ value: "coda", datatype: "https://id.linkcite.org/iasp/datatypes/class-token" }],
                   scopeNote: "A concluding thematic passage.",
                   status: "provisional",
                   broader: [baseTerm.id],

@@ -5,7 +5,7 @@
 #
 # The scheme's live copy is terminology-mcp's "iasp" scheme; its public, permanent IRIs are under
 # https://id.linkcite.org/iasp/ (terms /iasp/<slug>, the scheme /iasp/scheme, sets /iasp/collections/<slug>,
-# the notation datatype /iasp/datatypes/pandoc-class).
+# the notation datatype /iasp/datatypes/class-token).
 # Terms imported before December 2026 had urn:iasp:concept:<slug>, which terminology-mcp keeps as an alias.
 #
 # Import into terminology-mcp with "Import SKOS…" (Turtle file), scheme ID `iasp`,
@@ -18,8 +18,9 @@
 #   "reader navigation" group for build-supported note variants that fit none of them.
 # - broader/narrower here classifies terms *within an axis*. It does not model
 #   composition: `note.insight` is a note functioning as an insight, not a subtype.
-# - Each term's skos:notation is the Pandoc class token authors write
-#   (datatype <https://id.linkcite.org/iasp/datatypes/pandoc-class>).
+# - Each term's skos:notation is the class token authors write on a block or heading (a Pandoc
+#   fenced div, an HTML class attribute, …)
+#   (datatype <https://id.linkcite.org/iasp/datatypes/class-token>).
 # - Provenance (Core vs. build extension) is carried by the collections, not the tree.
 # - External mappings are skos:closeMatch only: IASP names intent, while EPUB / DPUB-ARIA
 #   name structure, so none of them is an exact match.
@@ -61,7 +62,7 @@ iasp:delivery-role a skos:Concept ;
 iasp:front-matter a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "front-matter" ; skos:altLabel "frontmatter" ;
-    skos:notation "front-matter"^^cls:pandoc-class, "frontmatter"^^cls:pandoc-class ;
+    skos:notation "front-matter"^^cls:class-token, "frontmatter"^^cls:class-token ;
     skos:scopeNote "Material framing the work (preface, introduction, etc.)." ;
     skos:closeMatch ssv:frontmatter ;
     term:slug "front-matter" ; term:status "active" .
@@ -69,14 +70,14 @@ iasp:front-matter a skos:Concept ;
 iasp:series a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "series" ;
-    skos:notation "series"^^cls:pandoc-class ;
+    skos:notation "series"^^cls:class-token ;
     skos:scopeNote "Optional super-division above parts; use only if helpful. Naming is configurable (see Part Naming)." ;
     term:slug "series" ; term:status "active" .
 
 iasp:part a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "part" ;
-    skos:notation "part"^^cls:pandoc-class ;
+    skos:notation "part"^^cls:class-token ;
     skos:scopeNote "Major thematic division." ;
     skos:closeMatch ssv:part, dpub:doc-part ;
     term:slug "part" ; term:status "active" .
@@ -84,7 +85,7 @@ iasp:part a skos:Concept ;
 iasp:chapter a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "chapter" ;
-    skos:notation "chapter"^^cls:pandoc-class ;
+    skos:notation "chapter"^^cls:class-token ;
     skos:scopeNote "Primary unit of argument." ;
     skos:closeMatch ssv:chapter, dpub:doc-chapter ;
     term:slug "chapter" ; term:status "active" .
@@ -92,14 +93,14 @@ iasp:chapter a skos:Concept ;
 iasp:section a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "section" ;
-    skos:notation "section"^^cls:pandoc-class ;
+    skos:notation "section"^^cls:class-token ;
     skos:scopeNote "Subdivision within a chapter." ;
     term:slug "section" ; term:status "active" .
 
 iasp:interlude a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "interlude" ;
-    skos:notation "interlude"^^cls:pandoc-class ;
+    skos:notation "interlude"^^cls:class-token ;
     skos:scopeNote "Intentional pause or tonal shift." ;
     skos:related iasp:bridge ;
     term:slug "interlude" ; term:status "active" .
@@ -107,7 +108,7 @@ iasp:interlude a skos:Concept ;
 iasp:bridge a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "bridge" ; skos:altLabel "bridgehead" ;
-    skos:notation "bridge"^^cls:pandoc-class ;
+    skos:notation "bridge"^^cls:class-token ;
     skos:scopeNote "Transitional connective text. Also used as a note variant (note.bridge, lavender badge) to stitch concepts together inside a chapter or appendix. In builds a bridge maps to ARIA role complementary and accepts .pre-pagebreak / .post-pagebreak." ;
     skos:related iasp:transition ;
     term:slug "bridge" ; term:status "active" .
@@ -115,7 +116,7 @@ iasp:bridge a skos:Concept ;
 iasp:sidebar a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "sidebar" ; skos:altLabel "aside", "sidebar-block" ;
-    skos:notation "sidebar"^^cls:pandoc-class, "aside"^^cls:pandoc-class ;
+    skos:notation "sidebar"^^cls:class-token, "aside"^^cls:class-token ;
     skos:scopeNote "Optional digression or parallel track. Common compositions: sidebar.example, sidebar.background. Builds map it to epub:type aside and ARIA role complementary; .sidebar-block gives the full-width badge form." ;
     skos:closeMatch aria:complementary ;
     term:slug "sidebar" ; term:status "active" .
@@ -123,14 +124,14 @@ iasp:sidebar a skos:Concept ;
 iasp:sidebar-inline a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:sidebar ;
     skos:prefLabel "sidebar-inline" ; skos:altLabel "inline sidebar" ;
-    skos:notation "sidebar-inline"^^cls:pandoc-class ;
+    skos:notation "sidebar-inline"^^cls:class-token ;
     skos:scopeNote "Build extension. A sidebar that sits inside the prose, with a glyph on its first line rather than a badge header." ;
     term:slug "sidebar-inline" ; term:status "active" .
 
 iasp:callout a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "callout" ; skos:altLabel "margin note" ;
-    skos:notation "callout"^^cls:pandoc-class ;
+    skos:notation "callout"^^cls:class-token ;
     skos:scopeNote "Build extension. A short aside lifted out of the flow with a light border-left treatment." ;
     skos:related iasp:note, iasp:sidebar ;
     term:slug "callout" ; term:status "active" .
@@ -138,14 +139,14 @@ iasp:callout a skos:Concept ;
 iasp:note a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "note" ;
-    skos:notation "note"^^cls:pandoc-class ;
+    skos:notation "note"^^cls:class-token ;
     skos:scopeNote "Ancillary content tied to a point, but not necessarily a formal footnote. The most-composed role: the build recognises a fixed set of note variants (see the 'Note variants' collection), each with its own box style, written note.<variant>." ;
     term:slug "note" ; term:status "active" .
 
 iasp:footnote a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "footnote" ;
-    skos:notation "footnote"^^cls:pandoc-class ;
+    skos:notation "footnote"^^cls:class-token ;
     skos:scopeNote "Localized ancillary content. Example composition: footnote.counterpoint." ;
     skos:closeMatch ssv:footnote, dpub:doc-footnote ;
     skos:related iasp:endnotes ;
@@ -154,7 +155,7 @@ iasp:footnote a skos:Concept ;
 iasp:endnotes a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "endnotes" ; skos:altLabel "footnotes" ;
-    skos:notation "endnotes"^^cls:pandoc-class, "footnotes"^^cls:pandoc-class ;
+    skos:notation "endnotes"^^cls:class-token, "footnotes"^^cls:class-token ;
     skos:scopeNote "Deferred ancillary content. The build's 'footnotes' class maps to doc-endnotes." ;
     skos:closeMatch ssv:endnotes, dpub:doc-endnotes ;
     term:slug "endnotes" ; term:status "active" .
@@ -162,7 +163,7 @@ iasp:endnotes a skos:Concept ;
 iasp:epigraph a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "epigraph" ;
-    skos:notation "epigraph"^^cls:pandoc-class ;
+    skos:notation "epigraph"^^cls:class-token ;
     skos:scopeNote "Build extension. A quotation set at the head of a part, chapter or section." ;
     skos:closeMatch ssv:epigraph, dpub:doc-epigraph ;
     term:slug "epigraph" ; term:status "active" .
@@ -170,14 +171,14 @@ iasp:epigraph a skos:Concept ;
 iasp:epigraph-inline a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:epigraph ;
     skos:prefLabel "epigraph-inline" ; skos:altLabel "inline epigraph" ;
-    skos:notation "epigraph-inline"^^cls:pandoc-class ;
+    skos:notation "epigraph-inline"^^cls:class-token ;
     skos:scopeNote "Build extension. An epigraph set within the running text rather than as a heading block." ;
     term:slug "epigraph-inline" ; term:status "active" .
 
 iasp:appendix a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "appendix" ;
-    skos:notation "appendix"^^cls:pandoc-class ;
+    skos:notation "appendix"^^cls:class-token ;
     skos:scopeNote "Material outside the main narrative flow." ;
     skos:closeMatch ssv:appendix, dpub:doc-appendix ;
     term:slug "appendix" ; term:status "active" .
@@ -185,7 +186,7 @@ iasp:appendix a skos:Concept ;
 iasp:back-matter a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:delivery-role ;
     skos:prefLabel "back-matter" ; skos:altLabel "backmatter" ;
-    skos:notation "backmatter"^^cls:pandoc-class ;
+    skos:notation "backmatter"^^cls:class-token ;
     skos:scopeNote "Build extension. Material closing the work after the main narrative (bibliography, index, colophon, etc.); counterpart to front-matter." ;
     skos:closeMatch ssv:backmatter ;
     term:slug "back-matter" ; term:status "active" .
@@ -212,67 +213,67 @@ iasp:argument-and-reasoning a skos:Concept ;
 
 iasp:thesis a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "thesis" ; skos:notation "thesis"^^cls:pandoc-class ;
+    skos:prefLabel "thesis" ; skos:notation "thesis"^^cls:class-token ;
     skos:scopeNote "Central claim. Example: section.thesis, to mark a major move." ;
     skos:related iasp:claim ;
     term:slug "thesis" ; term:status "active" .
 
 iasp:claim a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "claim" ; skos:notation "claim"^^cls:pandoc-class ;
+    skos:prefLabel "claim" ; skos:notation "claim"^^cls:class-token ;
     skos:scopeNote "Supporting assertion." ;
     term:slug "claim" ; term:status "active" .
 
 iasp:counterpoint a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "counterpoint" ; skos:notation "counterpoint"^^cls:pandoc-class ;
+    skos:prefLabel "counterpoint" ; skos:notation "counterpoint"^^cls:class-token ;
     skos:scopeNote "Alternative or opposing view." ;
     skos:related iasp:contrast ;
     term:slug "counterpoint" ; term:status "active" .
 
 iasp:qualification a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "qualification" ; skos:notation "qualification"^^cls:pandoc-class ;
+    skos:prefLabel "qualification" ; skos:notation "qualification"^^cls:class-token ;
     skos:scopeNote "Limitation or nuance." ;
     skos:related iasp:limitation ;
     term:slug "qualification" ; term:status "active" .
 
 iasp:implication a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "implication" ; skos:notation "implication"^^cls:pandoc-class ;
+    skos:prefLabel "implication" ; skos:notation "implication"^^cls:class-token ;
     skos:scopeNote "Consequence of an argument." ;
     term:slug "implication" ; term:status "active" .
 
 iasp:synthesis a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "synthesis" ; skos:notation "synthesis"^^cls:pandoc-class ;
+    skos:prefLabel "synthesis" ; skos:notation "synthesis"^^cls:class-token ;
     skos:scopeNote "Integration of ideas. As a note variant (note.synthesis, green ⊕ badge): a block that integrates multiple strands into a single takeaway." ;
     skos:related iasp:integration ;
     term:slug "synthesis" ; term:status "active" .
 
 iasp:integration a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "integration" ; skos:notation "integration"^^cls:pandoc-class ;
+    skos:prefLabel "integration" ; skos:notation "integration"^^cls:class-token ;
     skos:scopeNote "Build extension (note.integration, teal ∞ badge). Guidance on integrating or synthesising across frameworks." ;
     term:slug "integration" ; term:status "active" .
 
 iasp:contrast a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
     skos:prefLabel "contrast" ; skos:altLabel "compare/contrast" ;
-    skos:notation "contrast"^^cls:pandoc-class ;
+    skos:notation "contrast"^^cls:class-token ;
     skos:scopeNote "Build extension (note.contrast, inline ⇆ glyph). A short compare/contrast clarification between frameworks." ;
     term:slug "contrast" ; term:status "active" .
 
 iasp:reflection a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "reflection" ; skos:notation "reflection"^^cls:pandoc-class ;
+    skos:prefLabel "reflection" ; skos:notation "reflection"^^cls:class-token ;
     skos:scopeNote "Interpretive or contemplative pause. Example: bridge.reflection." ;
     skos:related iasp:reflexive, iasp:interlude ;
     term:slug "reflection" ; term:status "active" .
 
 iasp:provocation a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:argument-and-reasoning ;
-    skos:prefLabel "provocation" ; skos:notation "provocation"^^cls:pandoc-class ;
+    skos:prefLabel "provocation" ; skos:notation "provocation"^^cls:class-token ;
     skos:scopeNote "Intentionally unsettling prompt." ;
     term:slug "provocation" ; term:status "active" .
 
@@ -286,7 +287,7 @@ iasp:exposition-and-support a skos:Concept ;
 
 iasp:example a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "example" ; skos:notation "example"^^cls:pandoc-class ;
+    skos:prefLabel "example" ; skos:notation "example"^^cls:class-token ;
     skos:scopeNote "Concrete illustration. Also usable alone as a block (::: example, blue accent frame). Example composition: sidebar.example." ;
     skos:closeMatch dpub:doc-example ;
     skos:related iasp:case-study, iasp:analogy ;
@@ -295,45 +296,45 @@ iasp:example a skos:Concept ;
 iasp:case-study a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
     skos:prefLabel "case-study" ; skos:altLabel "case study" ;
-    skos:notation "case-study"^^cls:pandoc-class ;
+    skos:notation "case-study"^^cls:class-token ;
     skos:scopeNote "Extended real-world instance." ;
     term:slug "case-study" ; term:status "active" .
 
 iasp:background a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "background" ; skos:notation "background"^^cls:pandoc-class ;
+    skos:prefLabel "background" ; skos:notation "background"^^cls:class-token ;
     skos:scopeNote "Contextual grounding. Example composition: sidebar.background." ;
     skos:related iasp:context ;
     term:slug "background" ; term:status "active" .
 
 iasp:context a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "context" ; skos:notation "context"^^cls:pandoc-class ;
+    skos:prefLabel "context" ; skos:notation "context"^^cls:class-token ;
     skos:scopeNote "Build extension (note.context, warm slate ◉ badge). Contextual framing that sets the scene or establishes background." ;
     term:slug "context" ; term:status "active" .
 
 iasp:definition a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "definition" ; skos:notation "definition"^^cls:pandoc-class ;
+    skos:prefLabel "definition" ; skos:notation "definition"^^cls:class-token ;
     skos:scopeNote "Clarification of a term. Also usable alone as a block (::: definition, green glossary frame). Example composition: note.definition." ;
     skos:related iasp:gloss ;
     term:slug "definition" ; term:status "active" .
 
 iasp:gloss a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "gloss" ; skos:notation "gloss"^^cls:pandoc-class ;
+    skos:prefLabel "gloss" ; skos:notation "gloss"^^cls:class-token ;
     skos:scopeNote "Brief explanatory note." ;
     term:slug "gloss" ; term:status "active" .
 
 iasp:analogy a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "analogy" ; skos:notation "analogy"^^cls:pandoc-class ;
+    skos:prefLabel "analogy" ; skos:notation "analogy"^^cls:class-token ;
     skos:scopeNote "Comparative explanation." ;
     term:slug "analogy" ; term:status "active" .
 
 iasp:insight a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "insight" ; skos:notation "insight"^^cls:pandoc-class ;
+    skos:prefLabel "insight" ; skos:notation "insight"^^cls:class-token ;
     skos:scopeNote "Moment of realization or reframing. As a note variant (note.insight) it renders with an asterism row." ;
     skos:related iasp:idea ;
     term:slug "insight" ; term:status "active" .
@@ -341,40 +342,40 @@ iasp:insight a skos:Concept ;
 iasp:insight-major a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:insight ;
     skos:prefLabel "major insight" ; skos:altLabel "insight.major" ;
-    skos:notation "insight.major"^^cls:pandoc-class ;
+    skos:notation "insight.major"^^cls:class-token ;
     skos:scopeNote "Build extension (note.insight.major, badge strip). An insight given more weight than the asterism form." ;
     term:slug "insight-major" ; term:status "active" .
 
 iasp:idea a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "idea" ; skos:notation "idea"^^cls:pandoc-class ;
+    skos:prefLabel "idea" ; skos:notation "idea"^^cls:class-token ;
     skos:scopeNote "Build extension (note.idea, inline 💡 glyph). A suggestion or generative thought offered in passing." ;
     term:slug "idea" ; term:status "active" .
 
 iasp:usage a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
     skos:prefLabel "usage" ; skos:altLabel "how to apply this" ;
-    skos:notation "usage"^^cls:pandoc-class ;
+    skos:notation "usage"^^cls:class-token ;
     skos:scopeNote "Build extension (note.usage, steel-blue ⚙ badge). Guidance on how to apply a framework or idea." ;
     term:slug "usage" ; term:status "active" .
 
 iasp:methodology a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "methodology" ; skos:notation "methodology"^^cls:pandoc-class ;
+    skos:prefLabel "methodology" ; skos:notation "methodology"^^cls:class-token ;
     skos:scopeNote "Build extension (note.methodology, indigo ⊢ badge). Explains how the analysis is conducted." ;
     term:slug "methodology" ; term:status "active" .
 
 iasp:diagnostic a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
     skos:prefLabel "diagnostic" ; skos:altLabel "diagnostic note" ;
-    skos:notation "diagnostic"^^cls:pandoc-class ;
+    skos:notation "diagnostic"^^cls:class-token ;
     skos:scopeNote "Build extension (note.diagnostic, blue 🔍 badge). Pattern-recognition checklists and diagnostic callouts." ;
     skos:related iasp:checklist ;
     term:slug "diagnostic" ; term:status "active" .
 
 iasp:checklist a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:exposition-and-support ;
-    skos:prefLabel "checklist" ; skos:notation "checklist"^^cls:pandoc-class ;
+    skos:prefLabel "checklist" ; skos:notation "checklist"^^cls:class-token ;
     skos:scopeNote "Build extension (note.checklist, teal ☐ badge). Indicative checklists, verification criteria or structured evidence markers." ;
     term:slug "checklist" ; term:status "active" .
 
@@ -388,21 +389,21 @@ iasp:reader-signals-and-stance a skos:Concept ;
 
 iasp:warning a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "warning" ; skos:notation "warning"^^cls:pandoc-class ;
+    skos:prefLabel "warning" ; skos:notation "warning"^^cls:class-token ;
     skos:scopeNote "Risk, harm or moral alert. As a note variant (note.warning) it renders with a warning badge." ;
     skos:related iasp:caution, iasp:misuse ;
     term:slug "warning" ; term:status "active" .
 
 iasp:notice a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "notice" ; skos:notation "notice"^^cls:pandoc-class ;
+    skos:prefLabel "notice" ; skos:notation "notice"^^cls:class-token ;
     skos:scopeNote "Important framing information." ;
     skos:closeMatch ssv:notice, dpub:doc-notice ;
     term:slug "notice" ; term:status "active" .
 
 iasp:caution a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "caution" ; skos:notation "caution"^^cls:pandoc-class ;
+    skos:prefLabel "caution" ; skos:notation "caution"^^cls:class-token ;
     skos:scopeNote "Advice against overreach." ;
     skos:related iasp:misuse ;
     term:slug "caution" ; term:status "active" .
@@ -410,20 +411,20 @@ iasp:caution a skos:Concept ;
 iasp:misuse a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
     skos:prefLabel "misuse" ; skos:altLabel "don't weaponize this" ;
-    skos:notation "misuse"^^cls:pandoc-class ;
+    skos:notation "misuse"^^cls:class-token ;
     skos:scopeNote "Build extension (note.misuse, red ✕ badge). Flags common misreadings or warns against weaponizing a framework." ;
     term:slug "misuse" ; term:status "active" .
 
 iasp:assumption a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "assumption" ; skos:notation "assumption"^^cls:pandoc-class ;
+    skos:prefLabel "assumption" ; skos:notation "assumption"^^cls:class-token ;
     skos:scopeNote "Declared premise." ;
     skos:related iasp:disclosure ;
     term:slug "assumption" ; term:status "active" .
 
 iasp:limitation a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "limitation" ; skos:notation "limitation"^^cls:pandoc-class ;
+    skos:prefLabel "limitation" ; skos:notation "limitation"^^cls:class-token ;
     skos:scopeNote "Known constraint." ;
     skos:related iasp:scope, iasp:disclosure ;
     term:slug "limitation" ; term:status "active" .
@@ -431,34 +432,34 @@ iasp:limitation a skos:Concept ;
 iasp:scope a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
     skos:prefLabel "scope" ; skos:altLabel "scope note" ;
-    skos:notation "scope"^^cls:pandoc-class ;
+    skos:notation "scope"^^cls:class-token ;
     skos:scopeNote "Build extension (note.scope, warm copper ◎ badge). Delimits boundaries, applicability or evidentiary thresholds." ;
     term:slug "scope" ; term:status "active" .
 
 iasp:uncertainty a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
-    skos:prefLabel "uncertainty" ; skos:notation "uncertainty"^^cls:pandoc-class ;
+    skos:prefLabel "uncertainty" ; skos:notation "uncertainty"^^cls:class-token ;
     skos:scopeNote "Epistemic humility." ;
     term:slug "uncertainty" ; term:status "active" .
 
 iasp:disclosure a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
     skos:prefLabel "disclosure" ; skos:altLabel "transparency note" ;
-    skos:notation "disclosure"^^cls:pandoc-class ;
+    skos:notation "disclosure"^^cls:class-token ;
     skos:scopeNote "Build extension (note.disclosure, violet ◊ badge). Transparency notes: assumptions, limits, or what is being disclosed." ;
     term:slug "disclosure" ; term:status "active" .
 
 iasp:responsibility a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
     skos:prefLabel "responsibility" ; skos:altLabel "accountability" ;
-    skos:notation "responsibility"^^cls:pandoc-class ;
+    skos:notation "responsibility"^^cls:class-token ;
     skos:scopeNote "Build extension (note.responsibility, amber ⚖ badge). Responsibility or accountability framing." ;
     term:slug "responsibility" ; term:status "active" .
 
 iasp:reflexive a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-signals-and-stance ;
     skos:prefLabel "reflexive" ; skos:altLabel "self-scrutiny" ;
-    skos:notation "reflexive"^^cls:pandoc-class ;
+    skos:notation "reflexive"^^cls:class-token ;
     skos:scopeNote "Build extension (note.reflexive, slate ⟲ badge). Reflexive cautions: the author or reader turning the analysis on themselves." ;
     term:slug "reflexive" ; term:status "active" .
 
@@ -472,7 +473,7 @@ iasp:reader-navigation a skos:Concept ;
 
 iasp:breadcrumb a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-navigation ;
-    skos:prefLabel "breadcrumb" ; skos:notation "breadcrumb"^^cls:pandoc-class ;
+    skos:prefLabel "breadcrumb" ; skos:notation "breadcrumb"^^cls:class-token ;
     skos:scopeNote "Pointer back to where an idea was introduced or forward to where it continues. note.breadcrumb (named as a common pattern in IASP Core) renders with a directional chevron; add .badge for the BREADCRUMB label." ;
     skos:related iasp:navigation ;
     term:slug "breadcrumb" ; term:status "active" .
@@ -480,19 +481,19 @@ iasp:breadcrumb a skos:Concept ;
 iasp:navigation a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-navigation ;
     skos:prefLabel "navigation" ; skos:altLabel "orientation", "reader navigation note" ;
-    skos:notation "navigation"^^cls:pandoc-class ;
+    skos:notation "navigation"^^cls:class-token ;
     skos:scopeNote "Build extension (note.navigation, teal ⇢ badge). Reader-navigation breadcrumbs and orientation guides (also supports note.orientation as an alias)." ;
     term:slug "navigation" ; term:status "active" .
 
 iasp:transition a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-navigation ;
-    skos:prefLabel "transition" ; skos:notation "transition"^^cls:pandoc-class ;
+    skos:prefLabel "transition" ; skos:notation "transition"^^cls:class-token ;
     skos:scopeNote "Build extension (note.transition, inline ⇥ glyph). Hand-off moments, scene shifts or narrative pivots." ;
     term:slug "transition" ; term:status "active" .
 
 iasp:prelude a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-navigation ;
-    skos:prefLabel "prelude" ; skos:notation "prelude"^^cls:pandoc-class ;
+    skos:prefLabel "prelude" ; skos:notation "prelude"^^cls:class-token ;
     skos:scopeNote "Build extension (note.prelude). An opening note that prepares the reader for what follows." ;
     term:opposite iasp:closing ;
     term:slug "prelude" ; term:status "active" .
@@ -500,7 +501,7 @@ iasp:prelude a skos:Concept ;
 iasp:closing a skos:Concept ;
     skos:inScheme <https://id.linkcite.org/iasp/scheme> ; skos:broader iasp:reader-navigation ;
     skos:prefLabel "closing" ; skos:altLabel "closing note", "endcap" ;
-    skos:notation "closing"^^cls:pandoc-class ;
+    skos:notation "closing"^^cls:class-token ;
     skos:scopeNote "Build extension (note.closing, muted ∎ badge). Closing-note and endcap reflections." ;
     term:slug "closing" ; term:status "active" .
 
