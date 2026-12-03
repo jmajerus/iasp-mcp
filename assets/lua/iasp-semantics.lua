@@ -1134,7 +1134,13 @@ local IASP_MODIFIER_SLUG_MAP = {
 }
 
 local IASP_CONCEPT_URN_PREFIX = "urn:iasp:concept:"
-local IASP_PUBLIC_TERM_PREFIX = "https://vocabulary.majerus.us/api/schemes/iasp/slugs/"
+-- Public term pages come from the `iasp-term-base` metadata (render.ts passes TERMINOLOGY_PUBLIC_URL);
+-- without it, the data-iasp-terms / data-concept-terms links are left out.
+local function term_public_url(scheme, slug)
+  local base = meta_value("iasp-term-base")
+  if not base or base == "" then return nil end
+  return (base:gsub("/+$", "")) .. "/api/schemes/" .. scheme .. "/slugs/" .. slug
+end
 local SKOS_VOCAB_URI = "http://www.w3.org/2004/02/skos/core#"
 
 local provenance_manifest_cache = nil
@@ -1193,7 +1199,7 @@ local function resolve_external_concept_info(raw_token)
       scheme = entry.scheme or scheme,
       slug = entry.slug or slug,
       uri = entry.uri or ("urn:quote-mcp:concept:" .. scheme .. ":" .. slug),
-      publicUrl = entry.publicUrl or ("https://vocabulary.majerus.us/api/schemes/" .. scheme .. "/slugs/" .. slug),
+      publicUrl = entry.publicUrl or term_public_url(scheme, slug),
     }
   end
   local urn_prefix = "urn:terminology-mcp:concept:" .. scheme .. ":"
@@ -1207,7 +1213,7 @@ local function resolve_external_concept_info(raw_token)
     scheme = scheme,
     slug = slug,
     uri = urn_prefix .. slug,
-    publicUrl = "https://vocabulary.majerus.us/api/schemes/" .. scheme .. "/slugs/" .. slug,
+    publicUrl = term_public_url(scheme, slug),
   }
 end
 
@@ -1286,14 +1292,14 @@ local function apply_external_concept_attributes(attr, concept_tokens, quote_inf
     if info then
       table.insert(resolved_raw, info.raw)
       table.insert(resolved_uris, info.uri)
-      table.insert(resolved_terms, info.publicUrl)
+      if info.publicUrl then table.insert(resolved_terms, info.publicUrl) end
     end
   end
 
   if #resolved_raw > 0 then
     attr["data-concepts"] = table.concat(resolved_raw, " ")
     attr["data-concept-uris"] = table.concat(resolved_uris, " ")
-    attr["data-concept-terms"] = table.concat(resolved_terms, " ")
+    if #resolved_terms > 0 then attr["data-concept-terms"] = table.concat(resolved_terms, " ") end
     if FORMAT and FORMAT:match("html") and not FORMAT:match("epub") then
       if not attr["about"] then
         attr["about"] = table.concat(resolved_uris, " ")
@@ -1468,7 +1474,8 @@ local function assign_skos_annotations(el)
   local public_urls = {}
   for _, slug in ipairs(concept_slugs) do
     table.insert(concept_urns, IASP_CONCEPT_URN_PREFIX .. slug)
-    table.insert(public_urls, IASP_PUBLIC_TERM_PREFIX .. slug)
+    local public_url = term_public_url("iasp", slug)
+    if public_url then table.insert(public_urls, public_url) end
   end
 
   el.attributes = el.attributes or {}

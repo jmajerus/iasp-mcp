@@ -6,7 +6,13 @@ import { type BibliographyReport, bibliographyFileKeys, bibtexKeys, fetchBibliog
 import { citedKeys, resolveCitations } from "./citeproc.js";
 import { resolveAiDisclosure } from "./ai-credit.js";
 import { type AiDisclosureMetadata, extractFrontmatter, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
-import { buildProvenanceManifest, fetchQuotes, type ProvenanceManifest, scanMarkdownProvenanceSeeds } from "./provenance.js";
+import {
+  buildProvenanceManifest,
+  fetchQuotes,
+  type ProvenanceManifest,
+  scanMarkdownProvenanceSeeds,
+  terminologyPublicBase,
+} from "./provenance.js";
 import { checkQuotes } from "./quote-check.js";
 import { ToolError } from "./queries.js";
 
@@ -412,6 +418,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         "-M",
         `title=${docTitle}`,
       ];
+      const termBase = terminologyPublicBase();
+      if (termBase) args.push("-M", `iasp-term-base=${termBase}`);
       if (tempProvenancePath) {
         args.push("-M", `provenance-manifest=${tempProvenancePath}`);
       }

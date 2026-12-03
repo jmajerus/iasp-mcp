@@ -9,6 +9,7 @@ import {
   type ProvenanceManifest,
   type QuoteProvenance,
   parseConceptToken,
+  termPublicUrl,
   parseQuoteMarkerComment,
   splitConceptList,
 } from "./provenance.js";
@@ -371,11 +372,11 @@ export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {
 
   const rawList = resolved.map((r) => r.raw).join(" ");
   const uriList = resolved.map((r) => r.uri).join(" ");
-  const termList = resolved.map((r) => r.publicUrl).join(" ");
+  const termList = resolved.map((r) => r.publicUrl).filter(Boolean).join(" ");
   parts.push(`about="${uriList}"`);
   parts.push(`data-concepts="${rawList}"`);
   parts.push(`data-concept-uris="${uriList}"`);
-  parts.push(`data-concept-terms="${termList}"`);
+  if (termList) parts.push(`data-concept-terms="${termList}"`);
   return parts;
 }
 
@@ -417,7 +418,7 @@ export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockPr
   }
 
   const urns = conceptSlugs.map((s) => `urn:iasp:concept:${s}`);
-  const termUrls = conceptSlugs.map((s) => `https://vocabulary.majerus.us/api/schemes/iasp/slugs/${s}`);
+  const termUrls = conceptSlugs.map((s) => termPublicUrl("iasp", s)).filter((u): u is string => Boolean(u));
   const primaryUrn = urns[urns.length - 1];
 
   const parts = [
@@ -429,7 +430,7 @@ export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockPr
   if (deliverySlug) parts.push(`data-iasp-delivery="${deliverySlug}"`);
   if (modifierSlugs.length) parts.push(`data-iasp-modifiers="${modifierSlugs.join(" ")}"`);
   parts.push(`data-iasp-concepts="${urns.join(" ")}"`);
-  parts.push(`data-iasp-terms="${termUrls.join(" ")}"`);
+  if (termUrls.length) parts.push(`data-iasp-terms="${termUrls.join(" ")}"`);
   parts.push(...extParts);
   return parts.join(" ");
 }

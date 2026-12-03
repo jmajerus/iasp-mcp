@@ -12,7 +12,8 @@ export interface ExternalConceptRef {
   label?: string;
   id?: string;
   uri: string;
-  publicUrl: string;
+  /** The term's public page; absent when TERMINOLOGY_PUBLIC_URL is not set. */
+  publicUrl?: string;
   status?: string;
 }
 
@@ -68,6 +69,28 @@ export function splitConceptList(raw: string | undefined, defaultScheme = "human
   return results;
 }
 
+/**
+ * Public base of the terminology server's term pages (TERMINOLOGY_PUBLIC_URL, e.g.
+ * https://vocabulary.example.org), or undefined when unset or `off`. Rendered output links each
+ * concept to `<base>/api/schemes/<scheme>/slugs/<slug>`; without a base those links are left out.
+ */
+export function terminologyPublicBase(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.TERMINOLOGY_PUBLIC_URL?.trim();
+  if (!raw || raw.toLowerCase() === "off") return undefined;
+  return raw.replace(/\/+$/, "");
+}
+
+/** A term's public page, or undefined when no public base is configured. */
+export function termPublicUrl(scheme: string, slug: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const base = terminologyPublicBase(env);
+  return base ? `${base}/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}` : undefined;
+}
+
+function optionalPublicUrl(scheme: string, slug: string): { publicUrl?: string } {
+  const publicUrl = termPublicUrl(scheme, slug);
+  return publicUrl ? { publicUrl } : {};
+}
+
 export function defaultConceptRef(scheme: string, slug: string): ExternalConceptRef {
   const urnPrefix = KNOWN_SCHEME_URNS[scheme] ?? `urn:terminology-mcp:concept:${scheme}:`;
   return {
@@ -75,7 +98,7 @@ export function defaultConceptRef(scheme: string, slug: string): ExternalConcept
     scheme,
     slug,
     uri: `${urnPrefix}${slug}`,
-    publicUrl: `https://vocabulary.majerus.us/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}`,
+    ...optionalPublicUrl(scheme, slug),
   };
 }
 
@@ -325,7 +348,7 @@ async function resolveTermFromTerminology(
       ...(term.label ? { label: term.label } : {}),
       ...(term.id ? { id: term.id } : {}),
       uri,
-      publicUrl: `https://vocabulary.majerus.us/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(resolvedSlug)}`,
+      ...optionalPublicUrl(scheme, resolvedSlug),
       ...(term.status ? { status: term.status } : {}),
     };
   } catch {

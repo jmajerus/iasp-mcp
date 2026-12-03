@@ -15,6 +15,7 @@ const HOST = process.env.IASP_DEPLOY_HOST ?? `${defaultUser}@${defaultHost}`;
 const ASKPASS = path.join(root, "tools", "askpass.mjs");
 const ENV_NAMES = [
   "TERMINOLOGY_BASE",
+  "TERMINOLOGY_PUBLIC_URL",
   "QUOTE_BASE",
   "HOLDINGS_BASE",
   "CORPUS_BASE",
