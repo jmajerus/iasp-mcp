@@ -31,9 +31,16 @@ export interface ProvenanceManifest {
   concepts: Record<string, ExternalConceptRef>;
 }
 
+/**
+ * IASP terms' permanent IRIs: https://id.linkcite.org/iasp/<slug>. They resolve to each term's page, so
+ * rendered output needs no separate link for them. (Before December 2026 they were urn:iasp:concept:<slug>,
+ * which terminology-mcp keeps as an alias.)
+ */
+export const IASP_TERM_IRI_PREFIX = "https://id.linkcite.org/iasp/";
+
 const KNOWN_SCHEME_URNS: Record<string, string> = {
   "human-work": "urn:quote-mcp:concept:human-work:",
-  iasp: "urn:iasp:concept:",
+  iasp: IASP_TERM_IRI_PREFIX,
   "cc-subjects": "urn:concept-clusters:subject:",
 };
 
@@ -91,7 +98,8 @@ export function termPublicUrl(scheme: string, slug: string, env: NodeJS.ProcessE
 }
 
 function optionalPublicUrl(base: string | null | undefined, scheme: string, slug: string): { publicUrl?: string } {
-  const publicUrl = termPageUrl(base, scheme, slug);
+  // An IASP term's IRI is its public page.
+  const publicUrl = scheme === "iasp" ? `${IASP_TERM_IRI_PREFIX}${slug}` : termPageUrl(base, scheme, slug);
   return publicUrl ? { publicUrl } : {};
 }
 

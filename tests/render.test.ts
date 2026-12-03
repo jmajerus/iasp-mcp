@@ -8,7 +8,7 @@ import { detectToolchain, renderDocument, resolveOutputDir } from "../src/render
 describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
   it("takes the term-link base from the render's env, not the process: left out when unset or off", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-termbase-"));
-    const markdown = "::: note.insight\nA point, about [curiosity]{concepts=\"human-work:curiosity\"}.\n:::\n";
+    const markdown = '::: {.note .insight concepts="human-work:curiosity"}\nA point about curiosity.\n:::\n';
     // process.env has TERMINOLOGY_PUBLIC_URL (tests/setup.ts); each render below must ignore it.
     const env = (value?: string) => {
       const { TERMINOLOGY_PUBLIC_URL: _ignored, ...rest } = process.env;
@@ -18,7 +18,9 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       for (const setting of [undefined, "off"]) {
         const bare = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true, env: env(setting) });
         for (const a of bare.artifacts) {
-          expect(a.content, `${a.format} with ${setting}`).toContain("urn:iasp:concept:insight");
+          // IASP IRIs are permanent and resolve on their own; only external concepts need the base.
+          expect(a.content, `${a.format} with ${setting}`).toContain('resource="https://id.linkcite.org/iasp/insight"');
+          expect(a.content, `${a.format} with ${setting}`).toContain("urn:quote-mcp:concept:human-work:curiosity");
           expect(a.content, `${a.format} with ${setting}`).not.toMatch(/data-(?:iasp|concept)-terms=/);
         }
       }
@@ -30,7 +32,9 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
         env: env("https://terms.example.net/"),
       });
       for (const a of linked.artifacts) {
-        expect(a.content, a.format).toContain("https://terms.example.net/api/schemes/iasp/slugs/insight");
+        expect(a.content, a.format).toContain('data-concept-terms="https://terms.example.net/api/schemes/human-work/slugs/curiosity"');
+        expect(a.content, a.format).toContain('resource="https://id.linkcite.org/iasp/insight"');
+        expect(a.content, a.format).not.toContain("data-iasp-terms=");
         expect(a.content, a.format).not.toContain("vocabulary.example.org");
       }
     } finally {
@@ -66,11 +70,11 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(ghostArtifact.content).toContain("style=\"background-color:");
       expect(ghostArtifact.content).toContain("vocab=\"http://www.w3.org/2004/02/skos/core#\"");
       expect(ghostArtifact.content).toContain("typeof=\"Concept\"");
-      expect(ghostArtifact.content).toContain("resource=\"urn:iasp:concept:insight-major\"");
+      expect(ghostArtifact.content).toContain("resource=\"https://id.linkcite.org/iasp/insight-major\"");
       expect(ghostArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(ghostArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
-      expect(ghostArtifact.content).toContain("data-iasp-concepts=\"urn:iasp:concept:note urn:iasp:concept:insight-major\"");
-      expect(ghostArtifact.content).toContain("https://vocabulary.example.org/api/schemes/iasp/slugs/insight-major");
+      expect(ghostArtifact.content).toContain("data-iasp-concepts=\"https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major\"");
+      expect(ghostArtifact.content).not.toContain("data-iasp-terms=");
       expect(ghostArtifact.content).toContain("Included Fragment (`lexical-precision-sidebar.md`)");
       expect(ghostArtifact.content).toContain("Takeaway:");
       expect(ghostArtifact.content).not.toContain("Draft-only working note:");
@@ -78,11 +82,11 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(htmlArtifact.content).toContain("epub:type=\"note\"");
       expect(htmlArtifact.content).toContain("vocab=\"http://www.w3.org/2004/02/skos/core#\"");
       expect(htmlArtifact.content).toContain("typeof=\"Concept\"");
-      expect(htmlArtifact.content).toContain("resource=\"urn:iasp:concept:insight-major\"");
+      expect(htmlArtifact.content).toContain("resource=\"https://id.linkcite.org/iasp/insight-major\"");
       expect(htmlArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(htmlArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
-      expect(htmlArtifact.content).toContain("data-iasp-concepts=\"urn:iasp:concept:note urn:iasp:concept:insight-major\"");
-      expect(htmlArtifact.content).toContain("https://vocabulary.example.org/api/schemes/iasp/slugs/insight-major");
+      expect(htmlArtifact.content).toContain("data-iasp-concepts=\"https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major\"");
+      expect(htmlArtifact.content).not.toContain("data-iasp-terms=");
       expect(htmlArtifact.content).toContain("Included Fragment");
       expect(htmlArtifact.content).not.toContain("Draft-only working note:");
 

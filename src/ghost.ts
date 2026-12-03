@@ -8,8 +8,8 @@ import {
   type ParsedQuoteMarker,
   type ProvenanceManifest,
   type QuoteProvenance,
+  IASP_TERM_IRI_PREFIX,
   parseConceptToken,
-  termPageUrl,
   terminologyPublicBase,
   parseQuoteMarkerComment,
   splitConceptList,
@@ -424,21 +424,19 @@ export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockPr
     return [classAttr, ...(extParts.length ? [`vocab="http://www.w3.org/2004/02/skos/core#"`, ...extParts] : [])].join(" ");
   }
 
-  const urns = conceptSlugs.map((s) => `urn:iasp:concept:${s}`);
-  const termBase = resolvedTermBase(extras);
-  const termUrls = conceptSlugs.map((s) => termPageUrl(termBase, "iasp", s)).filter((u): u is string => Boolean(u));
-  const primaryUrn = urns[urns.length - 1];
+  // Each IRI resolves to the term's page on id.linkcite.org, so no separate term link is needed.
+  const iris = conceptSlugs.map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
+  const primaryIri = iris[iris.length - 1];
 
   const parts = [
     classAttr,
     `vocab="http://www.w3.org/2004/02/skos/core#"`,
     `typeof="Concept"`,
-    `resource="${primaryUrn}"`,
+    `resource="${primaryIri}"`,
   ];
   if (deliverySlug) parts.push(`data-iasp-delivery="${deliverySlug}"`);
   if (modifierSlugs.length) parts.push(`data-iasp-modifiers="${modifierSlugs.join(" ")}"`);
-  parts.push(`data-iasp-concepts="${urns.join(" ")}"`);
-  if (termUrls.length) parts.push(`data-iasp-terms="${termUrls.join(" ")}"`);
+  parts.push(`data-iasp-concepts="${iris.join(" ")}"`);
   parts.push(...extParts);
   return parts.join(" ");
 }
@@ -630,7 +628,7 @@ export interface GhostRenderOptions {
   provenanceManifest?: ProvenanceManifest;
   /** Ghost mode only: keep the leading `# Title` H1 (default false, since Ghost's title field already shows it). */
   keepTitleH1?: boolean;
-  /** Public term-page base for data-iasp-terms / data-concept-terms; null for none. Omitted, TERMINOLOGY_PUBLIC_URL from process.env. */
+  /** Public term-page base for the data-concept-terms of external (non-IASP) concepts; null for none. Omitted, TERMINOLOGY_PUBLIC_URL from process.env. */
   termBase?: string | null;
 }
 

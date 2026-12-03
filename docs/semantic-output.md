@@ -9,7 +9,7 @@ When a manuscript or essay is rendered to HTML, EPUB, or Ghost Markdown and publ
 
 ## 1. IASP SKOS annotations on semantic blocks
 
-Both the Pandoc Lua filter (`assets/lua/iasp-semantics.lua`) and the Ghost exporter (`src/ghost.ts`) map every IASP fenced div and semantic heading to its canonical `terminology-mcp` slug, URN, and public resolution URL under `TERMINOLOGY_PUBLIC_URL` (`https://vocabulary.example.org` in these examples; unset, the URL attributes are left out and only the URNs are written).
+Both the Pandoc Lua filter (`assets/lua/iasp-semantics.lua`) and the Ghost exporter (`src/ghost.ts`) map every IASP fenced div and semantic heading to its `terminology-mcp` slug and its permanent IRI, `https://id.linkcite.org/iasp/<slug>`. The IRI resolves to the term's page (HTML in a browser, Turtle or JSON-LD by content negotiation), so it needs no separate link. Terms written before December 2026 carried `urn:iasp:concept:<slug>`, which `terminology-mcp` keeps as an alias.
 
 For example, a block written as:
 
@@ -26,22 +26,20 @@ renders in standalone **HTML** and **Ghost Markdown** with:
      epub:type="note"
      vocab="http://www.w3.org/2004/02/skos/core#"
      typeof="Concept"
-     resource="urn:iasp:concept:insight-major"
+     resource="https://id.linkcite.org/iasp/insight-major"
      data-iasp-delivery="note"
      data-iasp-modifiers="insight-major"
-     data-iasp-concepts="urn:iasp:concept:note urn:iasp:concept:insight-major"
-     data-iasp-terms="https://vocabulary.example.org/api/schemes/iasp/slugs/note https://vocabulary.example.org/api/schemes/iasp/slugs/insight-major">
+     data-iasp-concepts="https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major">
 ```
 
 | Attribute | Meaning |
 |---|---|
 | `vocab="http://www.w3.org/2004/02/skos/core#"` | Declares the W3C SKOS vocabulary for RDFa processors (emitted in HTML and Ghost; omitted in EPUB 3 so `epubcheck` passes cleanly). |
 | `typeof="Concept"` | Marks the block as an instance of a SKOS `Concept`. |
-| `resource="urn:iasp:concept:<slug>"` | The primary (most specific) IASP concept URN for the block. |
+| `resource="https://id.linkcite.org/iasp/<slug>"` | The primary (most specific) IASP concept IRI for the block. |
 | `data-iasp-delivery` | The resolved Axis A delivery role slug (`note`, `sidebar`, `bridge`, `callout`, `epigraph`, etc.). |
 | `data-iasp-modifiers` | Space-separated Axis B modifier slugs (`insight-major`, `methodology`, `contrast`, `warning`, etc.). |
-| `data-iasp-concepts` | Space-separated canonical URNs (`urn:iasp:concept:<slug>`) for every IASP concept composed on the block. |
-| `data-iasp-terms` | Space-separated public resolution URLs (`https://vocabulary.example.org/api/schemes/iasp/slugs/<slug>`). |
+| `data-iasp-concepts` | Space-separated IRIs (`https://id.linkcite.org/iasp/<slug>`) of every IASP concept composed on the block. |
 
 ## 2. External vocabulary concepts (`concepts="..."`) and quote provenance (`<!-- quote <id> -->`)
 
@@ -99,11 +97,10 @@ And on a semantic block that carries both IASP intent and external `human-work` 
      epub:type="note"
      vocab="http://www.w3.org/2004/02/skos/core#"
      typeof="Concept"
-     resource="urn:iasp:concept:contrast"
+     resource="https://id.linkcite.org/iasp/contrast"
      data-iasp-delivery="note"
      data-iasp-modifiers="contrast"
-     data-iasp-concepts="urn:iasp:concept:note urn:iasp:concept:contrast"
-     data-iasp-terms="https://vocabulary.example.org/api/schemes/iasp/slugs/note https://vocabulary.example.org/api/schemes/iasp/slugs/contrast"
+     data-iasp-concepts="https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/contrast"
      about="urn:quote-mcp:concept:human-work:curiosity urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
      data-concepts="human-work:curiosity human-work:confirmation-bias"
      data-concept-uris="urn:quote-mcp:concept:human-work:curiosity urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
@@ -115,7 +112,7 @@ And on a semantic block that carries both IASP intent and external `human-work` 
 | `about` | RDFa subject URI(s) naming the external SKOS concepts this passage or block is about (distinct from `resource`, which names the block's IASP rhetorical role). |
 | `data-concepts` | Space-separated `scheme:slug` identifiers (`human-work:curiosity human-work:confirmation-bias`). |
 | `data-concept-uris` | Space-separated canonical URNs from `terminology-mcp` (`urn:quote-mcp:concept:human-work:...` or `urn:terminology-mcp:term:...`). |
-| `data-concept-terms` | Space-separated public terminology URLs (`https://vocabulary.example.org/api/schemes/<scheme>/slugs/<slug>`). |
+| `data-concept-terms` | Space-separated public terminology URLs under `TERMINOLOGY_PUBLIC_URL` (`https://vocabulary.example.org` in these examples), `<base>/api/schemes/<scheme>/slugs/<slug>`; left out when that setting is unset. |
 | `data-quote-id` | The verified quote ID in `quote-mcp`. |
 | `data-citekey` | The Better BibTeX citekey for the quoted work. |
 | `data-work-key` | The unified work key in `holdings-mcp` (`zotero:users/827407/...`). |

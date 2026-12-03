@@ -1133,10 +1133,12 @@ local IASP_MODIFIER_SLUG_MAP = {
   closing = "closing",
 }
 
-local IASP_CONCEPT_URN_PREFIX = "urn:iasp:concept:"
+-- IASP terms' permanent IRIs (they resolve to each term's page; before December 2026, urn:iasp:concept:<slug>).
+local IASP_TERM_IRI_PREFIX = "https://id.linkcite.org/iasp/"
 -- Public term pages come from the `iasp-term-base` metadata (render.ts passes TERMINOLOGY_PUBLIC_URL);
--- without it, the data-iasp-terms / data-concept-terms links are left out.
+-- without it, the data-concept-terms links of external (non-IASP) concepts are left out.
 local function term_public_url(scheme, slug)
+  if scheme == "iasp" then return IASP_TERM_IRI_PREFIX .. slug end
   local base = meta_value("iasp-term-base")
   if not base or base == "" then return nil end
   return (base:gsub("/+$", "")) .. "/api/schemes/" .. scheme .. "/slugs/" .. slug
@@ -1206,7 +1208,7 @@ local function resolve_external_concept_info(raw_token)
   if scheme == "human-work" then
     urn_prefix = "urn:quote-mcp:concept:human-work:"
   elseif scheme == "iasp" then
-    urn_prefix = "urn:iasp:concept:"
+    urn_prefix = IASP_TERM_IRI_PREFIX
   end
   return {
     raw = key,
@@ -1470,12 +1472,10 @@ local function assign_skos_annotations(el)
     add_unique(concept_slugs, m_slug)
   end
 
-  local concept_urns = {}
-  local public_urls = {}
+  -- Each IRI resolves to the term's page on id.linkcite.org, so no separate term link is needed.
+  local concept_iris = {}
   for _, slug in ipairs(concept_slugs) do
-    table.insert(concept_urns, IASP_CONCEPT_URN_PREFIX .. slug)
-    local public_url = term_public_url("iasp", slug)
-    if public_url then table.insert(public_urls, public_url) end
+    table.insert(concept_iris, IASP_TERM_IRI_PREFIX .. slug)
   end
 
   el.attributes = el.attributes or {}
@@ -1485,11 +1485,8 @@ local function assign_skos_annotations(el)
   if #modifier_slugs > 0 and not el.attributes["data-iasp-modifiers"] then
     el.attributes["data-iasp-modifiers"] = table.concat(modifier_slugs, " ")
   end
-  if #concept_urns > 0 and not el.attributes["data-iasp-concepts"] then
-    el.attributes["data-iasp-concepts"] = table.concat(concept_urns, " ")
-  end
-  if #public_urls > 0 and not el.attributes["data-iasp-terms"] then
-    el.attributes["data-iasp-terms"] = table.concat(public_urls, " ")
+  if #concept_iris > 0 and not el.attributes["data-iasp-concepts"] then
+    el.attributes["data-iasp-concepts"] = table.concat(concept_iris, " ")
   end
 
   -- Emit RDFa Lite attributes for HTML outputs (avoiding XHTML/EPUB 3 schema collisions)
@@ -1500,8 +1497,8 @@ local function assign_skos_annotations(el)
     if not el.attributes["typeof"] then
       el.attributes["typeof"] = "Concept"
     end
-    if not el.attributes["resource"] and #concept_urns > 0 then
-      el.attributes["resource"] = concept_urns[#concept_urns]
+    if not el.attributes["resource"] and #concept_iris > 0 then
+      el.attributes["resource"] = concept_iris[#concept_iris]
     end
   end
 
