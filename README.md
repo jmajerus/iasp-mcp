@@ -15,6 +15,7 @@ IASP gives authors and agents names for *what a passage of long-form nonfiction 
 - **Composes and validates intent.** Explains layered compositions (`note.insight.major`, `sidebar.example`, `bridge.reflection.pre-pagebreak`), generates Pandoc fenced-div and heading syntax, and checks Markdown drafts for unbalanced `:::` fences, level-1 headings inside sidebars, missing `.include` targets, and unknown or retired classes.
 - **Retains SKOS & multi-server provenance in output.** Preserves inline SKOS RDFa (`vocab`, `typeof="Concept"`, `resource`, `about`), `data-iasp-*` attributes, external concept tags (`concepts="human-work:curiosity human-work:confirmation-bias"`), and `quote-mcp` / `holdings-mcp` provenance (`data-quote-id`, `data-citekey`, `data-work-key`) in rendered HTML, EPUB, and Ghost Markdown.
 - **Renders end to end.** Builds clean Markdown (`md`), Ghost CMS Markdown (`ghost`), standalone HTML (`html`), screen and print PDFs via XeLaTeX and `qpdf` (`pdf`, `pdf-print`), EPUB 3 validated with `epubcheck` (`epub`), Word (`docx`), and RTF (`rtf`).
+- **Publishes to Ghost.** Saves a rendered article as a Ghost post through the Admin API, as a draft by default, and returns the essay link for Concept Clusters once it is live.
 
 ## Documentation
 

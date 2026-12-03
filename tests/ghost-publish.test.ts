@@ -1,0 +1,167 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  ghostAdminToken,
+  ghostConfigFromEnv,
+  ghostPostDetails,
+  leadingTitleH1,
+  lexicalMarkdownDocument,
+  publishToGhost,
+} from "../src/ghost-publish.js";
+
+const KEY = `abc123:${"0f".repeat(32)}`;
+const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
+
+const ARTICLE = `---
+title: Reading Images
+summary: Why a real photograph can still say something false.
+tags: [media literacy, images]
+---
+
+# Reading Images
+
+::: note.insight
+A real photo, a false caption.
+:::
+
+Body text.
+`;
+
+type Call = { method: string; url: string; body?: any; auth: string };
+
+/** A Ghost stand-in: `existing` is the post already at the slug, if any. */
+function stubGhost(existing?: Record<string, unknown>) {
+  const calls: Call[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    const call: Call = {
+      method: init.method ?? "GET",
+      url,
+      auth: String((init.headers as Record<string, string>).Authorization),
+      ...(init.body ? { body: JSON.parse(String(init.body)) } : {}),
+    };
+    calls.push(call);
+    const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    if (call.method === "GET") {
+      return existing ? reply(200, { posts: [existing] }) : reply(404, { errors: [{ message: "Post not found." }] });
+    }
+    const sent = call.body.posts[0];
+    const status = sent.status ?? existing?.status;
+    const saved = {
+      id: existing?.id ?? "p1",
+      uuid: "u1",
+      slug: sent.slug,
+      title: sent.title,
+      status,
+      url: status === "published" ? `https://lesson.example.org/${sent.slug}/` : "https://lesson.example.org/p/u1/",
+      updated_at: "2026-12-03T00:00:01.000Z",
+      custom_excerpt: sent.custom_excerpt ?? existing?.custom_excerpt ?? null,
+      reading_time: 4,
+    };
+    return reply(call.method === "POST" ? 201 : 200, { posts: [saved] });
+  }) as unknown as typeof fetch;
+  return { calls, fetchImpl };
+}
+
+describe("publish_to_ghost", () => {
+  it("signs an Admin API token Ghost can verify", () => {
+    const token = ghostAdminToken(KEY, 1_000);
+    const [header, payload, signature] = token.split(".");
+    expect(JSON.parse(Buffer.from(header, "base64url").toString())).toEqual({ alg: "HS256", kid: "abc123", typ: "JWT" });
+    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual({ iat: 1_000, exp: 1_300, aud: "/admin/" });
+    const expected = createHmac("sha256", Buffer.from("0f".repeat(32), "hex")).update(`${header}.${payload}`).digest("base64url");
+    expect(signature).toBe(expected);
+  });
+
+  it("says what is missing or malformed in the settings", () => {
+    expect(() => ghostConfigFromEnv({})).toThrow(/GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY/);
+    expect(() => ghostConfigFromEnv({ GHOST_ADMIN_URL: "https://x", GHOST_ADMIN_API_KEY: "contentkey" })).toThrow(/<id>:<secret>/);
+    expect(ghostConfigFromEnv(ENV).adminUrl).toBe("https://lesson.example.org");
+  });
+
+  it("wraps the render in a single Markdown card", () => {
+    const doc = JSON.parse(lexicalMarkdownDocument("# Hi\n\ntext"));
+    expect(doc.root.children).toEqual([{ type: "markdown", version: 1, markdown: "# Hi\n\ntext" }]);
+  });
+
+  it("takes title, slug, excerpt, and tags from options, then front matter, then the H1", () => {
+    expect(ghostPostDetails(ARTICLE)).toMatchObject({
+      title: "Reading Images",
+      slug: "reading-images",
+      excerpt: "Why a real photograph can still say something false.",
+      tags: ["media literacy", "images"],
+    });
+    expect(ghostPostDetails(ARTICLE, { title: "Other", slug: "Custom Slug!", tags: ["x"] })).toMatchObject({
+      title: "Other",
+      slug: "custom-slug",
+      tags: ["x"],
+    });
+    expect(leadingTitleH1("<!-- c -->\n\n# Only Heading\n\ntext")).toBe("Only Heading");
+    expect(ghostPostDetails("# Only Heading\n\ntext")).toMatchObject({ title: "Only Heading", slug: "only-heading", tags: [] });
+    expect(() => ghostPostDetails("just text")).toThrow(/no title/);
+    const long = ghostPostDetails(`---\ntitle: T\nsummary: ${"a".repeat(400)}\n---\n`);
+    expect(long.excerpt).toHaveLength(300);
+    expect(long.warnings[0]).toMatch(/cut/);
+  });
+
+  it("creates a new slug as a draft, with the H1 left to Ghost's title field", async () => {
+    const { calls, fetchImpl } = stubGhost();
+    const result = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
+    expect(calls.map((c) => `${c.method} ${c.url.replace(/\?.*/, "")}`)).toEqual([
+      "GET https://lesson.example.org/ghost/api/admin/posts/slug/reading-images/",
+      "POST https://lesson.example.org/ghost/api/admin/posts/",
+    ]);
+    expect(calls[1].auth).toMatch(/^Ghost [\w-]+\.[\w-]+\.[\w-]+$/);
+    const sent = calls[1].body.posts[0];
+    expect(sent).toMatchObject({ title: "Reading Images", slug: "reading-images", status: "draft" });
+    expect(sent.tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
+    const card = JSON.parse(sent.lexical).root.children[0];
+    expect(card.type).toBe("markdown");
+    expect(card.markdown).toContain('<div class="note insight"');
+    expect(card.markdown).not.toMatch(/^# Reading Images/m);
+    expect(result).toMatchObject({ action: "created", status: "draft", preview_url: "https://lesson.example.org/p/u1/" });
+    expect(result).not.toHaveProperty("article");
+  });
+
+  it("updates a known slug in place, keeping its status and returning the article", async () => {
+    const { calls, fetchImpl } = stubGhost({
+      id: "p9",
+      slug: "reading-images",
+      status: "published",
+      updated_at: "2026-12-01T00:00:00.000Z",
+      custom_excerpt: "Written in Ghost.",
+    });
+    const result = await publishToGhost({ markdown: ARTICLE.replace(/^summary:.*\n/m, ""), env: ENV, fetchImpl });
+    const put = calls[1];
+    expect(put.method).toBe("PUT");
+    expect(put.url).toBe("https://lesson.example.org/ghost/api/admin/posts/p9/");
+    expect(put.body.posts[0].updated_at).toBe("2026-12-01T00:00:00.000Z");
+    expect(put.body.posts[0]).not.toHaveProperty("status");
+    expect(put.body.posts[0]).not.toHaveProperty("custom_excerpt"); // Ghost's own excerpt is left alone
+    expect(put.body.posts[0].tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
+    expect(result).toMatchObject({
+      action: "updated",
+      status: "published",
+      article: {
+        url: "https://lesson.example.org/reading-images/",
+        title: "Reading Images",
+        summary: "Written in Ghost.",
+        estimatedMinutes: 4,
+      },
+    });
+  });
+
+  it("clears tags on an explicit empty list, and leaves them alone when none are given", async () => {
+    const existing = { id: "p9", slug: "only-heading", status: "draft", updated_at: "2026-12-01T00:00:00.000Z" };
+    const cleared = stubGhost(existing);
+    await publishToGhost({ markdown: "# Only Heading\n\ntext", tags: [], env: ENV, fetchImpl: cleared.fetchImpl });
+    expect(cleared.calls[1].body.posts[0].tags).toEqual([]);
+    const untouched = stubGhost(existing);
+    await publishToGhost({ markdown: "# Only Heading\n\ntext", env: ENV, fetchImpl: untouched.fetchImpl });
+    expect(untouched.calls[1].body.posts[0]).not.toHaveProperty("tags");
+  });
+
+  it("explains a redirect from something in front of the Admin API", async () => {
+    const fetchImpl = (async () => new Response("", { status: 302, headers: { location: "https://login" } })) as unknown as typeof fetch;
+    await expect(publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl })).rejects.toThrow(/HTTP 302.*Cloudflare Access/);
+  });
+});

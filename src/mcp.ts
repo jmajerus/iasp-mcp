@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { DB } from "./db.js";
+import { publishToGhost } from "./ghost-publish.js";
 import { inspectMarkdown, manageAiDisclosure, wrapByDirectory } from "./markdown.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import {
@@ -25,7 +26,8 @@ The vocabulary is synced from terminology-mcp's "iasp" concept scheme, which als
 Typical flow:
 1. Explore or choose intent with list_terms, compose_intent, or get_authoring_guide.
 2. Check a draft with inspect_markdown and validate_markdown (catches unbalanced ::: fences, level-1 headers inside sidebars, missing .include files, and unknown/retired classes).
-3. Render end to end with render_document (formats: md, ghost, html, pdf, pdf-print, epub, docx, rtf; pass source: "demo" or "interop" to build the bundled showcase essays) or manage per-article AI disclosures with ai_disclosure.`;
+3. Render end to end with render_document (formats: md, ghost, html, pdf, pdf-print, epub, docx, rtf; pass source: "demo" or "interop" to build the bundled showcase essays) or manage per-article AI disclosures with ai_disclosure.
+4. Put a finished article on the Ghost site with publish_to_ghost (a draft unless asked otherwise); once it is published, its 'article' result is the essay link for Concept Clusters.`;
 
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -250,6 +252,34 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           urls: options.renderUrls,
         }),
       ),
+  );
+
+  server.registerTool(
+    "publish_to_ghost",
+    {
+      title: "Publish an article to Ghost",
+      description:
+        "Render an IASP Markdown file or string with the 'ghost' format and save it as a Ghost post (one Markdown card, as a manual paste would be) through the Admin API. Posts are matched by slug: a new slug creates a post, a known slug replaces that post's body, title, excerpt, and (when given) tags. Title comes from 'title', else front-matter `title`, else the leading '# Title' heading; slug from 'slug', else front-matter `slug`, else the title; excerpt from 'excerpt', else front-matter `summary` / `description`; tags from 'tags', else front-matter `tags`. A new post is a draft unless status is 'published'; an existing post keeps its status unless status is given, so updating a published post changes the live page. Drafts return 'preview_url' and 'editor_url'; published posts also return 'article' ({url, title, summary, estimatedMinutes from Ghost's reading time}), ready for a Concept Clusters puzzle's learningIntroduction.article or a catalogue's article.",
+      inputSchema: {
+        source: z.string().optional().describe("Path to a Markdown file (relative to the workspace or absolute), or 'demo' / 'interop'"),
+        markdown: z.string().optional().describe("Inline Markdown source instead of a file"),
+        title: z.string().optional().describe("Post title (default: front-matter title, then the leading H1)"),
+        slug: z.string().optional().describe("Post slug (default: front-matter slug, then made from the title); also how an existing post is found"),
+        excerpt: z.string().optional().describe("Custom excerpt, at most 300 characters (default: front-matter summary or description)"),
+        tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags ([] removes them all). Omit to use front-matter tags, or to leave an existing post's tags alone"),
+        status: z
+          .enum(["draft", "published"])
+          .optional()
+          .describe("Omit for a draft (new post) or to keep an existing post's status; 'published' makes it live"),
+        stage: z.enum(["final", "draft"]).optional().describe("IASP build stage (default 'final')"),
+        bibliography: z.string().optional().describe("Optional .bib path for citations"),
+        bibtex_content: z.string().optional().describe("Optional inline BibTeX; missing cited keys are fetched as render_document does"),
+        csl: z.string().optional().describe("Optional .csl citation style"),
+      },
+      // Destructive: a known slug's body is replaced, and a published post's page changes live.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    ({ bibtex_content, ...rest }) => runAsync(() => publishToGhost({ ...rest, bibtexContent: bibtex_content })),
   );
 
   server.registerTool(

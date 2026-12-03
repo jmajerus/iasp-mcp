@@ -24,6 +24,8 @@ const ENV_NAMES = [
   "IASP_TERMS_SYNC",
   "ACCESS_TEAM_DOMAIN",
   "IASP_PORT",
+  "GHOST_ADMIN_URL",
+  "GHOST_ADMIN_API_KEY",
 ];
 
 const USAGE = `Usage: npm run deploy -- [--provision | --env] [--skip-tests]
