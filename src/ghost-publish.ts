@@ -1,0 +1,255 @@
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { readFrontMatter } from "./ai-credit.js";
+import { PROJECT_ROOT } from "./db.js";
+import { ToolError } from "./queries.js";
+import { type RenderDocumentOptions, renderDocument } from "./render.js";
+
+/**
+ * Publishing a rendered article to Ghost through its Admin API.
+ *
+ * The `ghost` render (the same Markdown a person would paste into Ghost's Markdown card) goes into a post
+ * whose Lexical document holds exactly one Markdown card, so Ghost renders it the way a manual paste does.
+ * Posts are matched by slug: a new slug creates a post, a known one replaces that post's body and details.
+ */
+
+/** Ghost's limit on a post's custom excerpt. */
+export const GHOST_EXCERPT_MAX = 300;
+
+export interface GhostConfig {
+  /** Admin URL without a trailing slash, e.g. https://lesson.example.org */
+  adminUrl: string;
+  /** Admin API key from a Custom Integration: `<id>:<hex secret>`. */
+  key: string;
+}
+
+/** GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY, or a ToolError naming what is missing. */
+export function ghostConfigFromEnv(env: NodeJS.ProcessEnv): GhostConfig {
+  const adminUrl = env.GHOST_ADMIN_URL?.trim().replace(/\/+$/, "");
+  const key = env.GHOST_ADMIN_API_KEY?.trim();
+  const missing = [!adminUrl && "GHOST_ADMIN_URL", !key && "GHOST_ADMIN_API_KEY"].filter(Boolean);
+  if (missing.length) {
+    throw new ToolError(`Ghost publishing is not configured on this server: set ${missing.join(" and ")} (from a Ghost Custom Integration).`);
+  }
+  if (!/^[0-9a-f]+:[0-9a-f]+$/i.test(key!)) {
+    throw new ToolError("GHOST_ADMIN_API_KEY must be the Admin API key in the form <id>:<secret> (hex), not the Content API key.");
+  }
+  return { adminUrl: adminUrl!, key: key! };
+}
+
+/** A short-lived Admin API token (HS256 JWT, audience `/admin/`), signed with the key's hex secret. */
+export function ghostAdminToken(key: string, nowSeconds = Math.floor(Date.now() / 1000)): string {
+  const [id, secret] = key.split(":");
+  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const unsigned = `${part({ alg: "HS256", kid: id, typ: "JWT" })}.${part({ iat: nowSeconds, exp: nowSeconds + 300, aud: "/admin/" })}`;
+  const signature = createHmac("sha256", Buffer.from(secret, "hex")).update(unsigned).digest("base64url");
+  return `${unsigned}.${signature}`;
+}
+
+/** A Lexical document with one Markdown card holding `markdown`. */
+export function lexicalMarkdownDocument(markdown: string): string {
+  return JSON.stringify({
+    root: {
+      children: [{ type: "markdown", version: 1, markdown }],
+      direction: null,
+      format: "",
+      indent: 0,
+      type: "root",
+      version: 1,
+    },
+  });
+}
+
+export function slugify(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** The text of the first `# Heading` before any other content (blank lines and HTML comments may precede it). */
+export function leadingTitleH1(markdown: string): string | undefined {
+  const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "");
+  for (const line of body.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || /^<!--.*-->$/.test(t)) continue;
+    const m = /^#[ \t]+(.+?)[ \t#]*$/.exec(t);
+    return m ? m[1].trim() : undefined;
+  }
+  return undefined;
+}
+
+function stringList(value: unknown): string[] {
+  if (typeof value === "string") return value.split(",").map((s) => s.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string").map((s) => s.trim()).filter(Boolean);
+  return [];
+}
+
+function firstString(...values: unknown[]): string | undefined {
+  for (const v of values) if (typeof v === "string" && v.trim()) return v.trim();
+  return undefined;
+}
+
+/** Title, slug, excerpt, and tags for the post: explicit options, then front matter, then the leading H1. */
+export function ghostPostDetails(
+  markdown: string,
+  options: { title?: string; slug?: string; excerpt?: string; tags?: string[] } = {},
+): { title: string; slug: string; excerpt?: string; tags: string[]; warnings: string[] } {
+  const { data, error } = readFrontMatter(markdown);
+  const warnings: string[] = error ? [error] : [];
+  const title = firstString(options.title, data.title, leadingTitleH1(markdown));
+  if (!title) {
+    throw new ToolError("The article has no title: add front-matter `title`, a leading `# Title` heading, or pass title.");
+  }
+  const slug = slugify(firstString(options.slug, data.slug) ?? title);
+  if (!slug) throw new ToolError(`Could not make a slug from "${title}"; pass slug.`);
+  let excerpt = firstString(options.excerpt, data.summary, data.description, data.excerpt);
+  if (excerpt && excerpt.length > GHOST_EXCERPT_MAX) {
+    warnings.push(`The excerpt is ${excerpt.length} characters; Ghost allows ${GHOST_EXCERPT_MAX}, so it was cut.`);
+    excerpt = `${excerpt.slice(0, GHOST_EXCERPT_MAX - 1).trimEnd()}…`;
+  }
+  const tags = [...new Set(options.tags?.length ? options.tags.map((t) => t.trim()).filter(Boolean) : stringList(data.tags))];
+  return { title, slug, ...(excerpt ? { excerpt } : {}), tags, warnings };
+}
+
+interface GhostPost {
+  id: string;
+  uuid: string;
+  slug: string;
+  title: string;
+  status: string;
+  url: string;
+  updated_at: string;
+  custom_excerpt?: string | null;
+  reading_time?: number;
+}
+
+export interface PublishToGhostOptions
+  extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "rootDir"> {
+  title?: string;
+  slug?: string;
+  excerpt?: string;
+  tags?: string[];
+  /** Omit to create a draft, or to keep an existing post's status. */
+  status?: "draft" | "published";
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}
+
+export async function publishToGhost(options: PublishToGhostOptions) {
+  const env = options.env ?? process.env;
+  const config = ghostConfigFromEnv(env);
+  const doFetch = options.fetchImpl ?? fetch;
+
+  const rendered = await renderDocument({
+    source: options.source,
+    markdown: options.markdown,
+    stage: options.stage,
+    bibliography: options.bibliography,
+    bibtexContent: options.bibtexContent,
+    csl: options.csl,
+    rootDir: options.rootDir,
+    env,
+    formats: ["ghost"],
+    returnContent: true,
+    outputDir: "ghost-publish",
+  });
+  const artifact = rendered.artifacts.find((a) => a.format === "ghost");
+  if (!artifact?.content) throw new ToolError("The ghost render produced no content.");
+
+  // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
+  const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
+  const details = ghostPostDetails(rawMarkdown, options);
+
+  async function api(path: string, init: { method?: string; body?: unknown } = {}) {
+    const res = await doFetch(`${config.adminUrl}/ghost/api/admin${path}`, {
+      method: init.method ?? "GET",
+      redirect: "manual",
+      headers: {
+        Authorization: `Ghost ${ghostAdminToken(config.key)}`,
+        "Accept-Version": "v6.0",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    });
+    const text = await res.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = undefined;
+    }
+    return { status: res.status, body: body as { posts?: GhostPost[]; errors?: { message?: string; context?: string }[] } | undefined, text };
+  }
+  const failure = (what: string, r: { status: number; body?: { errors?: { message?: string; context?: string }[] }; text: string }) => {
+    const e = r.body?.errors?.[0];
+    const reason = e ? [e.message, e.context].filter(Boolean).join(": ") : r.text.slice(0, 200).trim() || "no response body";
+    const hint =
+      r.status >= 300 && r.status < 400
+        ? " (a redirect: is something such as Cloudflare Access in front of /ghost/api/admin?)"
+        : r.status === 401 || r.status === 403
+          ? " (check GHOST_ADMIN_API_KEY)"
+          : "";
+    return new ToolError(`Ghost ${what} failed with HTTP ${r.status}${hint}: ${reason}`);
+  };
+
+  const fields = "?formats=html&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
+  const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
+  if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
+  const existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+
+  const post: Record<string, unknown> = {
+    title: details.title,
+    slug: details.slug,
+    lexical: lexicalMarkdownDocument(artifact.content),
+    // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
+    ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),
+    ...(details.tags.length ? { tags: details.tags.map((name) => ({ name })) } : {}),
+  };
+  let saved;
+  if (existing) {
+    post.updated_at = existing.updated_at;
+    if (options.status) post.status = options.status;
+    saved = await api(`/posts/${existing.id}/`, { method: "PUT", body: { posts: [post] } });
+    if (saved.status !== 200) throw failure("post update", saved);
+  } else {
+    post.status = options.status ?? "draft";
+    saved = await api(`/posts/`, { method: "POST", body: { posts: [post] } });
+    if (saved.status !== 201) throw failure("post creation", saved);
+  }
+  const p = saved.body?.posts?.[0];
+  if (!p) throw new ToolError("Ghost answered without the saved post.");
+
+  const published = p.status === "published";
+  const minutes = typeof p.reading_time === "number" && p.reading_time > 0 ? p.reading_time : undefined;
+  return {
+    action: existing ? "updated" : "created",
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    status: p.status,
+    editor_url: `${config.adminUrl}/ghost/#/editor/post/${p.id}`,
+    ...(published
+      ? {
+          url: p.url,
+          // Ready for Concept Clusters' learningIntroduction.article or catalogue article.
+          article: {
+            url: p.url,
+            title: p.title,
+            ...(p.custom_excerpt ? { summary: p.custom_excerpt } : {}),
+            ...(minutes ? { estimatedMinutes: minutes } : {}),
+          },
+        }
+      : {
+          preview_url: p.url,
+          next: "This is a draft: review it at preview_url, then publish it in Ghost (or call again with status 'published'). Call again afterwards to get the article object.",
+        }),
+    ...(details.tags.length ? { tags: details.tags } : {}),
+    warnings: [...details.warnings, ...artifact.warnings],
+    provenance: rendered.provenance,
+    ai_disclosure: rendered.ai_disclosure,
+  };
+}

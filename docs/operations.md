@@ -37,6 +37,8 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 | `IASP_PUBLIC_URL` | the request's host, for requests through the tunnel | Public (tunnel) base URL for render artifact `public_url`s; readers need a Cloudflare Access login. `off` disables. |
 | `IASP_TERMS_SYNC` | `on` | When `on`, `serve` polls `terminology-mcp` every 60 seconds and reports subscriber progress as `iasp-mcp`. |
 | `ACCESS_TEAM_DOMAIN` | none | Cloudflare Access team URL (e.g. `https://linkbud.cloudflareaccess.com`) used to verify `Cf-Access-Jwt-Assertion` headers on non-LAN requests. |
+| `GHOST_ADMIN_URL` | none | Admin URL of the Ghost site `publish_to_ghost` posts to (e.g. `https://lesson.example.org`). |
+| `GHOST_ADMIN_API_KEY` | none | Admin API key of a Ghost Custom Integration (`<id>:<secret>`); unset, `publish_to_ghost` reports that Ghost publishing is not configured. |
 | `AUTHORING_DEPLOY_PASSWORD` | none | SSH / sudo password for the `authoring` deploy user on `iasp-mcp.localdomain`. |
 | `IASP_DEPLOY_HOST` | `authoring@iasp-mcp.localdomain` | Target SSH host for `npm run deploy`. |
 | `IASP_STATUS_URL` | `http://iasp-mcp.localdomain:8000` | Server URL queried by `tools/iasp-status.mjs`. |
@@ -61,7 +63,7 @@ The **Deploy IASP** button in VS Code's status bar (or `npm run deploy` from the
 |---|---|---|
 | Deploy this checkout | `npm run deploy` | Builds, runs `npm test`, uploads a release tarball, installs production dependencies, migrates the store (with pre-migration backup), syncs `iasp` terms, restarts `iasp-mcp.service`, verifies `/health`, and rolls back on failure. |
 | Deploy this checkout without tests | `npm run deploy -- --skip-tests` | Same as above, skipping the local test run. |
-| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, and `IASP_PORT` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
+| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, `IASP_PORT`, `GHOST_ADMIN_URL`, and `GHOST_ADMIN_API_KEY` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
 | Provision LXC (one-time) | `npm run deploy -- --provision` | Installs Node 22, Pandoc, XeLaTeX (`texlive-xetex`, `texlive-latex-extra`, Pagella/DejaVu/Noto fonts), `qpdf`, `epubcheck`, creates the `iasp` system user, and sets up directories. |
 
 ## VS Code status bar
