@@ -12,7 +12,8 @@ export interface ExternalConceptRef {
   label?: string;
   id?: string;
   uri: string;
-  publicUrl: string;
+  /** The term's public page; absent when TERMINOLOGY_PUBLIC_URL is not set. */
+  publicUrl?: string;
   status?: string;
 }
 
@@ -68,14 +69,45 @@ export function splitConceptList(raw: string | undefined, defaultScheme = "human
   return results;
 }
 
-export function defaultConceptRef(scheme: string, slug: string): ExternalConceptRef {
+/**
+ * Public base of the terminology server's term pages (TERMINOLOGY_PUBLIC_URL, e.g.
+ * https://vocabulary.example.org), or undefined when unset or `off`. Rendered output links each
+ * concept to `<base>/api/schemes/<scheme>/slugs/<slug>`; without a base those links are left out.
+ */
+export function terminologyPublicBase(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const raw = env.TERMINOLOGY_PUBLIC_URL?.trim();
+  if (!raw || raw.toLowerCase() === "off") return undefined;
+  return raw.replace(/\/+$/, "");
+}
+
+/** A term's public page under `base`, or undefined when there is no base. */
+export function termPageUrl(base: string | null | undefined, scheme: string, slug: string): string | undefined {
+  return base ? `${base}/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}` : undefined;
+}
+
+/** A term's public page from TERMINOLOGY_PUBLIC_URL in `env`, or undefined when it is not set. */
+export function termPublicUrl(scheme: string, slug: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return termPageUrl(terminologyPublicBase(env), scheme, slug);
+}
+
+function optionalPublicUrl(base: string | null | undefined, scheme: string, slug: string): { publicUrl?: string } {
+  const publicUrl = termPageUrl(base, scheme, slug);
+  return publicUrl ? { publicUrl } : {};
+}
+
+/** `termBase` is the public term-page base (default: TERMINOLOGY_PUBLIC_URL from process.env; null for none). */
+export function defaultConceptRef(
+  scheme: string,
+  slug: string,
+  termBase: string | null | undefined = terminologyPublicBase(),
+): ExternalConceptRef {
   const urnPrefix = KNOWN_SCHEME_URNS[scheme] ?? `urn:terminology-mcp:concept:${scheme}:`;
   return {
     raw: `${scheme}:${slug}`,
     scheme,
     slug,
     uri: `${urnPrefix}${slug}`,
-    publicUrl: `https://vocabulary.majerus.us/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}`,
+    ...optionalPublicUrl(termBase, scheme, slug),
   };
 }
 
@@ -296,9 +328,10 @@ async function resolveTermFromTerminology(
   terminologyBaseUrl: string,
   scheme: string,
   slug: string,
+  publicBase: string | undefined,
   timeoutMs = 2500,
 ): Promise<ExternalConceptRef> {
-  const fallback = defaultConceptRef(scheme, slug);
+  const fallback = defaultConceptRef(scheme, slug, publicBase ?? null);
   try {
     const res = await fetch(
       `${terminologyBaseUrl.replace(/\/+$/, "")}/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}`,
@@ -325,7 +358,7 @@ async function resolveTermFromTerminology(
       ...(term.label ? { label: term.label } : {}),
       ...(term.id ? { id: term.id } : {}),
       uri,
-      publicUrl: `https://vocabulary.majerus.us/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(resolvedSlug)}`,
+      ...optionalPublicUrl(publicBase, scheme, resolvedSlug),
       ...(term.status ? { status: term.status } : {}),
     };
   } catch {
@@ -360,13 +393,14 @@ export async function buildProvenanceManifest(
 
   const termCfg = terminologyConfig(env);
   const termBase = termCfg?.baseUrl ?? DEFAULT_TERMINOLOGY_BASE;
+  const publicBase = terminologyPublicBase(env);
 
   for (const rawKey of conceptKeys) {
     const parsed = parseConceptToken(rawKey);
     if (!parsed) continue;
     const resolved = termCfg
-      ? await resolveTermFromTerminology(termBase, parsed.scheme, parsed.slug)
-      : defaultConceptRef(parsed.scheme, parsed.slug);
+      ? await resolveTermFromTerminology(termBase, parsed.scheme, parsed.slug, publicBase)
+      : defaultConceptRef(parsed.scheme, parsed.slug, publicBase ?? null);
     concepts[parsed.raw] = resolved;
   }
 

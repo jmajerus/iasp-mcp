@@ -6,6 +6,38 @@ import { renderGhostMarkdown } from "../src/ghost.js";
 import { detectToolchain, renderDocument, resolveOutputDir } from "../src/render.js";
 
 describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
+  it("takes the term-link base from the render's env, not the process: left out when unset or off", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-termbase-"));
+    const markdown = "::: note.insight\nA point, about [curiosity]{concepts=\"human-work:curiosity\"}.\n:::\n";
+    // process.env has TERMINOLOGY_PUBLIC_URL (tests/setup.ts); each render below must ignore it.
+    const env = (value?: string) => {
+      const { TERMINOLOGY_PUBLIC_URL: _ignored, ...rest } = process.env;
+      return value === undefined ? rest : { ...rest, TERMINOLOGY_PUBLIC_URL: value };
+    };
+    try {
+      for (const setting of [undefined, "off"]) {
+        const bare = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true, env: env(setting) });
+        for (const a of bare.artifacts) {
+          expect(a.content, `${a.format} with ${setting}`).toContain("urn:iasp:concept:insight");
+          expect(a.content, `${a.format} with ${setting}`).not.toMatch(/data-(?:iasp|concept)-terms=/);
+        }
+      }
+      const linked = await renderDocument({
+        markdown,
+        formats: ["ghost", "html"],
+        outputDir: tmp,
+        returnContent: true,
+        env: env("https://terms.example.net/"),
+      });
+      for (const a of linked.artifacts) {
+        expect(a.content, a.format).toContain("https://terms.example.net/api/schemes/iasp/slugs/insight");
+        expect(a.content, a.format).not.toContain("vocabulary.example.org");
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("renders the demo essay to clean Markdown (md), Ghost Markdown, and standalone HTML, respecting final vs draft stage", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-render-"));
     try {
@@ -38,7 +70,7 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(ghostArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(ghostArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
       expect(ghostArtifact.content).toContain("data-iasp-concepts=\"urn:iasp:concept:note urn:iasp:concept:insight-major\"");
-      expect(ghostArtifact.content).toContain("https://vocabulary.majerus.us/api/schemes/iasp/slugs/insight-major");
+      expect(ghostArtifact.content).toContain("https://vocabulary.example.org/api/schemes/iasp/slugs/insight-major");
       expect(ghostArtifact.content).toContain("Included Fragment (`lexical-precision-sidebar.md`)");
       expect(ghostArtifact.content).toContain("Takeaway:");
       expect(ghostArtifact.content).not.toContain("Draft-only working note:");
@@ -50,7 +82,7 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(htmlArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(htmlArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
       expect(htmlArtifact.content).toContain("data-iasp-concepts=\"urn:iasp:concept:note urn:iasp:concept:insight-major\"");
-      expect(htmlArtifact.content).toContain("https://vocabulary.majerus.us/api/schemes/iasp/slugs/insight-major");
+      expect(htmlArtifact.content).toContain("https://vocabulary.example.org/api/schemes/iasp/slugs/insight-major");
       expect(htmlArtifact.content).toContain("Included Fragment");
       expect(htmlArtifact.content).not.toContain("Draft-only working note:");
 
@@ -72,7 +104,7 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(interopHtml.content).toContain("data-quote-id=\"831\"");
       expect(interopHtml.content).toContain("data-concepts=\"human-work:confirmation-bias\"");
       expect(interopHtml.content).toContain("data-concepts=\"human-work:curiosity human-work:learning\"");
-      expect(interopHtml.content).toContain("https://vocabulary.majerus.us/api/schemes/human-work/slugs/confirmation-bias");
+      expect(interopHtml.content).toContain("https://vocabulary.example.org/api/schemes/human-work/slugs/confirmation-bias");
       expect(interopGhost.content).toContain("data-quote-id=\"831\"");
       expect(interopGhost.content).toContain("data-concepts=\"human-work:confirmation-bias\"");
       expect(interopGhost.content).toContain("data-concepts=\"human-work:curiosity human-work:confirmation-bias\"");
