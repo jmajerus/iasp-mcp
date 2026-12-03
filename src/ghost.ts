@@ -9,7 +9,8 @@ import {
   type ProvenanceManifest,
   type QuoteProvenance,
   parseConceptToken,
-  termPublicUrl,
+  termPageUrl,
+  terminologyPublicBase,
   parseQuoteMarkerComment,
   splitConceptList,
 } from "./provenance.js";
@@ -332,6 +333,12 @@ export interface BlockProvenanceExtras {
   attrs?: Record<string, string>;
   quoteInfo?: QuoteProvenance | ParsedQuoteMarker;
   manifest?: ProvenanceManifest;
+  /** Public term-page base; null for none. Omitted, TERMINOLOGY_PUBLIC_URL from process.env is used. */
+  termBase?: string | null;
+}
+
+function resolvedTermBase(extras: BlockProvenanceExtras): string | null {
+  return extras.termBase !== undefined ? extras.termBase : (terminologyPublicBase() ?? null);
 }
 
 export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {}): string[] {
@@ -367,7 +374,7 @@ export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {
   const resolved: ExternalConceptRef[] = rawTokens.map((raw) => {
     if (manifest?.concepts[raw]) return manifest.concepts[raw];
     const p = parseConceptToken(raw)!;
-    return defaultConceptRef(p.scheme, p.slug);
+    return defaultConceptRef(p.scheme, p.slug, resolvedTermBase(extras));
   });
 
   const rawList = resolved.map((r) => r.raw).join(" ");
@@ -418,7 +425,8 @@ export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockPr
   }
 
   const urns = conceptSlugs.map((s) => `urn:iasp:concept:${s}`);
-  const termUrls = conceptSlugs.map((s) => termPublicUrl("iasp", s)).filter((u): u is string => Boolean(u));
+  const termBase = resolvedTermBase(extras);
+  const termUrls = conceptSlugs.map((s) => termPageUrl(termBase, "iasp", s)).filter((u): u is string => Boolean(u));
   const primaryUrn = urns[urns.length - 1];
 
   const parts = [
@@ -622,6 +630,8 @@ export interface GhostRenderOptions {
   provenanceManifest?: ProvenanceManifest;
   /** Ghost mode only: keep the leading `# Title` H1 (default false, since Ghost's title field already shows it). */
   keepTitleH1?: boolean;
+  /** Public term-page base for data-iasp-terms / data-concept-terms; null for none. Omitted, TERMINOLOGY_PUBLIC_URL from process.env. */
+  termBase?: string | null;
 }
 
 /** Remove a level-1 ATX heading when it is the first content line (blank lines and HTML comments may precede it). */
@@ -645,6 +655,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   const stage = options.stage ?? "final";
   const mode = options.mode ?? "ghost";
   const manifest = options.provenanceManifest;
+  const termBase = options.termBase !== undefined ? options.termBase : (terminologyPublicBase() ?? null);
   const wrapBlock = (
     innerMd: string,
     style: GhostStyle,
@@ -682,7 +693,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   // One `iasp-quote` wrapper per marker, the first marker outermost.
   const wrapQuotes = (content: string, quotes: Array<QuoteProvenance | ParsedQuoteMarker>): string =>
     quotes.reduceRight(
-      (inner, q) => `<div ${buildSkosBlockAttributes(["iasp-quote"], { quoteInfo: q, manifest })}>\n\n${inner}\n\n</div>`,
+      (inner, q) => `<div ${buildSkosBlockAttributes(["iasp-quote"], { quoteInfo: q, manifest, termBase })}>\n\n${inner}\n\n</div>`,
       content,
     );
 
@@ -775,7 +786,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
 
     const noBadge = classes.includes("nobadge") || classes.includes("no-badge") || classes.includes("badge-off");
     const inner = renderNodes(fence.children, currentBaseDir);
-    const extras: BlockProvenanceExtras = { attrs, quoteInfo, manifest };
+    const extras: BlockProvenanceExtras = { attrs, quoteInfo, manifest, termBase };
 
     if (classes.includes("note")) {
       const variant = detectNoteVariantKey(classes);

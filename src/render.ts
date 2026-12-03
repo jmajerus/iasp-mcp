@@ -348,6 +348,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
             stage,
             disclosure: disclosureBlock,
             provenanceManifest,
+            termBase: terminologyPublicBase(env) ?? null,
           }),
           citeOptions,
         );
@@ -373,6 +374,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
             disclosure: disclosureBlock,
             provenanceManifest,
             keepTitleH1: options.keepTitleH1,
+            termBase: terminologyPublicBase(env) ?? null,
           }),
           citeOptions,
         );
@@ -418,7 +420,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         "-M",
         `title=${docTitle}`,
       ];
-      const termBase = terminologyPublicBase();
+      const termBase = terminologyPublicBase(env);
       if (termBase) args.push("-M", `iasp-term-base=${termBase}`);
       if (tempProvenancePath) {
         args.push("-M", `provenance-manifest=${tempProvenancePath}`);

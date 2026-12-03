@@ -6,24 +6,34 @@ import { renderGhostMarkdown } from "../src/ghost.js";
 import { detectToolchain, renderDocument, resolveOutputDir } from "../src/render.js";
 
 describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
-  it("leaves term links out when TERMINOLOGY_PUBLIC_URL is unset, and uses it when set", async () => {
-    const saved = process.env.TERMINOLOGY_PUBLIC_URL;
+  it("takes the term-link base from the render's env, not the process: left out when unset or off", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-termbase-"));
     const markdown = "::: note.insight\nA point, about [curiosity]{concepts=\"human-work:curiosity\"}.\n:::\n";
+    // process.env has TERMINOLOGY_PUBLIC_URL (tests/setup.ts); each render below must ignore it.
+    const env = (value?: string) => {
+      const { TERMINOLOGY_PUBLIC_URL: _ignored, ...rest } = process.env;
+      return value === undefined ? rest : { ...rest, TERMINOLOGY_PUBLIC_URL: value };
+    };
     try {
-      delete process.env.TERMINOLOGY_PUBLIC_URL;
-      const bare = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true });
-      for (const a of bare.artifacts) {
-        expect(a.content, a.format).toContain("urn:iasp:concept:insight");
-        expect(a.content, a.format).not.toMatch(/data-(?:iasp|concept)-terms=/);
+      for (const setting of [undefined, "off"]) {
+        const bare = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true, env: env(setting) });
+        for (const a of bare.artifacts) {
+          expect(a.content, `${a.format} with ${setting}`).toContain("urn:iasp:concept:insight");
+          expect(a.content, `${a.format} with ${setting}`).not.toMatch(/data-(?:iasp|concept)-terms=/);
+        }
       }
-      process.env.TERMINOLOGY_PUBLIC_URL = "https://terms.example.net/";
-      const linked = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true });
+      const linked = await renderDocument({
+        markdown,
+        formats: ["ghost", "html"],
+        outputDir: tmp,
+        returnContent: true,
+        env: env("https://terms.example.net/"),
+      });
       for (const a of linked.artifacts) {
         expect(a.content, a.format).toContain("https://terms.example.net/api/schemes/iasp/slugs/insight");
+        expect(a.content, a.format).not.toContain("vocabulary.example.org");
       }
     } finally {
-      process.env.TERMINOLOGY_PUBLIC_URL = saved;
       rmSync(tmp, { recursive: true, force: true });
     }
   });
