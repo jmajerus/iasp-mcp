@@ -72,7 +72,8 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     }
     expect(codesFor("## Heading {.chapter .appendix}")).toHaveLength(1);
     // One role, modifiers in any order, or the same role under two of its tokens: no warning.
-    for (const fence of ["::: note.insight", "::: insight.note", "::: {.sidebar .aside .example}"]) {
+    // note.bridge is the bridge note variant (bridge as a modifier after note), as the renderers treat it.
+    for (const fence of ["::: note.insight", "::: insight.note", "::: {.sidebar .aside .example}", "::: note.bridge"]) {
       expect(codesFor([fence, "Text.", ":::"].join("\n")), fence).toHaveLength(0);
     }
   });

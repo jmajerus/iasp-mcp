@@ -110,6 +110,11 @@ function classifyClasses(db: DB, classes: string[]) {
         });
       }
       if (row.axis === "delivery-role") {
+        if (row.slug === "bridge" && deliveryRole === "note") {
+          // note.bridge is a note variant: the renderers treat bridge as a modifier after note.
+          if (!modifiers.includes(row.slug)) modifiers.push(row.slug);
+          continue;
+        }
         deliveryRole = deliveryRole ?? row.slug;
         if (!deliveryRoles.includes(row.slug)) deliveryRoles.push(row.slug);
       } else {
@@ -137,7 +142,7 @@ function multipleDeliveryRolesIssue(roles: string[], line: number, what: string)
     severity: "warning",
     code: "multiple-delivery-roles",
     line,
-    message: `${what} on line ${line} names ${roles.length} delivery roles (${roles.join(", ")}); a passage has one, and only '${roles[0]}' is used.`,
+    message: `${what} on line ${line} names ${roles.length} delivery roles (${roles.join(", ")}); a passage has one, and '${roles[0]}' is taken as its delivery role.`,
     suggestion: "Keep the one delivery role that says how this passage relates to the main flow; the others can be modifiers or a separate nested block.",
   };
 }
