@@ -49,6 +49,7 @@ export interface ValidationIssue {
     | "sidebar-h1"
     | "unknown-class"
     | "retired-term"
+    | "multiple-delivery-roles"
     | "alt-label-class"
     | "nested-shorthand"
     | "missing-include"
@@ -77,6 +78,7 @@ export interface ValidationIssue {
 
 function classifyClasses(db: DB, classes: string[]) {
   let deliveryRole: string | null = null;
+  const deliveryRoles: string[] = [];
   const modifiers: string[] = [];
   const buildModifiers: string[] = [];
   const unknownClasses: string[] = [];
@@ -108,7 +110,13 @@ function classifyClasses(db: DB, classes: string[]) {
         });
       }
       if (row.axis === "delivery-role") {
+        if (row.slug === "bridge" && deliveryRole === "note") {
+          // note.bridge is a note variant: the renderers treat bridge as a modifier after note.
+          if (!modifiers.includes(row.slug)) modifiers.push(row.slug);
+          continue;
+        }
         deliveryRole = deliveryRole ?? row.slug;
+        if (!deliveryRoles.includes(row.slug)) deliveryRoles.push(row.slug);
       } else {
         modifiers.push(row.slug);
         if (!deliveryRole && STANDALONE_MODIFIER_BLOCKS[row.slug]) {
@@ -124,7 +132,19 @@ function classifyClasses(db: DB, classes: string[]) {
     unknownClasses.push(cls);
   }
 
-  return { deliveryRole, modifiers, buildModifiers, unknownClasses, retiredTerms, altLabelTerms };
+  return { deliveryRole, deliveryRoles, modifiers, buildModifiers, unknownClasses, retiredTerms, altLabelTerms };
+}
+
+/** One warning when a block or heading names more than one delivery role: only the first is used. */
+function multipleDeliveryRolesIssue(roles: string[], line: number, what: string): ValidationIssue | null {
+  if (roles.length < 2) return null;
+  return {
+    severity: "warning",
+    code: "multiple-delivery-roles",
+    line,
+    message: `${what} on line ${line} names ${roles.length} delivery roles (${roles.join(", ")}); a passage has one, and '${roles[0]}' is taken as its delivery role.`,
+    suggestion: "Keep the one delivery role that says how this passage relates to the main flow; the others can be modifiers or a separate nested block.",
+  };
 }
 
 function parseHeadingLine(line: string): { level: number; text: string; classes: string[] } | null {
@@ -303,6 +323,8 @@ export function validateMarkdown(
           }
           if (h.classes.length) {
             const c = classifyClasses(db, h.classes);
+            const multi = multipleDeliveryRolesIssue(c.deliveryRoles, node.line, "Heading");
+            if (multi) issues.push(multi);
             for (const unk of c.unknownClasses) {
               issues.push({
                 severity: "warning",
@@ -338,6 +360,8 @@ export function validateMarkdown(
       }
 
       const classified = classifyClasses(db, node.classes);
+      const multiRoles = multipleDeliveryRolesIssue(classified.deliveryRoles, node.startLine, "Block");
+      if (multiRoles) issues.push(multiRoles);
       for (const unk of classified.unknownClasses) {
         issues.push({
           severity: "warning",
