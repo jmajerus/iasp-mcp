@@ -61,8 +61,12 @@ The scheme's description doesn't yet say that IASP is provisional.
 
 To decide: add that wording until the review is done, or leave the description as it is.
 
-### `delivery-order` loses its order publicly
+### References to an unpublished source
 
-`delivery-order` is an ordered collection in terminology-mcp. On id.linkcite.org, its order is dropped, because the public data leaves out the anonymous list nodes that hold it.
+Two collection descriptions cite "Semantic Vocabulary §6–7", the IASP source text in `iasp_tooling`:
+- `delivery-order` cites §6;
+- `core` cites §6–7.
 
-To decide: publish the order, or accept an unordered set.
+That text isn't published, so readers of id.linkcite.org can't follow either reference.
+
+To decide: publish the source text, say what the sections contain instead of citing them, or drop the references.
