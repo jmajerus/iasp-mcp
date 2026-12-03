@@ -19,8 +19,8 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
         const bare = await renderDocument({ markdown, formats: ["ghost", "html"], outputDir: tmp, returnContent: true, env: env(setting) });
         for (const a of bare.artifacts) {
           // IASP IRIs are permanent and resolve on their own; only external concepts need the base.
-          expect(a.content, `${a.format} with ${setting}`).toContain('resource="https://id.linkcite.org/iasp/insight"');
-          expect(a.content, `${a.format} with ${setting}`).toContain("urn:quote-mcp:concept:human-work:curiosity");
+          expect(a.content, `${a.format} with ${setting}`).toContain('<span property="dct:type" resource="https://id.linkcite.org/iasp/insight"></span>');
+          expect(a.content, `${a.format} with ${setting}`).toContain('<span property="dct:subject" resource="urn:quote-mcp:concept:human-work:curiosity"></span>');
           expect(a.content, `${a.format} with ${setting}`).not.toMatch(/data-(?:iasp|concept)-terms=/);
         }
       }
@@ -33,10 +33,31 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       });
       for (const a of linked.artifacts) {
         expect(a.content, a.format).toContain('data-concept-terms="https://terms.example.net/api/schemes/human-work/slugs/curiosity"');
-        expect(a.content, a.format).toContain('resource="https://id.linkcite.org/iasp/insight"');
+        expect(a.content, a.format).toContain('<span property="dct:type" resource="https://id.linkcite.org/iasp/insight"></span>');
         expect(a.content, a.format).not.toContain("data-iasp-terms=");
         expect(a.content, a.format).not.toContain("vocabulary.example.org");
       }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("puts a heading's RDFa in a block after it, so the table of contents doesn't copy it", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-heading-rdfa-"));
+    try {
+      const out = await renderDocument({
+        markdown: "## A section {#a-section .bridge .reflection}\n\nBody.\n",
+        formats: ["html"],
+        outputDir: tmp,
+        returnContent: true,
+      });
+      const html = out.artifacts[0].content!;
+      expect(html).toMatch(/<h2[^>]*id="a-section"[^>]*>A section<\/h2>/);
+      expect(html).toContain(
+        '<div prefix="dct: http://purl.org/dc/terms/" typeof="dct:Text" resource="#a-section">\n' +
+          '<span property="dct:type" resource="https://id.linkcite.org/iasp/bridge"></span>\n' +
+          '<span property="dct:type" resource="https://id.linkcite.org/iasp/reflection"></span>\n</div>',
+      );
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -68,24 +89,28 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
 
       expect(ghostArtifact.content).toContain("AI DISCLOSURE");
       expect(ghostArtifact.content).toContain("style=\"background-color:");
-      expect(ghostArtifact.content).toContain("vocab=\"http://www.w3.org/2004/02/skos/core#\"");
-      expect(ghostArtifact.content).toContain("typeof=\"Concept\"");
-      expect(ghostArtifact.content).toContain("resource=\"https://id.linkcite.org/iasp/insight-major\"");
+      // Postcoordinated RDFa: the passage links to every term it composes, none primary.
+      expect(ghostArtifact.content).toContain("prefix=\"dct: http://purl.org/dc/terms/\" typeof=\"dct:Text\"");
+      expect(ghostArtifact.content).toContain("<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/note\"></span>\n<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/insight-major\"></span>");
+      expect(ghostArtifact.content).not.toContain("typeof=\"Concept\"");
+      expect(ghostArtifact.content).not.toContain("skos/core#");
       expect(ghostArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(ghostArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
-      expect(ghostArtifact.content).toContain("data-iasp-concepts=\"https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major\"");
+      expect(ghostArtifact.content).not.toContain("data-iasp-concepts=");
       expect(ghostArtifact.content).not.toContain("data-iasp-terms=");
       expect(ghostArtifact.content).toContain("Included Fragment (`lexical-precision-sidebar.md`)");
       expect(ghostArtifact.content).toContain("Takeaway:");
       expect(ghostArtifact.content).not.toContain("Draft-only working note:");
 
       expect(htmlArtifact.content).toContain("epub:type=\"note\"");
-      expect(htmlArtifact.content).toContain("vocab=\"http://www.w3.org/2004/02/skos/core#\"");
-      expect(htmlArtifact.content).toContain("typeof=\"Concept\"");
-      expect(htmlArtifact.content).toContain("resource=\"https://id.linkcite.org/iasp/insight-major\"");
+      // Postcoordinated RDFa: the passage links to every term it composes, none primary.
+      expect(htmlArtifact.content).toContain("prefix=\"dct: http://purl.org/dc/terms/\" typeof=\"dct:Text\"");
+      expect(htmlArtifact.content).toContain("<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/note\"></span>\n<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/insight-major\"></span>");
+      expect(htmlArtifact.content).not.toContain("typeof=\"Concept\"");
+      expect(htmlArtifact.content).not.toContain("skos/core#");
       expect(htmlArtifact.content).toContain("data-iasp-delivery=\"note\"");
       expect(htmlArtifact.content).toContain("data-iasp-modifiers=\"insight-major\"");
-      expect(htmlArtifact.content).toContain("data-iasp-concepts=\"https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major\"");
+      expect(htmlArtifact.content).not.toContain("data-iasp-concepts=");
       expect(htmlArtifact.content).not.toContain("data-iasp-terms=");
       expect(htmlArtifact.content).toContain("Included Fragment");
       expect(htmlArtifact.content).not.toContain("Draft-only working note:");
@@ -109,6 +134,12 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(interopHtml.content).toContain("data-concepts=\"human-work:confirmation-bias\"");
       expect(interopHtml.content).toContain("data-concepts=\"human-work:curiosity human-work:learning\"");
       expect(interopHtml.content).toContain("https://vocabulary.example.org/api/schemes/human-work/slugs/confirmation-bias");
+      // Topics are dct:subject links, not `about` (which would make the topic the subject of the passage's statements).
+      for (const a of [interopHtml, interopGhost]) {
+        expect(a.content, a.format).toContain('<span property="dct:subject" resource="urn:quote-mcp:concept:human-work:curiosity"></span>');
+        expect(a.content, a.format).not.toMatch(/ about="/);
+        expect(a.content, a.format).not.toContain("data-concept-uris=");
+      }
       expect(interopGhost.content).toContain("data-quote-id=\"831\"");
       expect(interopGhost.content).toContain("data-concepts=\"human-work:confirmation-bias\"");
       expect(interopGhost.content).toContain("data-concepts=\"human-work:curiosity human-work:confirmation-bias\"");

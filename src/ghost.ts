@@ -341,7 +341,20 @@ function resolvedTermBase(extras: BlockProvenanceExtras): string | null {
   return extras.termBase !== undefined ? extras.termBase : (terminologyPublicBase() ?? null);
 }
 
-export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {}): string[] {
+/** RDFa Lite prefix for the passage markup (Dublin Core terms). */
+const DCT_PREFIX = "dct: http://purl.org/dc/terms/";
+
+const attrEscape = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/** A block's semantic markup: attributes for its opening tag, and RDFa lines to put first inside it. */
+export interface BlockSemantics {
+  attrs: string;
+  /** Empty `<span property=… resource=…></span>` lines (RDFa allows one value per attribute), or "". */
+  rdfa: string;
+}
+
+/** External concepts (`concepts="scheme:slug"`, quote concepts) and quote provenance: data attributes and the concepts' IRIs. */
+function externalConcepts(extras: BlockProvenanceExtras): { parts: string[]; iris: string[] } {
   const { attrs = {}, quoteInfo, manifest } = extras;
   const parts: string[] = [];
 
@@ -369,7 +382,7 @@ export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {
     }
   }
 
-  if (!rawTokens.length) return parts;
+  if (!rawTokens.length) return { parts, iris: [] };
 
   const resolved: ExternalConceptRef[] = rawTokens.map((raw) => {
     if (manifest?.concepts[raw]) return manifest.concepts[raw];
@@ -377,21 +390,14 @@ export function buildExternalConceptAttributes(extras: BlockProvenanceExtras = {
     return defaultConceptRef(p.scheme, p.slug, resolvedTermBase(extras));
   });
 
-  const rawList = resolved.map((r) => r.raw).join(" ");
-  const uriList = resolved.map((r) => r.uri).join(" ");
   const termList = resolved.map((r) => r.publicUrl).filter(Boolean).join(" ");
-  parts.push(`about="${uriList}"`);
-  parts.push(`data-concepts="${rawList}"`);
-  parts.push(`data-concept-uris="${uriList}"`);
+  parts.push(`data-concepts="${resolved.map((r) => r.raw).join(" ")}"`);
   if (termList) parts.push(`data-concept-terms="${termList}"`);
-  return parts;
+  return { parts, iris: resolved.map((r) => r.uri) };
 }
 
-export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockProvenanceExtras = {}): string {
-  const extParts = buildExternalConceptAttributes(extras);
-  if (!classes.length) {
-    return extParts.length ? [`vocab="http://www.w3.org/2004/02/skos/core#"`, ...extParts].join(" ") : "";
-  }
+/** The IASP terms a block's classes compose: its delivery role and modifiers, as slugs. */
+function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifierSlugs: string[] } {
   let deliverySlug: string | null = null;
   const modifierSlugs: string[] = [];
   const hasInsight = classes.includes("insight");
@@ -417,28 +423,37 @@ export function buildSkosBlockAttributes(classes: string[] = [], extras: BlockPr
       }
     }
   }
+  return { deliverySlug, modifierSlugs };
+}
 
-  const conceptSlugs = [...(deliverySlug ? [deliverySlug] : []), ...modifierSlugs];
-  const classAttr = `class="${classes.join(" ")}"`;
-  if (!conceptSlugs.length) {
-    return [classAttr, ...(extParts.length ? [`vocab="http://www.w3.org/2004/02/skos/core#"`, ...extParts] : [])].join(" ");
-  }
+/**
+ * A block's semantic markup. In RDFa the block is a passage (dct:Text) linked to every IASP term it composes
+ * (dct:type: its delivery role and each modifier, none primary; https://id.linkcite.org/iasp/<slug>) and to
+ * the external concepts it is about (dct:subject). The slug attributes stay for styling and scripts.
+ */
+export function buildBlockSemantics(classes: string[] = [], extras: BlockProvenanceExtras = {}): BlockSemantics {
+  const external = externalConcepts(extras);
+  const { deliverySlug, modifierSlugs } = iaspTermSlugs(classes);
+  const typeIris = [...(deliverySlug ? [deliverySlug] : []), ...modifierSlugs].map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
 
-  // Each IRI resolves to the term's page on id.linkcite.org, so no separate term link is needed.
-  const iris = conceptSlugs.map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
-  const primaryIri = iris[iris.length - 1];
-
-  const parts = [
-    classAttr,
-    `vocab="http://www.w3.org/2004/02/skos/core#"`,
-    `typeof="Concept"`,
-    `resource="${primaryIri}"`,
-  ];
+  const parts: string[] = [];
+  if (classes.length) parts.push(`class="${classes.join(" ")}"`);
   if (deliverySlug) parts.push(`data-iasp-delivery="${deliverySlug}"`);
   if (modifierSlugs.length) parts.push(`data-iasp-modifiers="${modifierSlugs.join(" ")}"`);
-  parts.push(`data-iasp-concepts="${iris.join(" ")}"`);
-  parts.push(...extParts);
-  return parts.join(" ");
+  parts.push(...external.parts);
+
+  const links = [
+    ...typeIris.map((iri) => `<span property="dct:type" resource="${attrEscape(iri)}"></span>`),
+    ...external.iris.map((iri) => `<span property="dct:subject" resource="${attrEscape(iri)}"></span>`),
+  ];
+  if (links.length) parts.push(`prefix="${DCT_PREFIX}"`, `typeof="dct:Text"`);
+  return { attrs: parts.join(" "), rdfa: links.join("\n") };
+}
+
+/** `<div …>` plus its RDFa lines (which stay in the same HTML block, so Markdown leaves them alone). */
+function openDiv(semantics: BlockSemantics, extraAttrs = ""): string {
+  const attrs = [semantics.attrs, extraAttrs].filter(Boolean).join(" ");
+  return `<div${attrs ? ` ${attrs}` : ""}>${semantics.rdfa ? `\n${semantics.rdfa}` : ""}`;
 }
 
 export function wrapGhostBlock(
@@ -448,8 +463,7 @@ export function wrapGhostBlock(
   classes: string[] = [],
   extras: BlockProvenanceExtras = {},
 ): string {
-  const skosAttrs = buildSkosBlockAttributes(classes, extras);
-  const opened = `<div ${skosAttrs ? `${skosAttrs} ` : ""}style="${CONTAINER_CSS(style)}">`;
+  const opened = openDiv(buildBlockSemantics(classes, extras), `style="${CONTAINER_CSS(style)}"`);
   let header: string;
   if (noBadge) {
     header = `\n${opened}`;
@@ -468,9 +482,8 @@ export function wrapGhostEpigraph(innerMd: string, classes: string[] = ["epigrap
     .split(/\r?\n/)
     .map((l) => l.replace(/^(\s*)>[ \t]?/, "$1"));
   const quoted = lines.map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
-  const skosAttrs = buildSkosBlockAttributes(classes, extras);
-  if (skosAttrs && (extras.quoteInfo || (extras.attrs && (extras.attrs.concepts || extras.attrs.concept)))) {
-    return `\n<div ${skosAttrs}>\n\n${quoted}\n\n</div>\n`;
+  if (extras.quoteInfo || (extras.attrs && (extras.attrs.concepts || extras.attrs.concept))) {
+    return `\n${openDiv(buildBlockSemantics(classes, extras))}\n\n${quoted}\n\n</div>\n`;
   }
   return `\n${quoted}\n`;
 }
@@ -691,7 +704,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   // One `iasp-quote` wrapper per marker, the first marker outermost.
   const wrapQuotes = (content: string, quotes: Array<QuoteProvenance | ParsedQuoteMarker>): string =>
     quotes.reduceRight(
-      (inner, q) => `<div ${buildSkosBlockAttributes(["iasp-quote"], { quoteInfo: q, manifest, termBase })}>\n\n${inner}\n\n</div>`,
+      (inner, q) => `${openDiv(buildBlockSemantics(["iasp-quote"], { quoteInfo: q, manifest, termBase }))}\n\n${inner}\n\n</div>`,
       content,
     );
 

@@ -29,7 +29,7 @@
    - Exported the four Zotero items (`9U7ZWKJ6`, `9I4PBQ68`, `J2U9WJQC`, `D9M2F2GA`) as BibTeX via `zotero_export_bibliography` into `demo/references.bib` (or passed inline via `bibtex_content` when rendering remotely).
 5. **Validation, provenance binding, and rendering (`iasp-mcp`)**:
    - Validated the draft with `validate_markdown` and rendered `md`, `ghost`, `html`, `pdf`, and `epub` with `render_document(source: "interop")`.
-   - During rendering, `iasp-mcp` queried `quote-mcp` and `terminology-mcp` to bind `data-quote-id`, `data-citekey`, `data-work-key`, `data-concepts`, `data-concept-uris`, `data-concept-terms`, and RDFa `about` / `resource` attributes onto every quoted passage and semantic block.
+   - During rendering, `iasp-mcp` queried `quote-mcp` and `terminology-mcp` to bind `data-quote-id`, `data-citekey`, `data-work-key`, `data-concepts` and `data-concept-terms`, and RDFa `dct:type` / `dct:subject` links onto every quoted passage and semantic block.
 
 ## Running or viewing the interoperability demo
 

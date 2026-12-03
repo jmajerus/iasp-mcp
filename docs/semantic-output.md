@@ -7,11 +7,11 @@ When a manuscript or essay is rendered to HTML, EPUB, or Ghost Markdown and publ
 1. **IASP Authoring Semantics (`iasp` scheme on `terminology-mcp`)**: What rhetorical or structural role each block plays (`delivery.modifier`).
 2. **External Vocabulary Concepts & Quote Provenance (`human-work`, `cc-subjects`, `quote-mcp`, `holdings-mcp`)**: Which verified quote record, bibliographic work, and subject/theme concepts a passage or block is about.
 
-## 1. IASP SKOS annotations on semantic blocks
+## 1. IASP terms on semantic blocks (RDFa)
 
-Both the Pandoc Lua filter (`assets/lua/iasp-semantics.lua`) and the Ghost exporter (`src/ghost.ts`) map every IASP fenced div and semantic heading to its `terminology-mcp` slug and its permanent IRI, `https://id.linkcite.org/iasp/<slug>`. The IRI resolves to the term's page (HTML in a browser, Turtle or JSON-LD by content negotiation), so it needs no separate link. Terms written before December 2026 carried `urn:iasp:concept:<slug>`, which `terminology-mcp` keeps as an alias.
+Both the Pandoc Lua filter (`assets/lua/iasp-semantics.lua`) and the Ghost exporter (`src/ghost.ts`) record which IASP terms each fenced div and semantic heading composes. Each term is named by its permanent IRI, `https://id.linkcite.org/iasp/<slug>`, which resolves to the term's page (HTML in a browser, Turtle or JSON-LD by content negotiation). Terms written before December 2026 carried `urn:iasp:concept:<slug>`, which `terminology-mcp` keeps as an alias.
 
-For example, a block written as:
+IASP is postcoordinated: a block's delivery role and modifiers are separate terms, combined by the author, so the markup keeps them separate too. In RDFa the block is a **passage** (`dct:Text`) linked by `dct:type` to every term it composes, none of them primary. RDFa allows one value per attribute, so each link is an empty `<span>` at the start of the block:
 
 ```markdown
 ::: note.insight.major
@@ -19,27 +19,36 @@ For example, a block written as:
 :::
 ```
 
-renders in standalone **HTML** and **Ghost Markdown** with:
+renders in standalone **HTML** and **Ghost Markdown** as:
 
 ```html
 <div class="note insight major"
-     epub:type="note"
-     vocab="http://www.w3.org/2004/02/skos/core#"
-     typeof="Concept"
-     resource="https://id.linkcite.org/iasp/insight-major"
      data-iasp-delivery="note"
      data-iasp-modifiers="insight-major"
-     data-iasp-concepts="https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/insight-major">
+     prefix="dct: http://purl.org/dc/terms/"
+     typeof="dct:Text">
+<span property="dct:type" resource="https://id.linkcite.org/iasp/note"></span>
+<span property="dct:type" resource="https://id.linkcite.org/iasp/insight-major"></span>
+…
 ```
 
-| Attribute | Meaning |
+which an RDFa processor reads as:
+
+```turtle
+_:passage a dct:Text ;
+    dct:type <https://id.linkcite.org/iasp/note> , <https://id.linkcite.org/iasp/insight-major> .
+```
+
+| Markup | Meaning |
 |---|---|
-| `vocab="http://www.w3.org/2004/02/skos/core#"` | Declares the W3C SKOS vocabulary for RDFa processors (emitted in HTML and Ghost; omitted in EPUB 3 so `epubcheck` passes cleanly). |
-| `typeof="Concept"` | Marks the block as an instance of a SKOS `Concept`. |
-| `resource="https://id.linkcite.org/iasp/<slug>"` | The primary (most specific) IASP concept IRI for the block. |
-| `data-iasp-delivery` | The resolved Axis A delivery role slug (`note`, `sidebar`, `bridge`, `callout`, `epigraph`, etc.). |
-| `data-iasp-modifiers` | Space-separated Axis B modifier slugs (`insight-major`, `methodology`, `contrast`, `warning`, etc.). |
-| `data-iasp-concepts` | Space-separated IRIs (`https://id.linkcite.org/iasp/<slug>`) of every IASP concept composed on the block. |
+| `typeof="dct:Text"` | The block is a passage. With an `id` it is `<page>#<id>` (`resource="#<id>"`); otherwise it is anonymous. |
+| `<span property="dct:type" resource="…">` | One per IASP term the block composes: its delivery role and each modifier. |
+| `data-iasp-delivery` | The Axis A delivery role slug (`note`, `sidebar`, `bridge`, `callout`, `epigraph`, etc.), for styling and scripts. |
+| `data-iasp-modifiers` | Space-separated Axis B modifier slugs (`insight-major`, `methodology`, `contrast`, `warning`, etc.), for styling and scripts. |
+
+A heading's links go in a `<div typeof="dct:Text" resource="#<heading id>">` right after the heading rather than inside it, because Pandoc copies heading content into the table of contents and running headers. EPUB output carries the `data-` attributes but no RDFa, which collides with the EPUB 3 XHTML schema.
+
+The `<span>`s are deliberately not `<link href>`: Pandoc's self-contained HTML fetches every `href` and inlines it as a `data:` URI.
 
 ## 2. External vocabulary concepts (`concepts="..."`) and quote provenance (`<!-- quote <id> -->`)
 
@@ -82,36 +91,34 @@ During `render_document`, `buildProvenanceManifest`:
      data-citekey="brotherton2015suspicious"
      data-work-key="zotero:users/827407/J2U9WJQC"
      data-concepts="human-work:confirmation-bias"
-     data-concept-uris="urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
      data-concept-terms="https://vocabulary.example.org/api/schemes/human-work/slugs/confirmation-bias"
-     about="urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
-     vocab="http://www.w3.org/2004/02/skos/core#">
+     prefix="dct: http://purl.org/dc/terms/"
+     typeof="dct:Text">
+<span property="dct:subject" resource="urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"></span>
   <blockquote>...</blockquote>
 </div>
 ```
 
-And on a semantic block that carries both IASP intent and external `human-work` concepts:
+And on a semantic block that carries both IASP intent and external `human-work` concepts, the passage's terms (`dct:type`) and topics (`dct:subject`) sit side by side:
 
 ```html
 <div class="note contrast"
-     epub:type="note"
-     vocab="http://www.w3.org/2004/02/skos/core#"
-     typeof="Concept"
-     resource="https://id.linkcite.org/iasp/contrast"
      data-iasp-delivery="note"
      data-iasp-modifiers="contrast"
-     data-iasp-concepts="https://id.linkcite.org/iasp/note https://id.linkcite.org/iasp/contrast"
-     about="urn:quote-mcp:concept:human-work:curiosity urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
      data-concepts="human-work:curiosity human-work:confirmation-bias"
-     data-concept-uris="urn:quote-mcp:concept:human-work:curiosity urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"
-     data-concept-terms="https://vocabulary.example.org/api/schemes/human-work/slugs/curiosity https://vocabulary.example.org/api/schemes/human-work/slugs/confirmation-bias">
+     data-concept-terms="https://vocabulary.example.org/api/schemes/human-work/slugs/curiosity https://vocabulary.example.org/api/schemes/human-work/slugs/confirmation-bias"
+     prefix="dct: http://purl.org/dc/terms/"
+     typeof="dct:Text">
+<span property="dct:type" resource="https://id.linkcite.org/iasp/note"></span>
+<span property="dct:type" resource="https://id.linkcite.org/iasp/contrast"></span>
+<span property="dct:subject" resource="urn:quote-mcp:concept:human-work:curiosity"></span>
+<span property="dct:subject" resource="urn:terminology-mcp:term:t_60fab99204f4479680df679ef2d94434"></span>
 ```
 
 | Attribute | Meaning |
 |---|---|
-| `about` | RDFa subject URI(s) naming the external SKOS concepts this passage or block is about (distinct from `resource`, which names the block's IASP rhetorical role). |
+| `<span property="dct:subject" resource="…">` | One per external concept the passage is about, by its canonical IRI from `terminology-mcp` (`urn:quote-mcp:concept:human-work:...` or `urn:terminology-mcp:term:...`). |
 | `data-concepts` | Space-separated `scheme:slug` identifiers (`human-work:curiosity human-work:confirmation-bias`). |
-| `data-concept-uris` | Space-separated canonical URNs from `terminology-mcp` (`urn:quote-mcp:concept:human-work:...` or `urn:terminology-mcp:term:...`). |
 | `data-concept-terms` | Space-separated public terminology URLs under `TERMINOLOGY_PUBLIC_URL` (`https://vocabulary.example.org` in these examples), `<base>/api/schemes/<scheme>/slugs/<slug>`; left out when that setting is unset. |
 | `data-quote-id` | The verified quote ID in `quote-mcp`. |
 | `data-citekey` | The Better BibTeX citekey for the quoted work. |

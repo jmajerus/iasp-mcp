@@ -1143,7 +1143,6 @@ local function term_public_url(scheme, slug)
   if not base or base == "" then return nil end
   return (base:gsub("/+$", "")) .. "/api/schemes/" .. scheme .. "/slugs/" .. slug
 end
-local SKOS_VOCAB_URI = "http://www.w3.org/2004/02/skos/core#"
 
 local provenance_manifest_cache = nil
 
@@ -1283,7 +1282,7 @@ local function apply_external_concept_attributes(attr, concept_tokens, quote_inf
   end
 
   if #raw_tokens == 0 then
-    return mutated
+    return mutated, {}
   end
 
   local resolved_raw = {}
@@ -1300,17 +1299,12 @@ local function apply_external_concept_attributes(attr, concept_tokens, quote_inf
 
   if #resolved_raw > 0 then
     attr["data-concepts"] = table.concat(resolved_raw, " ")
-    attr["data-concept-uris"] = table.concat(resolved_uris, " ")
     if #resolved_terms > 0 then attr["data-concept-terms"] = table.concat(resolved_terms, " ") end
-    if FORMAT and FORMAT:match("html") and not FORMAT:match("epub") then
-      if not attr["about"] then
-        attr["about"] = table.concat(resolved_uris, " ")
-      end
-    end
     mutated = true
   end
 
-  return mutated
+  -- The concepts' IRIs; apply_semantic_aliases links the passage to them (dct:subject).
+  return mutated, resolved_uris
 end
 
 local LOW_PRIORITY_ARIA = {}
@@ -1472,7 +1466,6 @@ local function assign_skos_annotations(el)
     add_unique(concept_slugs, m_slug)
   end
 
-  -- Each IRI resolves to the term's page on id.linkcite.org, so no separate term link is needed.
   local concept_iris = {}
   for _, slug in ipairs(concept_slugs) do
     table.insert(concept_iris, IASP_TERM_IRI_PREFIX .. slug)
@@ -1485,24 +1478,66 @@ local function assign_skos_annotations(el)
   if #modifier_slugs > 0 and not el.attributes["data-iasp-modifiers"] then
     el.attributes["data-iasp-modifiers"] = table.concat(modifier_slugs, " ")
   end
-  if #concept_iris > 0 and not el.attributes["data-iasp-concepts"] then
-    el.attributes["data-iasp-concepts"] = table.concat(concept_iris, " ")
-  end
 
-  -- Emit RDFa Lite attributes for HTML outputs (avoiding XHTML/EPUB 3 schema collisions)
-  if FORMAT and FORMAT:match("html") and not FORMAT:match("epub") then
-    if not el.attributes["vocab"] then
-      el.attributes["vocab"] = SKOS_VOCAB_URI
-    end
-    if not el.attributes["typeof"] then
-      el.attributes["typeof"] = "Concept"
-    end
-    if not el.attributes["resource"] and #concept_iris > 0 then
-      el.attributes["resource"] = concept_iris[#concept_iris]
-    end
-  end
+  -- The terms' IRIs; apply_semantic_aliases links the passage to them (dct:type).
+  return true, concept_iris
+end
 
-  return true
+-- RDFa Lite for HTML (not EPUB, where it collides with the XHTML schema): the element is a passage
+-- (dct:Text) that links to every IASP term it composes (dct:type: its delivery role and each modifier,
+-- none primary) and to the external concepts it is about (dct:subject). A passage with an id is
+-- <page>#<id>. RDFa allows one value per attribute, so each link is an empty
+-- <span property="…" resource="…"></span> at the start of the element's content. (Not <link href>:
+-- Pandoc's self-contained HTML would fetch each href and inline it as a data: URI.)
+local DCT_PREFIX = "dct: http://purl.org/dc/terms/"
+
+local function html_attr_escape(value)
+  return (tostring(value):gsub("&", "&amp;"):gsub('"', "&quot;"):gsub("<", "&lt;"))
+end
+
+local function passage_link_html(type_iris, subject_iris)
+  local lines = {}
+  for _, iri in ipairs(type_iris) do
+    table.insert(lines, '<span property="dct:type" resource="' .. html_attr_escape(iri) .. '"></span>')
+  end
+  for _, iri in ipairs(subject_iris) do
+    table.insert(lines, '<span property="dct:subject" resource="' .. html_attr_escape(iri) .. '"></span>')
+  end
+  return table.concat(lines, "\n")
+end
+
+-- Returns changed, trailing: for a heading, the RDFa goes in a block right after it (trailing), since
+-- Pandoc copies heading content into the table of contents and running headers.
+local function emit_passage_rdfa(el, type_iris, subject_iris)
+  if not (FORMAT and FORMAT:match("html") and not FORMAT:match("epub")) then
+    return false, nil
+  end
+  if #type_iris == 0 and #subject_iris == 0 then
+    return false, nil
+  end
+  el.attributes = el.attributes or {}
+  if el.attributes["typeof"] then
+    return false, nil -- already emitted (or the author's own RDFa)
+  end
+  local resource = (el.identifier and el.identifier ~= "") and ("#" .. el.identifier) or nil
+  local html = passage_link_html(type_iris, subject_iris)
+  if el.t == "Header" then
+    local open = '<div prefix="' .. DCT_PREFIX .. '" typeof="dct:Text"'
+      .. (resource and (' resource="' .. html_attr_escape(resource) .. '"') or "") .. ">"
+    return false, pandoc.RawBlock("html", open .. "\n" .. html .. "\n</div>")
+  end
+  el.attributes["prefix"] = DCT_PREFIX
+  el.attributes["typeof"] = "dct:Text"
+  if resource then
+    el.attributes["resource"] = resource
+  end
+  el.content = el.content or {}
+  if el.t == "Div" then
+    table.insert(el.content, 1, pandoc.RawBlock("html", html))
+  else
+    table.insert(el.content, 1, pandoc.RawInline("html", html))
+  end
+  return true, nil
 end
 
 local function apply_semantic_aliases(el)
@@ -1529,10 +1564,11 @@ local function apply_semantic_aliases(el)
   end
 
   assign_aria_role(el.attributes)
-  local skos_changed = assign_skos_annotations(el)
-  local ext_changed = apply_external_concept_attributes(el.attributes, nil, nil)
+  local skos_changed, type_iris = assign_skos_annotations(el)
+  local ext_changed, subject_iris = apply_external_concept_attributes(el.attributes, nil, nil)
+  local rdfa_changed, trailing = emit_passage_rdfa(el, type_iris or {}, subject_iris or {})
 
-  return mutated or alias_changed or skos_changed or ext_changed
+  return mutated or alias_changed or skos_changed or ext_changed or rdfa_changed, trailing
 end
 
 -- Shorthand fenced divs are implemented in iasp/shorthand.lua.
@@ -1983,7 +2019,7 @@ local function handle_div(div)
 end
 
 local function handle_header(h)
-  local semantics_changed = apply_semantic_aliases(h)
+  local semantics_changed, rdfa_block = apply_semantic_aliases(h)
   local allowed, stage_changed = enforce_stage_visibility(h)
   if not allowed then
     return {}
@@ -2060,6 +2096,9 @@ local function handle_header(h)
   end
 
   if not wants_latex then
+    if rdfa_block then
+      return { h, rdfa_block }
+    end
     return (semantics_changed or role_scrubbed or stage_changed or section_changed or glyph_attr_removed or glyph_injected) and h or nil
   end
 
@@ -2193,10 +2232,8 @@ local function bind_quote_markers_in_blocks(blocks)
 
   local function quote_wrapper(quote)
     local wrapper_attr = pandoc.Attr("", { "iasp-quote" }, {})
+    -- Its RDFa (dct:subject links) is added when the Div pass reaches the wrapper.
     apply_external_concept_attributes(wrapper_attr.attributes, quote.concepts, quote)
-    if FORMAT and FORMAT:match("html") and not FORMAT:match("epub") then
-      wrapper_attr.attributes["vocab"] = SKOS_VOCAB_URI
-    end
     return wrapper_attr
   end
 
