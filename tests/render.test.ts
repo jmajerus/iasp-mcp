@@ -2,7 +2,8 @@ import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderGhostMarkdown } from "../src/ghost.js";
+import { renderCleanMarkdown, renderGhostMarkdown } from "../src/ghost.js";
+import { termPublicUrl } from "../src/provenance.js";
 import { detectToolchain, renderDocument, resolveOutputDir } from "../src/render.js";
 
 describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
@@ -37,6 +38,60 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
         expect(a.content, a.format).not.toContain("data-iasp-terms=");
         expect(a.content, a.format).not.toContain("vocabulary.example.org");
       }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("names IASP terms by their permanent IRI whatever TERMINOLOGY_PUBLIC_URL is", () => {
+    expect(termPublicUrl("iasp", "note", {})).toBe("https://id.linkcite.org/iasp/note");
+    expect(termPublicUrl("iasp", "note", { TERMINOLOGY_PUBLIC_URL: "https://terms.example.net" })).toBe("https://id.linkcite.org/iasp/note");
+    expect(termPublicUrl("human-work", "curiosity", {})).toBeUndefined();
+    expect(termPublicUrl("human-work", "curiosity", { TERMINOLOGY_PUBLIC_URL: "https://terms.example.net/" })).toBe(
+      "https://terms.example.net/api/schemes/human-work/slugs/curiosity",
+    );
+  });
+
+  it("turns heading attributes into Ghost anchors and RDFa, drops them in md, and matches the HTML render's ids", async () => {
+    const markdown = [
+      "## A section",
+      "",
+      "Intro, see [the kept one](#keep-me).",
+      "",
+      "## A section {.bridge .reflection}",
+      "",
+      "### Kept id {#keep-me .unnumbered}",
+      "",
+      "```markdown",
+      "## Not a heading {.note}",
+      "```",
+      "",
+    ].join("\n");
+    const ghost = renderGhostMarkdown(markdown, { termBase: null });
+    expect(ghost).not.toContain("{.bridge"); // no literal attribute block on a heading
+    expect(ghost).not.toContain("{#keep-me");
+    expect(ghost).toContain("## A section\n"); // a plain heading is untouched
+    expect(ghost).toContain('## <span id="a-section-1"></span>A section');
+    expect(ghost).toContain(
+      '<div prefix="dct: http://purl.org/dc/terms/" typeof="dct:Text" resource="#a-section-1">\n' +
+        '<span property="dct:type" resource="https://id.linkcite.org/iasp/bridge"></span>\n' +
+        '<span property="dct:type" resource="https://id.linkcite.org/iasp/reflection"></span>\n</div>',
+    );
+    expect(ghost).toContain('### <span id="keep-me"></span>Kept id');
+    expect(ghost).toContain("## Not a heading {.note}"); // code is left alone
+
+    const md = renderCleanMarkdown(markdown, { termBase: null });
+    expect(md).toContain("## A section\n\nIntro");
+    expect(md).toMatch(/^## A section$/m);
+    expect(md).toContain("### Kept id\n");
+    expect(md).toContain("## Not a heading {.note}");
+
+    // The Ghost anchor is the id the HTML render gives the same heading.
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-heading-ids-"));
+    try {
+      const html = (await renderDocument({ markdown, formats: ["html"], outputDir: tmp, returnContent: true })).artifacts[0].content!;
+      expect(html).toMatch(/<h2[^>]*id="a-section-1"[^>]*>A section<\/h2>/);
+      expect(html).toContain('resource="#a-section-1"');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

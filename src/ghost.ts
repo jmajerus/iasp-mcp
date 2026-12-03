@@ -660,6 +660,77 @@ export function stripLeadingTitleH1(body: string): string {
   return lines.join("\n");
 }
 
+/** Pandoc's auto identifier for a heading's text (so a Ghost heading keeps the id the HTML render gives it). */
+export function pandocAutoId(text: string): string {
+  const plain = text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1") // links and images: their text
+    .replace(/<[^>]+>/g, "")
+    .replace(/[*_`~]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_.-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/^[^\p{L}]+/u, "");
+  return plain || "section";
+}
+
+const HEADING_ATTRS_RE = /^(#{1,6})[ \t]+(.*?)[ \t]*\{([^{}]*)\}[ \t]*$/;
+
+/**
+ * Pandoc heading attributes (`## Title {#id .bridge .reflection}`) mean nothing to Ghost's or plain Markdown,
+ * which print them as text. In `md` they are dropped. In Ghost the id becomes an anchor inside the heading (so
+ * `#id` links keep working), and a heading that composes IASP terms is followed by its passage RDFa, as in the
+ * HTML render: `<div typeof="dct:Text" resource="#id">` with a dct:type link per term.
+ */
+export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", extras: BlockProvenanceExtras = {}): string {
+  const out: string[] = [];
+  const used = new Map<string, number>();
+  let fence: string | null = null;
+  for (const line of body.split("\n")) {
+    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      if (!fence) fence = fenceMatch[1][0];
+      else if (fenceMatch[1][0] === fence) fence = null;
+      out.push(line);
+      continue;
+    }
+    const m = fence ? null : HEADING_ATTRS_RE.exec(line);
+    if (!m) {
+      // A plain heading still takes its auto id, as Pandoc numbers repeats across all headings.
+      const plain = fence ? null : /^#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      if (plain) {
+        const base = pandocAutoId(plain[1]);
+        used.set(base, (used.get(base) ?? 0) + 1);
+      }
+      out.push(line);
+      continue;
+    }
+    const [, hashes, text] = m;
+    if (mode === "md") {
+      out.push(`${hashes} ${text}`);
+      continue;
+    }
+    const parsed = parseFenceHeader(`::: {${m[3]}}`);
+    const classes = parsed?.classes.filter((c) => c !== "unknown") ?? [];
+    const semantics = buildBlockSemantics(classes, extras);
+    let id = parsed?.id;
+    if (id) {
+      used.set(id, (used.get(id) ?? 0) + 1);
+    } else {
+      // Pandoc gives every heading without an id an auto id; only one that needs an anchor gets it here.
+      const base = pandocAutoId(text);
+      const n = used.get(base) ?? 0;
+      used.set(base, n + 1);
+      if (semantics.rdfa) id = n ? `${base}-${n}` : base;
+    }
+    out.push(`${hashes} ${id ? `<span id="${attrEscape(id)}"></span>` : ""}${text}`);
+    if (semantics.rdfa) {
+      out.push("", `<div prefix="${DCT_PREFIX}" typeof="dct:Text"${id ? ` resource="#${attrEscape(id)}"` : ""}>`, semantics.rdfa, "</div>");
+    }
+  }
+  return out.join("\n");
+}
+
 export function renderGhostMarkdown(markdown: string, options: GhostRenderOptions = {}): string {
   const rootDir = options.rootDir ?? PROJECT_ROOT;
   const baseDir = options.baseDir ?? rootDir;
@@ -866,7 +937,8 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   };
 
   const renderedNodes = renderNodes(nodes, baseDir);
-  const renderedBody = mode === "ghost" && !options.keepTitleH1 ? stripLeadingTitleH1(renderedNodes) : renderedNodes;
+  const titled = mode === "ghost" && !options.keepTitleH1 ? stripLeadingTitleH1(renderedNodes) : renderedNodes;
+  const renderedBody = rewriteHeadingAttributes(titled, mode, { termBase });
   const withDisclosures = options.disclosure
     ? injectDisclosureBlock(renderedBody, options.disclosure, mode)
     : options.aiMetadata

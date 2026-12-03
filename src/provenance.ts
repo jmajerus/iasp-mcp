@@ -87,19 +87,22 @@ export function terminologyPublicBase(env: NodeJS.ProcessEnv = process.env): str
   return raw.replace(/\/+$/, "");
 }
 
-/** A term's public page under `base`, or undefined when there is no base. */
+/**
+ * A term's public page: for an IASP term its permanent IRI (whatever `base` is); for another scheme's term,
+ * `<base>/api/schemes/<scheme>/slugs/<slug>`, or undefined when there is no base.
+ */
 export function termPageUrl(base: string | null | undefined, scheme: string, slug: string): string | undefined {
+  if (scheme === "iasp") return `${IASP_TERM_IRI_PREFIX}${slug}`;
   return base ? `${base}/api/schemes/${encodeURIComponent(scheme)}/slugs/${encodeURIComponent(slug)}` : undefined;
 }
 
-/** A term's public page from TERMINOLOGY_PUBLIC_URL in `env`, or undefined when it is not set. */
+/** A term's public page (see termPageUrl), with the base from TERMINOLOGY_PUBLIC_URL in `env`. */
 export function termPublicUrl(scheme: string, slug: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
   return termPageUrl(terminologyPublicBase(env), scheme, slug);
 }
 
 function optionalPublicUrl(base: string | null | undefined, scheme: string, slug: string): { publicUrl?: string } {
-  // An IASP term's IRI is its public page.
-  const publicUrl = scheme === "iasp" ? `${IASP_TERM_IRI_PREFIX}${slug}` : termPageUrl(base, scheme, slug);
+  const publicUrl = termPageUrl(base, scheme, slug);
   return publicUrl ? { publicUrl } : {};
 }
 
