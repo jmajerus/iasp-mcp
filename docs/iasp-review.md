@@ -76,6 +76,6 @@ To decide: add that wording until the review is done, or leave the description a
 
 ### References to an unpublished source
 
-The `core` collection's description cites "Semantic Vocabulary §6–7", the IASP source text in `iasp_tooling`. That text isn't published, so readers of id.linkcite.org can't follow the reference. (`delivery-order` cited §6 too; that citation is being dropped with its relabelling.)
+The `core` collection's description cites "Semantic Vocabulary §6–7", the IASP source text in `iasp_tooling`. That text isn't published, so readers of id.linkcite.org can't follow the reference. (`delivery-order` cited §6 too; the citation was dropped when it was relabelled.)
 
 To decide: publish the source text, say what the sections contain instead of citing them, or drop the reference.

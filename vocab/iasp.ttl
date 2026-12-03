@@ -523,8 +523,8 @@ set:core a skos:Collection ;
         iasp:warning, iasp:notice, iasp:caution, iasp:assumption, iasp:limitation, iasp:uncertainty .
 
 set:delivery-order a skos:OrderedCollection ;
-    skos:prefLabel "Delivery roles in reading order" ;
-    dct:description "IASP Core delivery roles in the order Semantic Vocabulary §6 lists them: framing, structural divisions from largest to smallest, connective and parallel text, then ancillary material." ;
+    skos:prefLabel "Delivery roles in listing order" ;
+    dct:description "The IASP Core delivery roles in a conventional order for listing them: framing, structural divisions from largest to smallest, connective and parallel text, then ancillary material. The order is for presentation only; it does not say where the roles occur in a book." ;
     term:scheme <https://id.linkcite.org/iasp/scheme> ; term:slug "delivery-order" ; term:owner "iasp" ; term:kind "profile" ;
     skos:member
         iasp:front-matter, iasp:series, iasp:part, iasp:chapter, iasp:section, iasp:interlude,
