@@ -4,7 +4,8 @@
 # and the note variants in iasp_tooling/lua/iasp-semantics.lua (NOTE_VARIANT_CONFIG).
 #
 # The scheme's live copy is terminology-mcp's "iasp" scheme; its public, permanent IRIs are under
-# https://id.linkcite.org/iasp/ (terms /iasp/<slug>, the scheme /iasp/scheme, sets /iasp/collections/<slug>).
+# https://id.linkcite.org/iasp/ (terms /iasp/<slug>, the scheme /iasp/scheme, sets /iasp/collections/<slug>,
+# the notation datatype /iasp/datatypes/pandoc-class).
 # Terms imported before December 2026 had urn:iasp:concept:<slug>, which terminology-mcp keeps as an alias.
 #
 # Import into terminology-mcp with "Import SKOS…" (Turtle file), scheme ID `iasp`,
@@ -18,7 +19,7 @@
 # - broader/narrower here classifies terms *within an axis*. It does not model
 #   composition: `note.insight` is a note functioning as an insight, not a subtype.
 # - Each term's skos:notation is the Pandoc class token authors write
-#   (datatype <urn:iasp:datatype:pandoc-class>).
+#   (datatype <https://id.linkcite.org/iasp/datatypes/pandoc-class>).
 # - Provenance (Core vs. build extension) is carried by the collections, not the tree.
 # - External mappings are skos:closeMatch only: IASP names intent, while EPUB / DPUB-ARIA
 #   name structure, so none of them is an exact match.
@@ -28,7 +29,7 @@
 @prefix term: <urn:terminology-mcp:vocab:> .
 @prefix iasp: <https://id.linkcite.org/iasp/> .
 @prefix set:  <https://id.linkcite.org/iasp/collections/> .
-@prefix cls:  <urn:iasp:datatype:> .
+@prefix cls:  <https://id.linkcite.org/iasp/datatypes/> .
 @prefix ssv:  <http://idpf.org/epub/vocab/structure/#> .
 @prefix dpub: <https://www.w3.org/TR/dpub-aria-1.1/#> .
 @prefix aria: <https://www.w3.org/TR/wai-aria-1.2/#> .
