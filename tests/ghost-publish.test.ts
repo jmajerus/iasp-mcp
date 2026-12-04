@@ -122,11 +122,11 @@ describe("publish_to_ghost", () => {
     expect(result).not.toHaveProperty("article");
   });
 
-  it("updates a known slug in place, keeping its status and returning the article", async () => {
+  it("updates a known draft in place, keeping its status", async () => {
     const { calls, fetchImpl } = stubGhost({
       id: "p9",
       slug: "reading-images",
-      status: "published",
+      status: "draft",
       updated_at: "2026-12-01T00:00:00.000Z",
       custom_excerpt: "Written in Ghost.",
     });
@@ -140,14 +140,41 @@ describe("publish_to_ghost", () => {
     expect(put.body.posts[0].tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
     expect(result).toMatchObject({
       action: "updated",
-      status: "published",
-      article: {
-        url: "https://lesson.example.org/reading-images/",
-        title: "Reading Images",
-        summary: "Written in Ghost.",
-        estimatedMinutes: 4,
-      },
+      status: "draft",
+      url_when_published: "https://lesson.example.org/reading-images/",
     });
+    expect(result).not.toHaveProperty("article");
+  });
+
+  it("refuses to change a published or scheduled post", async () => {
+    for (const status of ["published", "scheduled"]) {
+      const { calls, fetchImpl } = stubGhost({ id: "p9", slug: "reading-images", status, updated_at: "x" });
+      await expect(publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl })).rejects.toThrow(
+        new RegExp(`is ${status}, and publish_to_ghost only writes drafts`),
+      );
+      expect(calls.map((c) => c.method)).toEqual(["GET"]);
+    }
+  });
+
+  it("tags the draft for a catalogue or puzzle, keeping its other tags", async () => {
+    const fresh = stubGhost();
+    const created = await publishToGhost({ markdown: ARTICLE, for: { kind: "catalogue", id: "verification" }, env: ENV, fetchImpl: fresh.fetchImpl });
+    expect(fresh.calls[1].body.posts[0].tags).toEqual([
+      { name: "media literacy" },
+      { name: "images" },
+      { name: "#cc-catalogue-verification" },
+    ]);
+    expect(created).toMatchObject({ for: { kind: "catalogue", id: "verification", tag: "#cc-catalogue-verification" } });
+    expect(created.next).toMatch(/publishing links it as the article of catalogue 'verification'/);
+
+    // An existing draft with Ghost-only tags and no tags in the article: those tags are kept.
+    const existing = stubGhost({ id: "p9", slug: "only-heading", status: "draft", updated_at: "x", tags: [{ name: "set in ghost" }] });
+    await publishToGhost({ markdown: "# Only Heading\n\ntext", for: { kind: "puzzle", id: "photo-claims" }, env: ENV, fetchImpl: existing.fetchImpl });
+    expect(existing.calls[1].body.posts[0].tags).toEqual([{ name: "set in ghost" }, { name: "#cc-puzzle-photo-claims" }]);
+
+    await expect(
+      publishToGhost({ markdown: ARTICLE, for: { kind: "puzzle", id: "Not An Id" }, env: ENV, fetchImpl: stubGhost().fetchImpl }),
+    ).rejects.toThrow(/must be a Concept Clusters puzzle id/);
   });
 
   it("clears tags on an explicit empty list, and leaves them alone when none are given", async () => {

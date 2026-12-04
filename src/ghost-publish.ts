@@ -128,7 +128,31 @@ interface GhostPost {
   updated_at: string;
   custom_excerpt?: string | null;
   reading_time?: number;
+  tags?: { name: string }[];
 }
+
+/** What an essay is written for: a Concept Clusters catalogue, or a puzzle's extended lesson. */
+export interface GhostEssayTarget {
+  kind: "catalogue" | "puzzle";
+  id: string;
+}
+
+const TARGET_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * The Ghost internal tag that names the target. Concept Clusters' /hooks/ghost
+ * reads it when a person publishes the post, and links the essay as that
+ * catalogue's article or that puzzle's learningIntroduction.article.
+ */
+export function targetTag(target: GhostEssayTarget): string {
+  if (!TARGET_ID.test(target.id)) {
+    throw new ToolError(`'for.id' must be a Concept Clusters ${target.kind} id (lowercase letters, digits, hyphens): ${target.id}`);
+  }
+  return `#cc-${target.kind}-${target.id}`;
+}
+
+// Statuses at which the post is (or will be) live: an agent may not change those.
+const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
 
 export interface PublishToGhostOptions
   extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "rootDir"> {
@@ -136,8 +160,8 @@ export interface PublishToGhostOptions
   slug?: string;
   excerpt?: string;
   tags?: string[];
-  /** Omit to create a draft, or to keep an existing post's status. */
-  status?: "draft" | "published";
+  /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag. */
+  for?: GhostEssayTarget;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
 }
@@ -199,10 +223,25 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     return new ToolError(`Ghost ${what} failed with HTTP ${r.status}${hint}: ${reason}`);
   };
 
-  const fields = "?formats=html&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
+  const target = options.for ? targetTag(options.for) : null;
+  const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
   const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
   if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
   const existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+  // Publishing is a person's step in Ghost; an agent never changes a live essay.
+  if (existing && LIVE_STATUSES.has(existing.status)) {
+    throw new ToolError(
+      `The Ghost post '${existing.slug}' is ${existing.status}, and publish_to_ghost only writes drafts. ` +
+        `To revise it, ask a person to unpublish it in Ghost (its Concept Clusters link is removed until it is published again), ` +
+        `or save the revision under a new slug.`,
+    );
+  }
+  // Tags: the article's (or the existing post's), plus the target's internal tag.
+  let tagNames: string[] | null = details.setTags ? [...details.tags] : null;
+  if (target) {
+    const base = tagNames ?? (existing?.tags ?? []).map((t) => t.name);
+    tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
+  }
 
   const post: Record<string, unknown> = {
     title: details.title,
@@ -210,24 +249,22 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     lexical: lexicalMarkdownDocument(artifact.content),
     // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
     ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),
-    ...(details.setTags ? { tags: details.tags.map((name) => ({ name })) } : {}),
+    ...(tagNames ? { tags: tagNames.map((name) => ({ name })) } : {}),
   };
   let saved;
   if (existing) {
     post.updated_at = existing.updated_at;
-    if (options.status) post.status = options.status;
     saved = await api(`/posts/${existing.id}/`, { method: "PUT", body: { posts: [post] } });
     if (saved.status !== 200) throw failure("post update", saved);
   } else {
-    post.status = options.status ?? "draft";
+    post.status = "draft";
     saved = await api(`/posts/`, { method: "POST", body: { posts: [post] } });
     if (saved.status !== 201) throw failure("post creation", saved);
   }
   const p = saved.body?.posts?.[0];
   if (!p) throw new ToolError("Ghost answered without the saved post.");
 
-  const published = p.status === "published";
-  const minutes = typeof p.reading_time === "number" && p.reading_time > 0 ? p.reading_time : undefined;
+  const publicUrl = `${config.adminUrl}/${p.slug}/`;
   return {
     action: existing ? "updated" : "created",
     id: p.id,
@@ -235,22 +272,13 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     title: p.title,
     status: p.status,
     editor_url: `${config.adminUrl}/ghost/#/editor/post/${p.id}`,
-    ...(published
-      ? {
-          url: p.url,
-          // Ready for Concept Clusters' learningIntroduction.article or catalogue article.
-          article: {
-            url: p.url,
-            title: p.title,
-            ...(p.custom_excerpt ? { summary: p.custom_excerpt } : {}),
-            ...(minutes ? { estimatedMinutes: minutes } : {}),
-          },
-        }
-      : {
-          preview_url: p.url,
-          next: "This is a draft: review it at preview_url, then publish it in Ghost (or call again with status 'published'). Call again afterwards to get the article object.",
-        }),
-    ...(details.tags.length ? { tags: details.tags } : {}),
+    preview_url: p.url,
+    url_when_published: publicUrl,
+    ...(options.for ? { for: { ...options.for, tag: target } } : {}),
+    next: options.for
+      ? `This is a draft. A person reviews it at preview_url and publishes it in Ghost; publishing links it as the ${options.for.kind === "catalogue" ? `article of catalogue '${options.for.id}'` : `extended lesson (learningIntroduction.article) of puzzle '${options.for.id}'`} in Concept Clusters automatically. Don't set that article yourself.`
+      : "This is a draft. A person reviews it at preview_url and publishes it in Ghost.",
+    ...(tagNames?.length ? { tags: tagNames } : details.tags.length ? { tags: details.tags } : {}),
     warnings: [...details.warnings, ...artifact.warnings],
     provenance: rendered.provenance,
     ai_disclosure: rendered.ai_disclosure,
