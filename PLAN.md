@@ -13,7 +13,9 @@ compose layered intent (`delivery.modifier`), validate fenced Markdown and
 or essays end to end to HTML, PDF, EPUB, DOCX, RTF, and Ghost Markdown.
 
 It extracts and modernizes the reference implementation developed inside
-`struggle-against-dehumanization/iasp_tooling/` while taking the `iasp`
+`struggle-against-dehumanization/iasp_tooling/` (since moved to the
+[iasp-build](https://github.com/jmajerus/iasp-build) repository: the Python
+package in `iasp_tooling/`, its documents in `docs/`) while taking the `iasp`
 concept scheme on `terminology-mcp` as the single source of truth for the
 vocabulary.
 
@@ -22,7 +24,8 @@ vocabulary.
 In *The Struggle Against Dehumanization*, IASP grew alongside a reusable
 Pandoc + Lua + XeLaTeX + EPUB + Ghost build pipeline (`iasp_tooling/`):
 
-- **IASP Core (`docs/Semantic Vocabulary.md`)** separated authoring intent into
+- **IASP Core (`docs/Semantic Vocabulary.md`, now `core.md` in the
+  [iasp](https://github.com/jmajerus/iasp) repository)** separated authoring intent into
   two composable axes — 12 delivery roles (`front-matter`, `series`, `part`,
   `chapter`, `section`, `interlude`, `bridge`, `sidebar`, `note`, `footnote`,
   `endnotes`, `appendix`) and 21 modifiers across argument/reasoning,

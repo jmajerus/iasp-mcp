@@ -19,6 +19,8 @@ IASP gives authors and agents names for *what a passage of long-form nonfiction 
 
 ## Documentation
 
+The profile itself (IASP Core, the review of open questions, how to propose terms, and alignment with other vocabularies) is in the [iasp](https://github.com/jmajerus/iasp) repository. The documents below cover this server.
+
 | Document | For |
 |---|---|
 | [MCP tools](docs/tools.md) | Every tool, its arguments, and what it returns |
@@ -26,7 +28,6 @@ IASP gives authors and agents names for *what a passage of long-form nonfiction 
 | [SKOS & multi-server provenance](docs/semantic-output.md) | Retaining SKOS RDFa, `data-iasp-*` attributes, external `concepts="..."` tags, and `quote-mcp` provenance in HTML, EPUB, and Ghost |
 | [Six-server interoperability](docs/interoperability.md) | How `terminology-mcp`, `holdings-mcp`, `corpus-mcp`, `quote-mcp`, `zotero-mcp`, and `iasp-mcp` work together in `demo/interoperability-essay.md` |
 | [Operations](docs/operations.md) | Commands, settings, `iasp-mcp.localdomain`, deploying, and the VS Code status-bar widgets |
-| [IASP review: open questions](docs/iasp-review.md) | What the review before IASP is declared stable has to decide: composition exceptions, second class tokens, RDF properties, publication |
 | [PLAN.md](PLAN.md) | The plan of record: audit of `iasp_tooling/`, architecture, data model, and phases |
 
 ## Quick start
