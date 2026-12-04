@@ -24,7 +24,7 @@ The profile itself (IASP Core, the review of open questions, how to propose term
 | Document | For |
 |---|---|
 | [MCP tools](docs/tools.md) | Every tool, its arguments, and what it returns |
-| [Authoring with IASP](docs/authoring.md) | Axis A delivery roles, Axis B modifiers, the 23 styled `note.<variant>` options, `.include` directives, stages, and layout hints |
+| [Rendering IASP](docs/authoring.md) | How delivery roles and the 23 styled `note.<variant>` options render, `.include` directives, stages, and layout hints. For writing IASP itself, see [Authoring with IASP](https://github.com/jmajerus/iasp/blob/main/authoring.md) |
 | [SKOS & multi-server provenance](docs/semantic-output.md) | Retaining SKOS RDFa, `data-iasp-*` attributes, external `concepts="..."` tags, and `quote-mcp` provenance in HTML, EPUB, and Ghost |
 | [Six-server interoperability](docs/interoperability.md) | How `terminology-mcp`, `holdings-mcp`, `corpus-mcp`, `quote-mcp`, `zotero-mcp`, and `iasp-mcp` work together in `demo/interoperability-essay.md` |
 | [Operations](docs/operations.md) | Commands, settings, `iasp-mcp.localdomain`, deploying, and the VS Code status-bar widgets |
