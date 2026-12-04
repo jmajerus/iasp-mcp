@@ -1,19 +1,12 @@
-# Authoring with IASP
+# Rendering IASP in iasp-mcp
 
-The **Informative Authoring Semantics Profile (IASP)** gives authors names for *what a passage of nonfiction is doing* — its placement relative to the main narrative flow and the rhetorical, expository, or stance-signaling work it performs.
+This page covers what iasp-mcp does with IASP markup: how each delivery role and note variant renders, and the extra classes and directives it accepts (`.include`, stages, layout hints).
 
-Nothing in IASP is required. Unmarked text is always valid and assumed to be part of the main narrative flow.
+What the terms mean, how to write and combine them, and how to choose between close terms are covered in the [iasp](https://github.com/jmajerus/iasp) repository: [Authoring with IASP](https://github.com/jmajerus/iasp/blob/main/authoring.md) and [IASP Core](https://github.com/jmajerus/iasp/blob/main/core.md). Every term and its definition is listed at [id.linkcite.org/iasp](https://id.linkcite.org/iasp), and by the `list_terms` tool.
 
-## Two composable axes (`delivery.modifier`)
+iasp-mcp accepts both the brace form (`::: {.note .insight}`) and the dotted shorthand (`::: note.insight`), which it splits into separate classes.
 
-IASP separates intent into two axes that compose with a dot (`delivery.modifier`) or space-separated Pandoc classes (`{.delivery .modifier}`):
-
-- **Axis A — Delivery Roles** (leftmost term): how a passage relates to the surrounding narrative flow.
-- **Axis B — Modifiers** (subsequent terms): what kind of intellectual, expository, navigational, or stance-signaling work the passage does.
-
-Writing `::: note.insight` or `::: {.note .insight}` does not mean "insight is a subtype of note"; it means *"this ancillary note functions as an insight here."*
-
-### Axis A — Delivery Roles
+## Delivery roles
 
 Listed in `delivery-order` listing order (a convention for listing the roles, not where they occur in a book), followed by build extensions:
 
@@ -40,15 +33,6 @@ Listed in `delivery-order` listing order (a convention for listing the roles, no
 Two Axis B modifiers can also stand alone as block wrappers without a preceding delivery role:
 - `::: {.example}` (`::: example`) — Blue-accented illustration box (`examplebox`, `role="doc-example"`).
 - `::: {.definition}` (`::: definition`) — Green-accented term definition box (`definitionbox`).
-
-### Axis B — Modifiers
-
-| Group | Modifiers |
-|---|---|
-| **Argument and reasoning** | `thesis`, `claim`, `counterpoint`, `qualification`, `implication`, `synthesis`, `integration`, `contrast`, `reflection`, `provocation` |
-| **Exposition and support** | `example`, `case-study`, `background`, `context`, `definition`, `gloss`, `analogy`, `insight`, `insight.major`, `idea`, `usage`, `methodology`, `diagnostic`, `checklist` |
-| **Reader signals and stance** | `warning`, `notice`, `caution`, `misuse`, `assumption`, `limitation`, `scope`, `uncertainty`, `disclosure`, `responsibility`, `reflexive` |
-| **Reader navigation** | `breadcrumb`, `navigation` (alt: `orientation`), `transition`, `prelude`, `closing` |
 
 ## Styled Note Variants (`note.<variant>`)
 
