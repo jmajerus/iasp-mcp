@@ -167,11 +167,11 @@ Renders an article with the `ghost` format and saves it as a Ghost draft through
 | Post field | Taken from (first that is set) |
 |---|---|
 | Title | `title`, front-matter `title`, the leading `# Title` heading (which the render leaves out of the body) |
-| Slug | `slug`, front-matter `slug`, the title |
+| Slug | always the title, so the URL names the essay (a front-matter `slug` is ignored) |
 | Excerpt | `excerpt`, front-matter `summary`, `description` (at most 300 characters) |
 | Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
-The slug is also how a post is found. A new slug creates a draft. A slug Ghost already has as a draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). A published or scheduled post is refused: to revise one, a person unpublishes it in Ghost, or the revision goes under a new slug.
+To revise a draft, pass the `id` from the earlier result as `post_id`; without it, a draft whose title makes the same slug is the one revised, and otherwise a new draft is created. A revised draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). Its slug follows a new title, as in Ghost's editor, unless a person gave it a custom slug in Ghost. A published or scheduled post is refused: to revise one, a person unpublishes it in Ghost.
 
 **Essays for Concept Clusters.** Pass `for` (`{kind: "catalogue" | "puzzle", id}`) for a catalogue essay or a puzzle's extended lesson. It adds the Ghost internal tag `#cc-catalogue-<id>` or `#cc-puzzle-<id>` (invisible to readers) to whatever tags the post gets by the usual rule: the article's tags when it gives them (which replace the post's), otherwise the existing post's tags, kept. When a person publishes the post, Concept Clusters' Ghost webhook links it as that catalogue's `article` or that puzzle's `learningIntroduction.article` (URL, title, excerpt, reading time). Unpublishing removes the link. The agent doesn't set that field itself.
 

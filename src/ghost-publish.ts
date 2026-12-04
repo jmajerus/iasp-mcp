@@ -11,7 +11,8 @@ import { type RenderDocumentOptions, renderDocument } from "./render.js";
  *
  * The `ghost` render (the same Markdown a person would paste into Ghost's Markdown card) goes into a post
  * whose Lexical document holds exactly one Markdown card, so Ghost renders it the way a manual paste does.
- * Posts are matched by slug: a new slug creates a post, a known one replaces that post's body and details.
+ * The slug is always made from the title. A draft is updated by its post id (returned by the first save),
+ * or else found by its title's slug; published posts are never changed.
  */
 
 /** Ghost's limit on a post's custom excerpt. */
@@ -93,10 +94,14 @@ function firstString(...values: unknown[]): string | undefined {
   return undefined;
 }
 
-/** Title, slug, excerpt, and tags for the post: explicit options, then front matter, then the leading H1. */
+/**
+ * Title, excerpt, and tags for the post: explicit options, then front matter, then the leading H1.
+ * The slug is always made from the title, so the URL names the essay (empty when the title has no
+ * Latin letters or digits; Ghost then makes one).
+ */
 export function ghostPostDetails(
   markdown: string,
-  options: { title?: string; slug?: string; excerpt?: string; tags?: string[] } = {},
+  options: { title?: string; excerpt?: string; tags?: string[] } = {},
 ): { title: string; slug: string; excerpt?: string; tags: string[]; setTags: boolean; warnings: string[] } {
   const { data, error } = readFrontMatter(markdown);
   const warnings: string[] = error ? [error] : [];
@@ -104,8 +109,7 @@ export function ghostPostDetails(
   if (!title) {
     throw new ToolError("The article has no title: add front-matter `title`, a leading `# Title` heading, or pass title.");
   }
-  const slug = slugify(firstString(options.slug, data.slug) ?? title);
-  if (!slug) throw new ToolError(`Could not make a slug from "${title}"; pass slug.`);
+  const slug = slugify(title);
   let excerpt = firstString(options.excerpt, data.summary, data.description, data.excerpt);
   if (excerpt && excerpt.length > GHOST_EXCERPT_MAX) {
     warnings.push(`The excerpt is ${excerpt.length} characters; Ghost allows ${GHOST_EXCERPT_MAX}, so it was cut.`);
@@ -157,7 +161,8 @@ const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
 export interface PublishToGhostOptions
   extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "rootDir"> {
   title?: string;
-  slug?: string;
+  /** The draft to update, as returned by an earlier save; without it a draft is found by its title's slug. */
+  postId?: string;
   excerpt?: string;
   tags?: string[];
   /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag to the tags the post gets anyway. */
@@ -225,15 +230,23 @@ export async function publishToGhost(options: PublishToGhostOptions) {
 
   const target = options.for ? targetTag(options.for) : null;
   const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
-  const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
-  if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
-  const existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+  let existing: GhostPost | undefined;
+  if (options.postId) {
+    const found = await api(`/posts/${encodeURIComponent(options.postId)}/${fields}`);
+    if (found.status === 404) throw new ToolError(`Ghost has no post with id '${options.postId}'; leave post_id out to create a new draft.`);
+    if (found.status !== 200) throw failure("post lookup", found);
+    existing = found.body?.posts?.[0];
+  } else if (details.slug) {
+    const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
+    if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
+    existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+  }
   // Publishing is a person's step in Ghost; an agent never changes a live essay.
   if (existing && LIVE_STATUSES.has(existing.status)) {
     throw new ToolError(
       `The Ghost post '${existing.slug}' is ${existing.status}, and publish_to_ghost only writes drafts. ` +
         `To revise it, ask a person to unpublish it in Ghost (its Concept Clusters link is removed until it is published again), ` +
-        `or save the revision under a new slug.`,
+        `or give the revision a different title.`,
     );
   }
   // Tags: the article's (or the existing post's), plus the target's internal tag.
@@ -243,9 +256,11 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
   }
 
+  // The slug follows the title, as in Ghost's editor, unless a person gave the draft a custom one.
+  const slugIsAutomatic = !existing || existing.slug === slugify(existing.title ?? "");
   const post: Record<string, unknown> = {
     title: details.title,
-    slug: details.slug,
+    ...(details.slug && slugIsAutomatic ? { slug: details.slug } : {}),
     lexical: lexicalMarkdownDocument(artifact.content),
     // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
     ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),

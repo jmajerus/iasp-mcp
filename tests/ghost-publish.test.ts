@@ -49,7 +49,7 @@ function stubGhost(existing?: Record<string, unknown>) {
     const saved = {
       id: existing?.id ?? "p1",
       uuid: "u1",
-      slug: sent.slug,
+      slug: sent.slug ?? existing?.slug,
       title: sent.title,
       status,
       url: status === "published" ? `https://lesson.example.org/${sent.slug}/` : "https://lesson.example.org/p/u1/",
@@ -83,18 +83,20 @@ describe("publish_to_ghost", () => {
     expect(doc.root.children).toEqual([{ type: "markdown", version: 1, markdown: "# Hi\n\ntext" }]);
   });
 
-  it("takes title, slug, excerpt, and tags from options, then front matter, then the H1", () => {
+  it("takes title, excerpt, and tags from options, then front matter, then the H1; the slug always from the title", () => {
     expect(ghostPostDetails(ARTICLE)).toMatchObject({
       title: "Reading Images",
       slug: "reading-images",
       excerpt: "Why a real photograph can still say something false.",
       tags: ["media literacy", "images"],
     });
-    expect(ghostPostDetails(ARTICLE, { title: "Other", slug: "Custom Slug!", tags: ["x"] })).toMatchObject({
-      title: "Other",
-      slug: "custom-slug",
+    expect(ghostPostDetails(ARTICLE, { title: "Other Title!", tags: ["x"] })).toMatchObject({
+      title: "Other Title!",
+      slug: "other-title",
       tags: ["x"],
     });
+    // A front-matter slug no longer overrides the title.
+    expect(ghostPostDetails(`---\ntitle: Whoever Must Play\nslug: the-uses-of-attention\n---\n`).slug).toBe("whoever-must-play");
     expect(leadingTitleH1("<!-- c -->\n\n# Only Heading\n\ntext")).toBe("Only Heading");
     expect(ghostPostDetails("# Only Heading\n\ntext")).toMatchObject({ title: "Only Heading", slug: "only-heading", tags: [] });
     expect(() => ghostPostDetails("just text")).toThrow(/no title/);
@@ -144,6 +146,18 @@ describe("publish_to_ghost", () => {
       url_when_published: "https://lesson.example.org/reading-images/",
     });
     expect(result).not.toHaveProperty("article");
+  });
+
+  it("revises a draft by post_id, the slug following a new title unless it was customised", async () => {
+    const auto = stubGhost({ id: "p9", slug: "reading-images", title: "Reading Images", status: "draft", updated_at: "x" });
+    await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: auto.fetchImpl });
+    expect(auto.calls[0].url).toMatch(/\/ghost\/api\/admin\/posts\/p9\/\?/);
+    expect(auto.calls[1].url).toBe("https://lesson.example.org/ghost/api/admin/posts/p9/");
+    expect(auto.calls[1].body.posts[0]).toMatchObject({ title: "Reading Pictures", slug: "reading-pictures" });
+
+    const custom = stubGhost({ id: "p9", slug: "my-own-slug", title: "Reading Images", status: "draft", updated_at: "x" });
+    await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: custom.fetchImpl });
+    expect(custom.calls[1].body.posts[0]).not.toHaveProperty("slug");
   });
 
   it("refuses to change a published or scheduled post", async () => {

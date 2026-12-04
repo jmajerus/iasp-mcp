@@ -259,12 +259,12 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
     {
       title: "Save an article to Ghost as a draft",
       description:
-        "Render an IASP Markdown file or string with the 'ghost' format and save it as a Ghost draft (one Markdown card, as a manual paste would be) through the Admin API. This tool never publishes: a person reviews the draft at preview_url and publishes it in Ghost. Posts are matched by slug: a new slug creates a draft, and a known slug that is still a draft has its body, title, excerpt, and (when given) tags replaced. A published or scheduled post is refused; a person unpublishes it to allow a revision. Title comes from 'title', else front-matter `title`, else the leading '# Title' heading; slug from 'slug', else front-matter `slug`, else the title; excerpt from 'excerpt', else front-matter `summary` / `description`; tags from 'tags', else front-matter `tags`. For a Concept Clusters catalogue essay or a puzzle's extended lesson, pass 'for' ({kind, id}): it adds the internal tag #cc-<kind>-<id> to the post's tags (the article's when given, which replace the post's; otherwise the existing ones), and when a person publishes the post, Concept Clusters links it as that catalogue's article or that puzzle's learningIntroduction.article by itself. Don't write that article field yourself.",
+        "Render an IASP Markdown file or string with the 'ghost' format and save it as a Ghost draft (one Markdown card, as a manual paste would be) through the Admin API. This tool never publishes: a person reviews the draft at preview_url and publishes it in Ghost. The slug is always made from the title, so the URL names the essay. To revise a draft, pass the 'id' from the earlier result as 'post_id' (without it, a draft with the same title is found by its slug); its body, title, excerpt, and (when given) tags are replaced, and its slug follows a new title unless a person set a custom one in Ghost. A published or scheduled post is refused; a person unpublishes it to allow a revision. Title comes from 'title', else front-matter `title`, else the leading '# Title' heading; excerpt from 'excerpt', else front-matter `summary` / `description`; tags from 'tags', else front-matter `tags`. For a Concept Clusters catalogue essay or a puzzle's extended lesson, pass 'for' ({kind, id}): it adds the internal tag #cc-<kind>-<id> to the post's tags (the article's when given, which replace the post's; otherwise the existing ones), and when a person publishes the post, Concept Clusters links it as that catalogue's article or that puzzle's learningIntroduction.article by itself. Don't write that article field yourself.",
       inputSchema: {
         source: z.string().optional().describe("Path to a Markdown file (relative to the workspace or absolute), or 'demo' / 'interop'"),
         markdown: z.string().optional().describe("Inline Markdown source instead of a file"),
         title: z.string().optional().describe("Post title (default: front-matter title, then the leading H1)"),
-        slug: z.string().optional().describe("Post slug (default: front-matter slug, then made from the title); also how an existing post is found"),
+        post_id: z.string().optional().describe("The 'id' from an earlier publish_to_ghost result, to revise that draft"),
         excerpt: z.string().optional().describe("Custom excerpt, at most 300 characters (default: front-matter summary or description)"),
         tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags ([] removes them all). Omit to use front-matter tags, or to leave an existing post's tags alone"),
         for: z
@@ -282,7 +282,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ bibtex_content, ...rest }) => runAsync(() => publishToGhost({ ...rest, bibtexContent: bibtex_content })),
+    ({ bibtex_content, post_id, ...rest }) => runAsync(() => publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })),
   );
 
   server.registerTool(
