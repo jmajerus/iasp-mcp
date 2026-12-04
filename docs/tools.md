@@ -10,7 +10,7 @@
 | `inspect_markdown` | Inspect IASP Markdown | Parse a Markdown file or string into an outline of fenced divs, headings, `.include` targets, quote markers, external concepts, and `{{meta:...}}` placeholders |
 | `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, and quoted words and citations against `quote-mcp` |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
-| `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API, matched by slug; a person publishes it. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
+| `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API; a person publishes it. Revises a draft by `post_id`, by its `for` tag, or by its title; the slug comes from the title. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
 | `status` | IASP server status | Terminology sync cursor, term and concept-set counts, and local toolchain status (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
@@ -167,11 +167,13 @@ Renders an article with the `ghost` format and saves it as a Ghost draft through
 | Post field | Taken from (first that is set) |
 |---|---|
 | Title | `title`, front-matter `title`, the leading `# Title` heading (which the render leaves out of the body) |
-| Slug | `slug`, front-matter `slug`, the title |
+| Slug | made by Ghost from the title, so the URL names the essay in any script (a front-matter `slug` is ignored) |
 | Excerpt | `excerpt`, front-matter `summary`, `description` (at most 300 characters) |
 | Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
-The slug is also how a post is found. A new slug creates a draft. A slug Ghost already has as a draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). A published or scheduled post is refused: to revise one, a person unpublishes it in Ghost, or the revision goes under a new slug.
+To revise a draft, pass the `id` from the earlier result as `post_id`. Without it, an essay with `for` is found by its `#cc-…` tag (so a later conversation can revise it, even under a new title); otherwise a draft whose title makes the same slug is revised, and failing both a new draft is created. A revised draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). Its slug follows a new title, as in Ghost's editor, unless a person gave it a custom slug in Ghost or it has ever been published: a published essay keeps its URL.
+
+**Correcting a published essay.** A published or scheduled post is refused. To correct one, a person unpublishes it in Ghost (the webhook removes its Concept Clusters link), the agent calls again with the same `for` (the tag finds the essay; its URL is kept), and the person reviews and publishes it again (the link comes back).
 
 **Essays for Concept Clusters.** Pass `for` (`{kind: "catalogue" | "puzzle", id}`) for a catalogue essay or a puzzle's extended lesson. It adds the Ghost internal tag `#cc-catalogue-<id>` or `#cc-puzzle-<id>` (invisible to readers) to whatever tags the post gets by the usual rule: the article's tags when it gives them (which replace the post's), otherwise the existing post's tags, kept. When a person publishes the post, Concept Clusters' Ghost webhook links it as that catalogue's `article` or that puzzle's `learningIntroduction.article` (URL, title, excerpt, reading time). Unpublishing removes the link. The agent doesn't set that field itself.
 
