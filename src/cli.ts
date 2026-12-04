@@ -30,20 +30,21 @@ const flag = (name: string) => argv.includes(name);
 const option = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 
 async function termsCommand() {
-  const db = openDb();
+  const apply = !flag("--dry-run");
   const cfg = terminologyConfig();
   if (!cfg) {
     console.log("TERMINOLOGY_BASE is set to off.");
-    return;
+  } else {
+    const db = openDb();
+    const client = terminologyClient(cfg);
+    const result = await runTermSync({ db, client, apply });
+    for (const line of result.lines) console.log(line);
+    console.log(`Outcome: ${result.outcome} (through: ${result.through ?? "none"}, head: ${result.head ?? "unknown"})`);
+    if (apply && result.log && result.through !== null) {
+      await reportProgress(client, result);
+    }
   }
-  const client = terminologyClient(cfg);
-  const apply = !flag("--dry-run");
-  const result = await runTermSync({ db, client, apply });
-  for (const line of result.lines) console.log(line);
-  console.log(`Outcome: ${result.outcome} (through: ${result.through ?? "none"}, head: ${result.head ?? "unknown"})`);
-  if (apply && result.log && result.through !== null) {
-    await reportProgress(client, result);
-  }
+  // The guide comes from the iasp repository, not terminology-mcp, so it is refreshed either way.
   console.log((await syncAuthoringGuide({ apply })).line);
 }
 
