@@ -1,7 +1,7 @@
 {
   "log": "b8e1db33-25fc-49ce-93dd-80d332647002",
-  "version": 345,
-  "head": 345,
+  "version": 879,
+  "head": 879,
   "demo": false,
   "schemes": [
     {
@@ -44,14 +44,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:analogy",
-        "iasp:modifier/exposition-and-support/analogy"
+        "iasp:modifier/exposition-and-support/analogy",
+        "https://id.linkcite.org/iasp/analogy"
       ],
       "slug": "analogy",
       "id": "t_70d399bb0b0446239e23b1cc885ff9f4",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/analogy",
       "created": 342,
-      "changed": 342,
+      "changed": 818,
       "path": "modifier/exposition-and-support/analogy",
       "depth": 2,
       "narrower": []
@@ -85,14 +86,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:appendix",
-        "iasp:delivery-role/appendix"
+        "iasp:delivery-role/appendix",
+        "https://id.linkcite.org/iasp/appendix"
       ],
       "slug": "appendix",
       "id": "t_c86f78d5249943bf84a16c0a501e333d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/appendix",
       "created": 342,
-      "changed": 342,
+      "changed": 819,
       "path": "delivery-role/appendix",
       "depth": 1,
       "narrower": []
@@ -112,14 +114,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:argument-and-reasoning",
-        "iasp:modifier/argument-and-reasoning"
+        "iasp:modifier/argument-and-reasoning",
+        "https://id.linkcite.org/iasp/argument-and-reasoning"
       ],
       "slug": "argument-and-reasoning",
       "id": "t_f735e6f9abf949f0bfd0cf4b7d124004",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/argument-and-reasoning",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "modifier/argument-and-reasoning",
       "depth": 1,
       "narrower": [
@@ -160,14 +163,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:assumption",
-        "iasp:modifier/reader-signals-and-stance/assumption"
+        "iasp:modifier/reader-signals-and-stance/assumption",
+        "https://id.linkcite.org/iasp/assumption"
       ],
       "slug": "assumption",
       "id": "t_5c76a5461a724ea39a8df78fcecfd589",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/assumption",
       "created": 342,
-      "changed": 342,
+      "changed": 820,
       "path": "modifier/reader-signals-and-stance/assumption",
       "depth": 2,
       "narrower": []
@@ -199,14 +203,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:back-matter",
-        "iasp:delivery-role/back-matter"
+        "iasp:delivery-role/back-matter",
+        "https://id.linkcite.org/iasp/back-matter"
       ],
       "slug": "back-matter",
       "id": "t_9e68b82ac9514cb49144a3f123919148",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/back-matter",
       "created": 342,
-      "changed": 342,
+      "changed": 821,
       "path": "delivery-role/back-matter",
       "depth": 1,
       "narrower": []
@@ -236,14 +241,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:background",
-        "iasp:modifier/exposition-and-support/background"
+        "iasp:modifier/exposition-and-support/background",
+        "https://id.linkcite.org/iasp/background"
       ],
       "slug": "background",
       "id": "t_f5638fdcfc89403b93d317c246ff969b",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/background",
       "created": 342,
-      "changed": 342,
+      "changed": 822,
       "path": "modifier/exposition-and-support/background",
       "depth": 2,
       "narrower": []
@@ -273,14 +279,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:breadcrumb",
-        "iasp:modifier/reader-navigation/breadcrumb"
+        "iasp:modifier/reader-navigation/breadcrumb",
+        "https://id.linkcite.org/iasp/breadcrumb"
       ],
       "slug": "breadcrumb",
       "id": "t_1f93faa2fd15444bac6e97d59439fd90",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/breadcrumb",
       "created": 342,
-      "changed": 342,
+      "changed": 823,
       "path": "modifier/reader-navigation/breadcrumb",
       "depth": 2,
       "narrower": []
@@ -316,14 +323,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:bridge",
-        "iasp:delivery-role/bridge"
+        "iasp:delivery-role/bridge",
+        "https://id.linkcite.org/iasp/bridge"
       ],
       "slug": "bridge",
       "id": "t_13facc56e9fe47099a6c2fa086caf7d7",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/bridge",
       "created": 342,
-      "changed": 342,
+      "changed": 824,
       "path": "delivery-role/bridge",
       "depth": 1,
       "narrower": []
@@ -359,14 +367,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:callout",
-        "iasp:delivery-role/callout"
+        "iasp:delivery-role/callout",
+        "https://id.linkcite.org/iasp/callout"
       ],
       "slug": "callout",
       "id": "t_765a3b3d98024267967bbb9df853c173",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/callout",
       "created": 342,
-      "changed": 342,
+      "changed": 825,
       "path": "delivery-role/callout",
       "depth": 1,
       "narrower": []
@@ -398,14 +407,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:case-study",
-        "iasp:modifier/exposition-and-support/case-study"
+        "iasp:modifier/exposition-and-support/case-study",
+        "https://id.linkcite.org/iasp/case-study"
       ],
       "slug": "case-study",
       "id": "t_97201cc5688443c9a95348336829c9e5",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/case-study",
       "created": 342,
-      "changed": 342,
+      "changed": 826,
       "path": "modifier/exposition-and-support/case-study",
       "depth": 2,
       "narrower": []
@@ -439,14 +449,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:caution",
-        "iasp:modifier/reader-signals-and-stance/caution"
+        "iasp:modifier/reader-signals-and-stance/caution",
+        "https://id.linkcite.org/iasp/caution"
       ],
       "slug": "caution",
       "id": "t_cd00dab4ac0c488eaac2603f99fb4b3b",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/caution",
       "created": 342,
-      "changed": 342,
+      "changed": 827,
       "path": "modifier/reader-signals-and-stance/caution",
       "depth": 2,
       "narrower": []
@@ -480,14 +491,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:chapter",
-        "iasp:delivery-role/chapter"
+        "iasp:delivery-role/chapter",
+        "https://id.linkcite.org/iasp/chapter"
       ],
       "slug": "chapter",
       "id": "t_0a9720a3797149558a057770aa6ebb90",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/chapter",
       "created": 342,
-      "changed": 342,
+      "changed": 828,
       "path": "delivery-role/chapter",
       "depth": 1,
       "narrower": []
@@ -517,14 +529,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:checklist",
-        "iasp:modifier/exposition-and-support/checklist"
+        "iasp:modifier/exposition-and-support/checklist",
+        "https://id.linkcite.org/iasp/checklist"
       ],
       "slug": "checklist",
       "id": "t_ab752d3f0f0d43e4a11fcae1b55f015d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/checklist",
       "created": 342,
-      "changed": 342,
+      "changed": 829,
       "path": "modifier/exposition-and-support/checklist",
       "depth": 2,
       "narrower": []
@@ -554,14 +567,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:claim",
-        "iasp:modifier/argument-and-reasoning/claim"
+        "iasp:modifier/argument-and-reasoning/claim",
+        "https://id.linkcite.org/iasp/claim"
       ],
       "slug": "claim",
       "id": "t_11363627d0d546139891f5b3288f9e86",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/claim",
       "created": 342,
-      "changed": 342,
+      "changed": 830,
       "path": "modifier/argument-and-reasoning/claim",
       "depth": 2,
       "narrower": []
@@ -594,14 +608,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:closing",
-        "iasp:modifier/reader-navigation/closing"
+        "iasp:modifier/reader-navigation/closing",
+        "https://id.linkcite.org/iasp/closing"
       ],
       "slug": "closing",
       "id": "t_08edc39ed64149dd90d8ca4f3929271d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/closing",
       "created": 342,
-      "changed": 342,
+      "changed": 831,
       "path": "modifier/reader-navigation/closing",
       "depth": 2,
       "narrower": []
@@ -631,14 +646,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:context",
-        "iasp:modifier/exposition-and-support/context"
+        "iasp:modifier/exposition-and-support/context",
+        "https://id.linkcite.org/iasp/context"
       ],
       "slug": "context",
       "id": "t_d3054f2c6e564f6fb351059b297b0403",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/context",
       "created": 342,
-      "changed": 342,
+      "changed": 832,
       "path": "modifier/exposition-and-support/context",
       "depth": 2,
       "narrower": []
@@ -670,14 +686,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:contrast",
-        "iasp:modifier/argument-and-reasoning/contrast"
+        "iasp:modifier/argument-and-reasoning/contrast",
+        "https://id.linkcite.org/iasp/contrast"
       ],
       "slug": "contrast",
       "id": "t_6adfd89ae7da4cd194bcdeecdfd0a49c",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/contrast",
       "created": 342,
-      "changed": 342,
+      "changed": 833,
       "path": "modifier/argument-and-reasoning/contrast",
       "depth": 2,
       "narrower": []
@@ -707,14 +724,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:counterpoint",
-        "iasp:modifier/argument-and-reasoning/counterpoint"
+        "iasp:modifier/argument-and-reasoning/counterpoint",
+        "https://id.linkcite.org/iasp/counterpoint"
       ],
       "slug": "counterpoint",
       "id": "t_a44406b4c6804ed1b84a2487a83648a4",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/counterpoint",
       "created": 342,
-      "changed": 342,
+      "changed": 834,
       "path": "modifier/argument-and-reasoning/counterpoint",
       "depth": 2,
       "narrower": []
@@ -744,14 +762,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:definition",
-        "iasp:modifier/exposition-and-support/definition"
+        "iasp:modifier/exposition-and-support/definition",
+        "https://id.linkcite.org/iasp/definition"
       ],
       "slug": "definition",
       "id": "t_86df5bd9e7a349cd87b90f740de97158",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/definition",
       "created": 342,
-      "changed": 342,
+      "changed": 835,
       "path": "modifier/exposition-and-support/definition",
       "depth": 2,
       "narrower": []
@@ -771,14 +790,15 @@
       "broader": [],
       "aliases": [
         "urn:iasp:concept:delivery-role",
-        "iasp:delivery-role"
+        "iasp:delivery-role",
+        "https://id.linkcite.org/iasp/delivery-role"
       ],
       "slug": "delivery-role",
       "id": "t_f94e125cef604756a5cbc8b6e7775444",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/delivery-role",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "delivery-role",
       "depth": 0,
       "narrower": [
@@ -826,14 +846,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:diagnostic",
-        "iasp:modifier/exposition-and-support/diagnostic"
+        "iasp:modifier/exposition-and-support/diagnostic",
+        "https://id.linkcite.org/iasp/diagnostic"
       ],
       "slug": "diagnostic",
       "id": "t_3b0a1a8df7fe416d8f11bf40f31e6b39",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/diagnostic",
       "created": 342,
-      "changed": 342,
+      "changed": 836,
       "path": "modifier/exposition-and-support/diagnostic",
       "depth": 2,
       "narrower": []
@@ -869,14 +890,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:disclosure",
-        "iasp:modifier/reader-signals-and-stance/disclosure"
+        "iasp:modifier/reader-signals-and-stance/disclosure",
+        "https://id.linkcite.org/iasp/disclosure"
       ],
       "slug": "disclosure",
       "id": "t_b99cf7351850411688d6bd75fe139ea0",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/disclosure",
       "created": 342,
-      "changed": 342,
+      "changed": 837,
       "path": "modifier/reader-signals-and-stance/disclosure",
       "depth": 2,
       "narrower": []
@@ -921,14 +943,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:endnotes",
-        "iasp:delivery-role/endnotes"
+        "iasp:delivery-role/endnotes",
+        "https://id.linkcite.org/iasp/endnotes"
       ],
       "slug": "endnotes",
       "id": "t_e20589486eb04fcabf6d4e0fdcdcea7a",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/endnotes",
       "created": 342,
-      "changed": 342,
+      "changed": 838,
       "path": "delivery-role/endnotes",
       "depth": 1,
       "narrower": []
@@ -962,14 +985,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:epigraph",
-        "iasp:delivery-role/epigraph"
+        "iasp:delivery-role/epigraph",
+        "https://id.linkcite.org/iasp/epigraph"
       ],
       "slug": "epigraph",
       "id": "t_d5e303f8347946fba0c59e753ab4e2e6",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/epigraph",
       "created": 342,
-      "changed": 342,
+      "changed": 839,
       "path": "delivery-role/epigraph",
       "depth": 1,
       "narrower": [
@@ -998,14 +1022,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:epigraph-inline",
-        "iasp:delivery-role/epigraph/epigraph-inline"
+        "iasp:delivery-role/epigraph/epigraph-inline",
+        "https://id.linkcite.org/iasp/epigraph-inline"
       ],
       "slug": "epigraph-inline",
       "id": "t_05da847993db471c9c5989cc0ffc4140",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/epigraph-inline",
       "created": 342,
-      "changed": 342,
+      "changed": 840,
       "path": "delivery-role/epigraph/epigraph-inline",
       "depth": 2,
       "narrower": []
@@ -1044,14 +1069,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:example",
-        "iasp:modifier/exposition-and-support/example"
+        "iasp:modifier/exposition-and-support/example",
+        "https://id.linkcite.org/iasp/example"
       ],
       "slug": "example",
       "id": "t_8215118502474e90aa8a3112766ad6ff",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/example",
       "created": 342,
-      "changed": 342,
+      "changed": 841,
       "path": "modifier/exposition-and-support/example",
       "depth": 2,
       "narrower": []
@@ -1071,14 +1097,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:exposition-and-support",
-        "iasp:modifier/exposition-and-support"
+        "iasp:modifier/exposition-and-support",
+        "https://id.linkcite.org/iasp/exposition-and-support"
       ],
       "slug": "exposition-and-support",
       "id": "t_28fd414ff59c4c66a4bd560b54b6afcf",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/exposition-and-support",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "modifier/exposition-and-support",
       "depth": 1,
       "narrower": [
@@ -1131,14 +1158,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:footnote",
-        "iasp:delivery-role/footnote"
+        "iasp:delivery-role/footnote",
+        "https://id.linkcite.org/iasp/footnote"
       ],
       "slug": "footnote",
       "id": "t_4dc73dc81bee44da93af108792807b61",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/footnote",
       "created": 342,
-      "changed": 342,
+      "changed": 842,
       "path": "delivery-role/footnote",
       "depth": 1,
       "narrower": []
@@ -1174,14 +1202,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:front-matter",
-        "iasp:delivery-role/front-matter"
+        "iasp:delivery-role/front-matter",
+        "https://id.linkcite.org/iasp/front-matter"
       ],
       "slug": "front-matter",
       "id": "t_b211a8757c1c4246a1d433c9db9280dd",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/front-matter",
       "created": 342,
-      "changed": 342,
+      "changed": 843,
       "path": "delivery-role/front-matter",
       "depth": 1,
       "narrower": []
@@ -1211,14 +1240,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:gloss",
-        "iasp:modifier/exposition-and-support/gloss"
+        "iasp:modifier/exposition-and-support/gloss",
+        "https://id.linkcite.org/iasp/gloss"
       ],
       "slug": "gloss",
       "id": "t_098e663d694c428ea018d730152ae286",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/gloss",
       "created": 342,
-      "changed": 342,
+      "changed": 844,
       "path": "modifier/exposition-and-support/gloss",
       "depth": 2,
       "narrower": []
@@ -1248,14 +1278,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:idea",
-        "iasp:modifier/exposition-and-support/idea"
+        "iasp:modifier/exposition-and-support/idea",
+        "https://id.linkcite.org/iasp/idea"
       ],
       "slug": "idea",
       "id": "t_fcc2ca6241094e6a8d8136c6db29be1f",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/idea",
       "created": 342,
-      "changed": 342,
+      "changed": 845,
       "path": "modifier/exposition-and-support/idea",
       "depth": 2,
       "narrower": []
@@ -1280,14 +1311,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:implication",
-        "iasp:modifier/argument-and-reasoning/implication"
+        "iasp:modifier/argument-and-reasoning/implication",
+        "https://id.linkcite.org/iasp/implication"
       ],
       "slug": "implication",
       "id": "t_f993fed5d42848a19b195f918e367805",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/implication",
       "created": 342,
-      "changed": 342,
+      "changed": 846,
       "path": "modifier/argument-and-reasoning/implication",
       "depth": 2,
       "narrower": []
@@ -1317,14 +1349,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:insight",
-        "iasp:modifier/exposition-and-support/insight"
+        "iasp:modifier/exposition-and-support/insight",
+        "https://id.linkcite.org/iasp/insight"
       ],
       "slug": "insight",
       "id": "t_598135e26b8542b09a9cd40a2c0fa06d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/insight",
       "created": 342,
-      "changed": 342,
+      "changed": 847,
       "path": "modifier/exposition-and-support/insight",
       "depth": 2,
       "narrower": [
@@ -1356,14 +1389,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:integration",
-        "iasp:modifier/argument-and-reasoning/integration"
+        "iasp:modifier/argument-and-reasoning/integration",
+        "https://id.linkcite.org/iasp/integration"
       ],
       "slug": "integration",
       "id": "t_fe34bd4daedd41fba0d73d4e5327237e",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/integration",
       "created": 342,
-      "changed": 342,
+      "changed": 848,
       "path": "modifier/argument-and-reasoning/integration",
       "depth": 2,
       "narrower": []
@@ -1397,14 +1431,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:interlude",
-        "iasp:delivery-role/interlude"
+        "iasp:delivery-role/interlude",
+        "https://id.linkcite.org/iasp/interlude"
       ],
       "slug": "interlude",
       "id": "t_91f7017a4cac45cc9a0dc30fdce82ba9",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/interlude",
       "created": 342,
-      "changed": 342,
+      "changed": 849,
       "path": "delivery-role/interlude",
       "depth": 1,
       "narrower": []
@@ -1442,14 +1477,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:limitation",
-        "iasp:modifier/reader-signals-and-stance/limitation"
+        "iasp:modifier/reader-signals-and-stance/limitation",
+        "https://id.linkcite.org/iasp/limitation"
       ],
       "slug": "limitation",
       "id": "t_1d8f2d9b271f4a96b73ccd63e18497e4",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/limitation",
       "created": 342,
-      "changed": 342,
+      "changed": 850,
       "path": "modifier/reader-signals-and-stance/limitation",
       "depth": 2,
       "narrower": []
@@ -1476,14 +1512,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:insight-major",
-        "iasp:modifier/exposition-and-support/insight/major-insight"
+        "iasp:modifier/exposition-and-support/insight/major-insight",
+        "https://id.linkcite.org/iasp/insight-major"
       ],
       "slug": "insight-major",
       "id": "t_0a223ba1ff4046af8932f68441da34c6",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/insight-major",
       "created": 342,
-      "changed": 342,
+      "changed": 851,
       "path": "modifier/exposition-and-support/insight/major-insight",
       "depth": 3,
       "narrower": []
@@ -1508,14 +1545,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:methodology",
-        "iasp:modifier/exposition-and-support/methodology"
+        "iasp:modifier/exposition-and-support/methodology",
+        "https://id.linkcite.org/iasp/methodology"
       ],
       "slug": "methodology",
       "id": "t_0f06c8edfc7947f5b76d9254bd8eb40d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/methodology",
       "created": 342,
-      "changed": 342,
+      "changed": 852,
       "path": "modifier/exposition-and-support/methodology",
       "depth": 2,
       "narrower": []
@@ -1551,14 +1589,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:misuse",
-        "iasp:modifier/reader-signals-and-stance/misuse"
+        "iasp:modifier/reader-signals-and-stance/misuse",
+        "https://id.linkcite.org/iasp/misuse"
       ],
       "slug": "misuse",
       "id": "t_893b091ab6564e4784a5f9e86471b6de",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/misuse",
       "created": 342,
-      "changed": 342,
+      "changed": 853,
       "path": "modifier/reader-signals-and-stance/misuse",
       "depth": 2,
       "narrower": []
@@ -1578,14 +1617,15 @@
       "broader": [],
       "aliases": [
         "urn:iasp:concept:modifier",
-        "iasp:modifier"
+        "iasp:modifier",
+        "https://id.linkcite.org/iasp/modifier"
       ],
       "slug": "modifier",
       "id": "t_c987eb2c3eed4eb884b36730e74cfc51",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/modifier",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "modifier",
       "depth": 0,
       "narrower": [
@@ -1623,14 +1663,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:navigation",
-        "iasp:modifier/reader-navigation/navigation"
+        "iasp:modifier/reader-navigation/navigation",
+        "https://id.linkcite.org/iasp/navigation"
       ],
       "slug": "navigation",
       "id": "t_7b0ce19f57f445a7ba17d422ed95e75f",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/navigation",
       "created": 342,
-      "changed": 345,
+      "changed": 854,
       "path": "modifier/reader-navigation/navigation",
       "depth": 2,
       "narrower": []
@@ -1660,14 +1701,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:note",
-        "iasp:delivery-role/note"
+        "iasp:delivery-role/note",
+        "https://id.linkcite.org/iasp/note"
       ],
       "slug": "note",
       "id": "t_2e1568675fd44e38ae2354175c8047e8",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/note",
       "created": 342,
-      "changed": 342,
+      "changed": 855,
       "path": "delivery-role/note",
       "depth": 1,
       "narrower": []
@@ -1701,14 +1743,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:notice",
-        "iasp:modifier/reader-signals-and-stance/notice"
+        "iasp:modifier/reader-signals-and-stance/notice",
+        "https://id.linkcite.org/iasp/notice"
       ],
       "slug": "notice",
       "id": "t_fde7aac8a87c4018b541b0758735e518",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/notice",
       "created": 342,
-      "changed": 342,
+      "changed": 856,
       "path": "modifier/reader-signals-and-stance/notice",
       "depth": 2,
       "narrower": []
@@ -1742,14 +1785,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:part",
-        "iasp:delivery-role/part"
+        "iasp:delivery-role/part",
+        "https://id.linkcite.org/iasp/part"
       ],
       "slug": "part",
       "id": "t_33992546cf7b40618ca21b1dccc3d355",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/part",
       "created": 342,
-      "changed": 342,
+      "changed": 857,
       "path": "delivery-role/part",
       "depth": 1,
       "narrower": []
@@ -1779,14 +1823,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:prelude",
-        "iasp:modifier/reader-navigation/prelude"
+        "iasp:modifier/reader-navigation/prelude",
+        "https://id.linkcite.org/iasp/prelude"
       ],
       "slug": "prelude",
       "id": "t_fa69f04676564077823301b357ff438d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/prelude",
       "created": 342,
-      "changed": 342,
+      "changed": 858,
       "path": "modifier/reader-navigation/prelude",
       "depth": 2,
       "narrower": []
@@ -1811,14 +1856,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:provocation",
-        "iasp:modifier/argument-and-reasoning/provocation"
+        "iasp:modifier/argument-and-reasoning/provocation",
+        "https://id.linkcite.org/iasp/provocation"
       ],
       "slug": "provocation",
       "id": "t_685cd2e3d4f94d06a3470ab4fdbf8995",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/provocation",
       "created": 342,
-      "changed": 342,
+      "changed": 859,
       "path": "modifier/argument-and-reasoning/provocation",
       "depth": 2,
       "narrower": []
@@ -1848,14 +1894,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:qualification",
-        "iasp:modifier/argument-and-reasoning/qualification"
+        "iasp:modifier/argument-and-reasoning/qualification",
+        "https://id.linkcite.org/iasp/qualification"
       ],
       "slug": "qualification",
       "id": "t_877829c033324a7ea0c036d93809ade7",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/qualification",
       "created": 342,
-      "changed": 342,
+      "changed": 860,
       "path": "modifier/argument-and-reasoning/qualification",
       "depth": 2,
       "narrower": []
@@ -1875,14 +1922,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:reader-navigation",
-        "iasp:modifier/reader-navigation"
+        "iasp:modifier/reader-navigation",
+        "https://id.linkcite.org/iasp/reader-navigation"
       ],
       "slug": "reader-navigation",
       "id": "t_97f29471b95f46a5a477ad88f323fdfc",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/reader-navigation",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "modifier/reader-navigation",
       "depth": 1,
       "narrower": [
@@ -1908,14 +1956,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:reader-signals-and-stance",
-        "iasp:modifier/reader-signals-and-stance"
+        "iasp:modifier/reader-signals-and-stance",
+        "https://id.linkcite.org/iasp/reader-signals-and-stance"
       ],
       "slug": "reader-signals-and-stance",
       "id": "t_74a4d702169c4e4a9a1a253418507316",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/reader-signals-and-stance",
       "created": 342,
-      "changed": 342,
+      "changed": 760,
       "path": "modifier/reader-signals-and-stance",
       "depth": 1,
       "narrower": [
@@ -1961,14 +2010,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:reflection",
-        "iasp:modifier/argument-and-reasoning/reflection"
+        "iasp:modifier/argument-and-reasoning/reflection",
+        "https://id.linkcite.org/iasp/reflection"
       ],
       "slug": "reflection",
       "id": "t_feb5d7c8a0cb4a459f990bcd421a7cd1",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/reflection",
       "created": 342,
-      "changed": 342,
+      "changed": 861,
       "path": "modifier/argument-and-reasoning/reflection",
       "depth": 2,
       "narrower": []
@@ -2000,14 +2050,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:reflexive",
-        "iasp:modifier/reader-signals-and-stance/reflexive"
+        "iasp:modifier/reader-signals-and-stance/reflexive",
+        "https://id.linkcite.org/iasp/reflexive"
       ],
       "slug": "reflexive",
       "id": "t_f06cc76f70654e67994f218f0dac857a",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/reflexive",
       "created": 342,
-      "changed": 342,
+      "changed": 862,
       "path": "modifier/reader-signals-and-stance/reflexive",
       "depth": 2,
       "narrower": []
@@ -2034,14 +2085,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:responsibility",
-        "iasp:modifier/reader-signals-and-stance/responsibility"
+        "iasp:modifier/reader-signals-and-stance/responsibility",
+        "https://id.linkcite.org/iasp/responsibility"
       ],
       "slug": "responsibility",
       "id": "t_4f3deded360f4228866b5938ac6ca8d6",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/responsibility",
       "created": 342,
-      "changed": 342,
+      "changed": 863,
       "path": "modifier/reader-signals-and-stance/responsibility",
       "depth": 2,
       "narrower": []
@@ -2073,14 +2125,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:scope",
-        "iasp:modifier/reader-signals-and-stance/scope"
+        "iasp:modifier/reader-signals-and-stance/scope",
+        "https://id.linkcite.org/iasp/scope"
       ],
       "slug": "scope",
       "id": "t_3f4903aae74f45428c66b9f1b8775f2d",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/scope",
       "created": 342,
-      "changed": 342,
+      "changed": 864,
       "path": "modifier/reader-signals-and-stance/scope",
       "depth": 2,
       "narrower": []
@@ -2105,14 +2158,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:section",
-        "iasp:delivery-role/section"
+        "iasp:delivery-role/section",
+        "https://id.linkcite.org/iasp/section"
       ],
       "slug": "section",
       "id": "t_6d343b31aa3e49db9db914780fd1a0d1",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/section",
       "created": 342,
-      "changed": 342,
+      "changed": 865,
       "path": "delivery-role/section",
       "depth": 1,
       "narrower": []
@@ -2137,14 +2191,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:series",
-        "iasp:delivery-role/series"
+        "iasp:delivery-role/series",
+        "https://id.linkcite.org/iasp/series"
       ],
       "slug": "series",
       "id": "t_ecb43937b3c148bfaa3c4f0ae15cf70e",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/series",
       "created": 342,
-      "changed": 342,
+      "changed": 866,
       "path": "delivery-role/series",
       "depth": 1,
       "narrower": []
@@ -2186,14 +2241,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:sidebar",
-        "iasp:delivery-role/sidebar"
+        "iasp:delivery-role/sidebar",
+        "https://id.linkcite.org/iasp/sidebar"
       ],
       "slug": "sidebar",
       "id": "t_1e6ad54c49264bb08ae31fb1891d8057",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/sidebar",
       "created": 342,
-      "changed": 342,
+      "changed": 867,
       "path": "delivery-role/sidebar",
       "depth": 1,
       "narrower": [
@@ -2222,14 +2278,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:sidebar-inline",
-        "iasp:delivery-role/sidebar/sidebar-inline"
+        "iasp:delivery-role/sidebar/sidebar-inline",
+        "https://id.linkcite.org/iasp/sidebar-inline"
       ],
       "slug": "sidebar-inline",
       "id": "t_40f49527991e4fd588af58c7ca691d10",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/sidebar-inline",
       "created": 342,
-      "changed": 342,
+      "changed": 868,
       "path": "delivery-role/sidebar/sidebar-inline",
       "depth": 2,
       "narrower": []
@@ -2259,14 +2316,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:synthesis",
-        "iasp:modifier/argument-and-reasoning/synthesis"
+        "iasp:modifier/argument-and-reasoning/synthesis",
+        "https://id.linkcite.org/iasp/synthesis"
       ],
       "slug": "synthesis",
       "id": "t_74ff3c695025423ea5665af81b0b2347",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/synthesis",
       "created": 342,
-      "changed": 342,
+      "changed": 869,
       "path": "modifier/argument-and-reasoning/synthesis",
       "depth": 2,
       "narrower": []
@@ -2296,14 +2354,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:thesis",
-        "iasp:modifier/argument-and-reasoning/thesis"
+        "iasp:modifier/argument-and-reasoning/thesis",
+        "https://id.linkcite.org/iasp/thesis"
       ],
       "slug": "thesis",
       "id": "t_09b29504327e42c1be88f167af855f86",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/thesis",
       "created": 342,
-      "changed": 342,
+      "changed": 870,
       "path": "modifier/argument-and-reasoning/thesis",
       "depth": 2,
       "narrower": []
@@ -2333,14 +2392,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:transition",
-        "iasp:modifier/reader-navigation/transition"
+        "iasp:modifier/reader-navigation/transition",
+        "https://id.linkcite.org/iasp/transition"
       ],
       "slug": "transition",
       "id": "t_543eb257ebc74f5db8db810a27656e71",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/transition",
       "created": 342,
-      "changed": 342,
+      "changed": 871,
       "path": "modifier/reader-navigation/transition",
       "depth": 2,
       "narrower": []
@@ -2365,14 +2425,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:uncertainty",
-        "iasp:modifier/reader-signals-and-stance/uncertainty"
+        "iasp:modifier/reader-signals-and-stance/uncertainty",
+        "https://id.linkcite.org/iasp/uncertainty"
       ],
       "slug": "uncertainty",
       "id": "t_a170daebdf22499abac275420edda492",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/uncertainty",
       "created": 342,
-      "changed": 342,
+      "changed": 872,
       "path": "modifier/reader-signals-and-stance/uncertainty",
       "depth": 2,
       "narrower": []
@@ -2399,14 +2460,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:usage",
-        "iasp:modifier/exposition-and-support/usage"
+        "iasp:modifier/exposition-and-support/usage",
+        "https://id.linkcite.org/iasp/usage"
       ],
       "slug": "usage",
       "id": "t_77dd87621c5b4c5694db26c6f3bc69ae",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/usage",
       "created": 342,
-      "changed": 342,
+      "changed": 873,
       "path": "modifier/exposition-and-support/usage",
       "depth": 2,
       "narrower": []
@@ -2440,14 +2502,15 @@
       ],
       "aliases": [
         "urn:iasp:concept:warning",
-        "iasp:modifier/reader-signals-and-stance/warning"
+        "iasp:modifier/reader-signals-and-stance/warning",
+        "https://id.linkcite.org/iasp/warning"
       ],
       "slug": "warning",
       "id": "t_ea5f2b7ef8294af2ac1cbeca34dbc40b",
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/warning",
       "created": 342,
-      "changed": 342,
+      "changed": 874,
       "path": "modifier/reader-signals-and-stance/warning",
       "depth": 2,
       "narrower": []
@@ -2455,6 +2518,7 @@
   ],
   "sets": [
     {
+      "scheme": "iasp",
       "slug": "delivery-order",
       "label": "Delivery roles in listing order",
       "description": "The IASP Core delivery roles in a conventional order for listing them: framing, structural divisions from largest to smallest, connective and parallel text, then ancillary material. The order is for presentation only; it does not say where the roles occur in a book.",
@@ -2475,16 +2539,16 @@
         "t_e20589486eb04fcabf6d4e0fdcdcea7a",
         "t_c86f78d5249943bf84a16c0a501e333d"
       ],
-      "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/collections/delivery-order",
       "id": "s_74b73cd0f8f4411db8607107cdc7a3ed",
       "created": 343,
-      "changed": 343
+      "changed": 875
     },
     {
+      "scheme": "iasp",
       "slug": "core",
       "label": "IASP Core",
-      "description": "The terms defined in IASP Core (Semantic Vocabulary §6–7): twelve delivery roles and twenty-one modifiers. Everything else in the scheme is a build extension or a grouping concept.",
+      "description": "The terms defined in IASP Core (https://github.com/jmajerus/iasp/blob/main/core.md, §6–7): twelve delivery roles and twenty-one modifiers. Everything else in the scheme is a build extension or a grouping concept.",
       "owner": "iasp",
       "kind": "profile",
       "ordered": false,
@@ -2523,16 +2587,16 @@
         "t_5c76a5461a724ea39a8df78fcecfd589",
         "t_a170daebdf22499abac275420edda492"
       ],
-      "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/collections/core",
       "id": "s_fe448844625444089c815fe24fe8d5e6",
       "created": 343,
-      "changed": 343
+      "changed": 878
     },
     {
+      "scheme": "iasp",
       "slug": "note-variants",
       "label": "Note variants",
-      "description": "Modifiers the build recognises after note (note.<variant>), each with its own box environment and badge or glyph: the keys of NOTE_VARIANT_CONFIG in iasp_tooling/lua/iasp-semantics.lua. Other modifiers composed with note still render, as a plain note box.",
+      "description": "Modifiers the build recognises after note (note.<variant>), each with its own box environment and badge or glyph: the keys of NOTE_VARIANT_CONFIG in iasp_tooling/lua/iasp-semantics.lua in iasp-build (https://github.com/jmajerus/iasp-build). Other modifiers composed with note still render, as a plain note box.",
       "owner": "iasp",
       "kind": "profile",
       "ordered": false,
@@ -2561,11 +2625,10 @@
         "t_fa69f04676564077823301b357ff438d",
         "t_08edc39ed64149dd90d8ca4f3929271d"
       ],
-      "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/collections/note-variants",
       "id": "s_5f3ff364cb3a4caa8874ee5905f9ac43",
       "created": 343,
-      "changed": 343
+      "changed": 879
     }
   ]
 }
