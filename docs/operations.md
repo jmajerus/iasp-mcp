@@ -8,7 +8,7 @@ How `iasp-mcp` is run, configured, and deployed.
 |---|---|
 | `npm run serve` | Starts the HTTP server on `IASP_HOST:IASP_PORT` (`0.0.0.0:8000` by default): MCP at `/mcp`, interactive reference and live demos at `/`, admin page at `/admin`, and `/health`. Polls `terminology-mcp` every minute when `IASP_TERMS_SYNC=on`. |
 | `npm run iasp -- stdio` | Runs the MCP server over stdio for local IDE clients and tests. |
-| `npm run terms` | Syncs the `iasp` concept scheme and its concept sets (`core`, `delivery-order`, `note-variants`) from `terminology-mcp` and reports subscriber progress (`-- --dry-run` previews without writing). |
+| `npm run terms` | Syncs the `iasp` concept scheme and its concept sets (`core`, `delivery-order`, `note-variants`) from `terminology-mcp` and reports subscriber progress, then refreshes the bundled authoring guide (`vocab/iasp-authoring.md`) from the iasp repository, keeping the old copy if the fetch fails or the guide lacks a section the `choosing` topic serves (`-- --dry-run` previews without writing). Commit the refreshed guide so deploys carry it. |
 | `npm run demo` | Builds both bundled demonstrations (`demo/essay-on-attentive-reading.md` and `demo/interoperability-essay.md`) into `build/renders/` across `md`, `ghost`, `html`, `pdf`, and `epub` (with `epubcheck` validation). Pass `-- --source demo` or `-- --source interop` to build one. |
 | `npm run iasp -- render <path>` | Renders a Markdown file (`--formats md,html,ghost,pdf,epub`, `--stage final\|draft`). |
 | `npm run iasp -- validate <path>` | Validates fenced divs, sidebar heading levels, `.include` targets, and IASP classes. |

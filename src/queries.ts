@@ -1,3 +1,4 @@
+import { choosingGuide } from "./authoring-guide.js";
 import type { DB } from "./db.js";
 import { detectToolchain } from "./render.js";
 import {
@@ -523,6 +524,7 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
 
 export const GUIDE_TOPICS = [
   "overview",
+  "choosing",
   "wrappers",
   "note-variants",
   "sidebars",
@@ -548,24 +550,61 @@ export function getAuthoringGuide(db: DB, topic: GuideTopic = "overview") {
     noteVariants: NOTE_VARIANT_COUNT,
   };
 
+  type ListedTerm = { slug: string; notations: string; group_slug: string | null; group_label: string | null };
+  const listed = db
+    .prepare(
+      `SELECT t.slug, t.notations, t.group_slug, g.label AS group_label FROM terms t
+       LEFT JOIN terms g ON g.slug = t.group_slug AND g.axis = t.axis AND g.depth = 1
+       WHERE t.status = 'active' AND t.notations != '[]' AND t.depth >= 1 ORDER BY t.axis, t.path`,
+    )
+    .all() as (ListedTerm & { axis?: string })[];
+  // The class token authors write: the one spelled like the slug (front-matter, not frontmatter), else the first.
+  const token = (row: ListedTerm) => {
+    const values = (JSON.parse(row.notations) as { value: string }[]).map((n) => n.value);
+    return values.includes(row.slug) ? row.slug : values[0];
+  };
+  const termList = (rows: ListedTerm[]) => rows.map((row) => `\`${token(row)}\``).join(", ");
+  const deliveryRoles = listed.filter((row) => row.group_slug === "delivery-role");
+  const groups = new Map<string, ListedTerm[]>();
+  for (const row of listed) {
+    if (row.group_slug === "delivery-role" || !row.group_slug) continue;
+    groups.set(row.group_label ?? row.group_slug, [...(groups.get(row.group_label ?? row.group_slug) ?? []), row]);
+  }
+  const modifierGroups = [...groups].map(([label, rows]) => `${label} (${termList(rows)})`).join("; ");
+
   const guides: Record<GuideTopic, { title: string; summary: string; markdown: string }> = {
     overview: {
       title: "IASP Core & Compositional Authoring Overview",
-      summary: `IASP defines ${counts.deliveryRoles} delivery roles (Axis A) and ${counts.modifiers} modifiers (Axis B), with ${counts.noteVariants} styled note variants.`,
+      summary: `IASP defines ${counts.deliveryRoles} delivery roles (Axis A) and ${counts.modifiers} modifiers (Axis B), with ${counts.noteVariants} styled note variants. For choosing between close terms, see topic 'choosing'.`,
       markdown: `# Informative Authoring Semantics Profile (IASP)
 
-IASP names **what a passage of nonfiction is doing** — not how it is formatted:
+IASP names **what a passage of nonfiction is doing**, not how it is formatted. Nothing is required: unmarked prose is valid and belongs to the main flow. Mark a passage only when naming its job helps a reader, a collaborator or a tool.
 
-1. **Axis A — Delivery Roles** (\`front-matter\`, \`series\`, \`part\`, \`chapter\`, \`section\`, \`interlude\`, \`bridge\`, \`sidebar\`, \`sidebar-inline\`, \`callout\`, \`note\`, \`footnote\`, \`endnotes\`, \`epigraph\`, \`epigraph-inline\`, \`appendix\`, \`back-matter\`) describe placement relative to the main narrative flow.
-2. **Axis B — Modifiers** describe rhetorical moves (\`thesis\`, \`claim\`, \`counterpoint\`, \`qualification\`, \`implication\`, \`synthesis\`, \`integration\`, \`contrast\`, \`reflection\`, \`provocation\`), exposition/support (\`example\`, \`case-study\`, \`background\`, \`context\`, \`definition\`, \`gloss\`, \`analogy\`, \`insight\`, \`insight.major\`, \`idea\`, \`usage\`, \`methodology\`, \`diagnostic\`, \`checklist\`), reader signals/stance (\`warning\`, \`notice\`, \`caution\`, \`misuse\`, \`assumption\`, \`limitation\`, \`scope\`, \`uncertainty\`, \`disclosure\`, \`responsibility\`, \`reflexive\`), and reader navigation (\`breadcrumb\`, \`navigation\`, \`transition\`, \`prelude\`, \`closing\`).
+1. **Axis A — Delivery roles** (how a passage sits in the flow): ${termList(deliveryRoles)}.
+2. **Axis B — Modifiers** (what the passage does): ${modifierGroups}.
 
-## Compositional Syntax (\`delivery.modifier\`)
+## Writing it
 
-- **Shorthand fence** (for top-level blocks): \`::: note.insight\` … \`:::\` or \`::: sidebar.example\` … \`:::\`
-- **Brace fence** (canonical, required for nested blocks or multi-attribute blocks): \`::: {.note .insight}\` … \`:::\`
-- **Heading attribute**: \`## Section Title {.sidebar .background}\`
+- **Brace form** (portable; works in plain Pandoc): \`::: {.note .insight}\` … \`:::\`
+- **Dotted shorthand** (IASP tools only): \`::: note.insight\`. Plain Pandoc reads this as one class named \`note.insight\`; iasp-mcp splits it.
+- **Heading**: \`## Section Title {.sidebar .background}\`
+- One delivery role, written first; one or two modifiers. More usually means the label is doing the prose's work.
 
-Unmarked prose is always valid and assumed to be part of the main narrative flow.`,
+## Common mix-ups
+
+- \`qualification\` nuances a claim; \`limitation\` admits a constraint on the work; \`scope\` bounds where the argument applies.
+- \`counterpoint\` gives an opposing view; \`contrast\` is a short compare-and-contrast that clarifies two frameworks.
+- \`background\` is what the reader needs to follow; \`context\` sets the scene the passage is read in.
+- \`example\` illustrates; \`case-study\` is an extended real-world instance.
+
+Unsure between other close terms? Call this tool with topic \`choosing\`.`,
+    },
+    choosing: {
+      title: "Choosing Between Close Terms",
+      summary: "How to choose a delivery role, and the distinctions between commonly confused modifiers, with a worked example.",
+      get markdown() {
+        return choosingGuide();
+      },
     },
     wrappers: {
       title: "Fenced Wrapper Cheat Sheet",
