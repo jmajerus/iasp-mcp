@@ -11,8 +11,8 @@ import { type RenderDocumentOptions, renderDocument } from "./render.js";
  *
  * The `ghost` render (the same Markdown a person would paste into Ghost's Markdown card) goes into a post
  * whose Lexical document holds exactly one Markdown card, so Ghost renders it the way a manual paste does.
- * The slug is always made from the title. A draft is updated by its post id (returned by the first save),
- * or else found by its title's slug; published posts are never changed.
+ * Ghost makes the slug from the title. A draft is updated by its post id (returned by the first save), else
+ * found by its target tag or its title's slug; published posts are never changed.
  */
 
 /** Ghost's limit on a post's custom excerpt. */
@@ -96,8 +96,8 @@ function firstString(...values: unknown[]): string | undefined {
 
 /**
  * Title, excerpt, and tags for the post: explicit options, then front matter, then the leading H1.
- * The slug is always made from the title, so the URL names the essay (empty when the title has no
- * Latin letters or digits; Ghost then makes one).
+ * `slug` is the title's slug as this module makes it, used only to find an existing draft by its
+ * title (empty when the title has no Latin letters or digits). Ghost makes the post's real slug.
  */
 export function ghostPostDetails(
   markdown: string,
@@ -132,7 +132,6 @@ interface GhostPost {
   updated_at: string;
   custom_excerpt?: string | null;
   reading_time?: number;
-  published_at?: string | null;
   tags?: { name: string }[];
 }
 
@@ -230,7 +229,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   };
 
   const target = options.for ? targetTag(options.for) : null;
-  const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time,published_at";
+  const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
   let existing: GhostPost | undefined;
   if (options.postId) {
     const found = await api(`/posts/${encodeURIComponent(options.postId)}/${fields}`);
@@ -272,12 +271,11 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
   }
 
-  // A draft's slug follows its title, as in Ghost's editor, unless a person gave it a custom one.
-  // An essay that has ever been published keeps its URL (Ghost keeps published_at when unpublishing).
-  const slugIsAutomatic = !existing || (!existing.published_at && existing.slug === slugify(existing.title ?? ""));
+  // No slug is sent: Ghost makes it from the title, and on a retitled draft makes a new one unless a
+  // person customised it or the post has ever been published (core/server/models/post.js). So the URL
+  // always names the essay, any script works, and a published essay keeps its URL.
   const post: Record<string, unknown> = {
     title: details.title,
-    ...(details.slug && slugIsAutomatic ? { slug: details.slug } : {}),
     lexical: lexicalMarkdownDocument(artifact.content),
     // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
     ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),

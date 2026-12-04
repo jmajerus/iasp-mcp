@@ -7,6 +7,7 @@ import {
   leadingTitleH1,
   lexicalMarkdownDocument,
   publishToGhost,
+  slugify,
 } from "../src/ghost-publish.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
@@ -48,10 +49,17 @@ function stubGhost(existing?: Record<string, unknown>) {
     }
     const sent = call.body.posts[0];
     const status = sent.status ?? existing?.status;
+    // Ghost's rule (core/server/models/post.js): a new post's slug comes from its title; a retitled
+    // draft that was never published gets a new one unless its old slug was customised.
+    const automatic = existing && !existing.published_at && existing.slug === slugify(String(existing.title ?? ""));
+    const ghostSlug = sent.slug
+      ?? (!existing ? slugify(sent.title) || "ghost-made"
+        : automatic && sent.title !== existing.title ? slugify(sent.title) || "ghost-made"
+          : existing.slug);
     const saved = {
       id: existing?.id ?? "p1",
       uuid: "u1",
-      slug: sent.slug ?? existing?.slug,
+      slug: ghostSlug,
       title: sent.title,
       status,
       url: status === "published" ? `https://lesson.example.org/${sent.slug}/` : "https://lesson.example.org/p/u1/",
@@ -116,7 +124,8 @@ describe("publish_to_ghost", () => {
     ]);
     expect(calls[1].auth).toMatch(/^Ghost [\w-]+\.[\w-]+\.[\w-]+$/);
     const sent = calls[1].body.posts[0];
-    expect(sent).toMatchObject({ title: "Reading Images", slug: "reading-images", status: "draft" });
+    expect(sent).toMatchObject({ title: "Reading Images", status: "draft" });
+    expect(sent).not.toHaveProperty("slug"); // Ghost makes it from the title
     expect(sent.tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
     const card = JSON.parse(sent.lexical).root.children[0];
     expect(card.type).toBe("markdown");
@@ -152,14 +161,23 @@ describe("publish_to_ghost", () => {
 
   it("revises a draft by post_id, the slug following a new title unless it was customised", async () => {
     const auto = stubGhost({ id: "p9", slug: "reading-images", title: "Reading Images", status: "draft", updated_at: "x" });
-    await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: auto.fetchImpl });
+    const moved = await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: auto.fetchImpl });
+    expect(moved.url_when_published).toBe("https://lesson.example.org/reading-pictures/");
     expect(auto.calls[0].url).toMatch(/\/ghost\/api\/admin\/posts\/p9\/\?/);
     expect(auto.calls[1].url).toBe("https://lesson.example.org/ghost/api/admin/posts/p9/");
-    expect(auto.calls[1].body.posts[0]).toMatchObject({ title: "Reading Pictures", slug: "reading-pictures" });
+    expect(auto.calls[1].body.posts[0]).toMatchObject({ title: "Reading Pictures" });
+    expect(auto.calls[1].body.posts[0]).not.toHaveProperty("slug");
 
     const custom = stubGhost({ id: "p9", slug: "my-own-slug", title: "Reading Images", status: "draft", updated_at: "x" });
-    await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: custom.fetchImpl });
+    const kept = await publishToGhost({ markdown: ARTICLE, title: "Reading Pictures", postId: "p9", env: ENV, fetchImpl: custom.fetchImpl });
     expect(custom.calls[1].body.posts[0]).not.toHaveProperty("slug");
+    expect(kept.url_when_published).toBe("https://lesson.example.org/my-own-slug/");
+
+    // A title with no Latin letters or digits: still no slug sent, so Ghost makes one (not the old URL).
+    const cjk = stubGhost({ id: "p9", slug: "reading-images", title: "Reading Images", status: "draft", updated_at: "x" });
+    const retitled = await publishToGhost({ markdown: ARTICLE, title: "你好", postId: "p9", env: ENV, fetchImpl: cjk.fetchImpl });
+    expect(cjk.calls[1].body.posts[0]).not.toHaveProperty("slug");
+    expect(retitled.url_when_published).toBe("https://lesson.example.org/ghost-made/");
   });
 
   it("finds the essay for a target by its tag, and keeps the URL of one that was published", async () => {

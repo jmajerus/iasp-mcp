@@ -10,7 +10,7 @@
 | `inspect_markdown` | Inspect IASP Markdown | Parse a Markdown file or string into an outline of fenced divs, headings, `.include` targets, quote markers, external concepts, and `{{meta:...}}` placeholders |
 | `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, and quoted words and citations against `quote-mcp` |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
-| `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API, matched by slug; a person publishes it. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
+| `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API; a person publishes it. Revises a draft by `post_id`, by its `for` tag, or by its title; the slug comes from the title. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
 | `status` | IASP server status | Terminology sync cursor, term and concept-set counts, and local toolchain status (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
@@ -167,7 +167,7 @@ Renders an article with the `ghost` format and saves it as a Ghost draft through
 | Post field | Taken from (first that is set) |
 |---|---|
 | Title | `title`, front-matter `title`, the leading `# Title` heading (which the render leaves out of the body) |
-| Slug | always the title, so the URL names the essay (a front-matter `slug` is ignored) |
+| Slug | made by Ghost from the title, so the URL names the essay in any script (a front-matter `slug` is ignored) |
 | Excerpt | `excerpt`, front-matter `summary`, `description` (at most 300 characters) |
 | Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
