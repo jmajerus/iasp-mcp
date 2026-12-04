@@ -132,6 +132,7 @@ interface GhostPost {
   updated_at: string;
   custom_excerpt?: string | null;
   reading_time?: number;
+  published_at?: string | null;
   tags?: { name: string }[];
 }
 
@@ -229,14 +230,29 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   };
 
   const target = options.for ? targetTag(options.for) : null;
-  const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
+  const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time,published_at";
   let existing: GhostPost | undefined;
   if (options.postId) {
     const found = await api(`/posts/${encodeURIComponent(options.postId)}/${fields}`);
     if (found.status === 404) throw new ToolError(`Ghost has no post with id '${options.postId}'; leave post_id out to create a new draft.`);
     if (found.status !== 200) throw failure("post lookup", found);
     existing = found.body?.posts?.[0];
-  } else if (details.slug) {
+  } else if (target) {
+    // The essay already written for this target, found by its tag: how an agent in a later
+    // conversation, with no post id, revises it even under a new title.
+    const tagSlug = `hash-${target.slice(1)}`;
+    const found = await api(`/posts/${fields}&limit=all&filter=${encodeURIComponent(`tag:${tagSlug}`)}`);
+    if (found.status !== 200) throw failure("post lookup", found);
+    const tagged = found.body?.posts ?? [];
+    const drafts = tagged.filter((p) => !LIVE_STATUSES.has(p.status));
+    if (drafts.length > 1) {
+      throw new ToolError(
+        `Several Ghost drafts are tagged ${target} (${drafts.map((p) => `'${p.title}' id ${p.id}`).join(", ")}); pass the one to revise as post_id.`,
+      );
+    }
+    existing = drafts[0] ?? tagged[0];
+  }
+  if (!existing && !options.postId && details.slug) {
     const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
     if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
     existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
@@ -245,8 +261,8 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   if (existing && LIVE_STATUSES.has(existing.status)) {
     throw new ToolError(
       `The Ghost post '${existing.slug}' is ${existing.status}, and publish_to_ghost only writes drafts. ` +
-        `To revise it, ask a person to unpublish it in Ghost (its Concept Clusters link is removed until it is published again), ` +
-        `or give the revision a different title.`,
+        `To correct it, ask a person to unpublish it in Ghost (its Concept Clusters link is removed until it is published again), ` +
+        `then call again: the unpublished draft is revised, keeping its URL, for the person to review and publish.`,
     );
   }
   // Tags: the article's (or the existing post's), plus the target's internal tag.
@@ -256,8 +272,9 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
   }
 
-  // The slug follows the title, as in Ghost's editor, unless a person gave the draft a custom one.
-  const slugIsAutomatic = !existing || existing.slug === slugify(existing.title ?? "");
+  // A draft's slug follows its title, as in Ghost's editor, unless a person gave it a custom one.
+  // An essay that has ever been published keeps its URL (Ghost keeps published_at when unpublishing).
+  const slugIsAutomatic = !existing || (!existing.published_at && existing.slug === slugify(existing.title ?? ""));
   const post: Record<string, unknown> = {
     title: details.title,
     ...(details.slug && slugIsAutomatic ? { slug: details.slug } : {}),

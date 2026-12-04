@@ -42,6 +42,8 @@ function stubGhost(existing?: Record<string, unknown>) {
     calls.push(call);
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     if (call.method === "GET") {
+      // A filtered list answers 200, empty or not; a lookup by slug or id answers 404 when absent.
+      if (/\/admin\/posts\/\?/.test(url)) return reply(200, { posts: existing ? [existing] : [] });
       return existing ? reply(200, { posts: [existing] }) : reply(404, { errors: [{ message: "Post not found." }] });
     }
     const sent = call.body.posts[0];
@@ -160,6 +162,27 @@ describe("publish_to_ghost", () => {
     expect(custom.calls[1].body.posts[0]).not.toHaveProperty("slug");
   });
 
+  it("finds the essay for a target by its tag, and keeps the URL of one that was published", async () => {
+    // An unpublished essay (published before) found by its tag: revised under a new title, URL kept.
+    const essay = { id: "p7", slug: "whoever-must-play", title: "Whoever Must Play", status: "draft", updated_at: "x",
+      published_at: "2026-12-04T23:05:56.000Z", tags: [{ name: "#cc-catalogue-the-uses-of-attention" }] };
+    const { calls, fetchImpl } = stubGhost(essay);
+    const result = await publishToGhost({
+      markdown: "# Who Gets to Play\n\nCorrected text.", for: { kind: "catalogue", id: "the-uses-of-attention" }, env: ENV, fetchImpl,
+    });
+    expect(decodeURIComponent(calls[0].url)).toMatch(/\/posts\/\?.*filter=tag:hash-cc-catalogue-the-uses-of-attention/);
+    expect(calls[1].url).toBe("https://lesson.example.org/ghost/api/admin/posts/p7/");
+    expect(calls[1].body.posts[0].title).toBe("Who Gets to Play");
+    expect(calls[1].body.posts[0]).not.toHaveProperty("slug");
+    expect(result).toMatchObject({ action: "updated", url_when_published: "https://lesson.example.org/whoever-must-play/" });
+
+    // Still published: refused, with the way to correct it.
+    const live = stubGhost({ ...essay, status: "published" });
+    await expect(
+      publishToGhost({ markdown: "# Whoever Must Play\n\nx", for: { kind: "catalogue", id: "the-uses-of-attention" }, env: ENV, fetchImpl: live.fetchImpl }),
+    ).rejects.toThrow(/unpublish it in Ghost .* then call again/);
+  });
+
   it("refuses to change a published or scheduled post", async () => {
     for (const status of ["published", "scheduled"]) {
       const { calls, fetchImpl } = stubGhost({ id: "p9", slug: "reading-images", status, updated_at: "x" });
@@ -173,7 +196,7 @@ describe("publish_to_ghost", () => {
   it("tags the draft for a catalogue or puzzle, keeping its other tags", async () => {
     const fresh = stubGhost();
     const created = await publishToGhost({ markdown: ARTICLE, for: { kind: "catalogue", id: "verification" }, env: ENV, fetchImpl: fresh.fetchImpl });
-    expect(fresh.calls[1].body.posts[0].tags).toEqual([
+    expect(fresh.calls.at(-1)!.body.posts[0].tags).toEqual([
       { name: "media literacy" },
       { name: "images" },
       { name: "#cc-catalogue-verification" },
