@@ -172,6 +172,15 @@ describe("publish_to_ghost", () => {
     await publishToGhost({ markdown: "# Only Heading\n\ntext", for: { kind: "puzzle", id: "photo-claims" }, env: ENV, fetchImpl: existing.fetchImpl });
     expect(existing.calls[1].body.posts[0].tags).toEqual([{ name: "set in ghost" }, { name: "#cc-puzzle-photo-claims" }]);
 
+    // Tags the article gives replace the post's, as without 'for'; the target tag is added to them.
+    const replaced = stubGhost({ id: "p9", slug: "reading-images", status: "draft", updated_at: "x", tags: [{ name: "set in ghost" }] });
+    await publishToGhost({ markdown: ARTICLE, for: { kind: "puzzle", id: "photo-claims" }, env: ENV, fetchImpl: replaced.fetchImpl });
+    expect(replaced.calls[1].body.posts[0].tags).toEqual([
+      { name: "media literacy" },
+      { name: "images" },
+      { name: "#cc-puzzle-photo-claims" },
+    ]);
+
     await expect(
       publishToGhost({ markdown: ARTICLE, for: { kind: "puzzle", id: "Not An Id" }, env: ENV, fetchImpl: stubGhost().fetchImpl }),
     ).rejects.toThrow(/must be a Concept Clusters puzzle id/);

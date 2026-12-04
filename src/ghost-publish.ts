@@ -160,7 +160,7 @@ export interface PublishToGhostOptions
   slug?: string;
   excerpt?: string;
   tags?: string[];
-  /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag. */
+  /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag to the tags the post gets anyway. */
   for?: GhostEssayTarget;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
