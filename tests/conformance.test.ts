@@ -15,12 +15,18 @@ const { cases } = JSON.parse(readFileSync(new URL("conformance/blocks.json", imp
 };
 
 /**
- * Cases iasp-mcp knowingly reads differently, each with the reason. A listed case is checked to still fail, so when
- * one starts to pass, its entry has to be removed.
+ * Under-review cases iasp-mcp knowingly reads differently: why, and the result it gives now. A listed case must give
+ * exactly that result, so a fix (or any other change) means updating its entry, and a settled case can't be listed.
  */
-const KNOWN_DIFFERENCES: Record<string, string> = {
-  "insight-major": "`major` is read as a build modifier next to `insight`, not as part of the term insight-major.",
-  "label-as-class": "Alternative labels are accepted as class names, so `.orientation` reads as navigation.",
+const KNOWN_DIFFERENCES: Record<string, { reason: string; result: Element[] }> = {
+  "insight-major": {
+    reason: "`major` is read as a build modifier next to `insight`, not as part of the term insight-major.",
+    result: [{ element: "div", delivery_roles: ["note"], modifiers: ["insight"], other_classes: ["major"] }],
+  },
+  "label-as-class": {
+    reason: "Alternative labels are accepted as class names, so `.orientation` reads as navigation.",
+    result: [{ element: "div", delivery_roles: ["note"], modifiers: ["navigation"], other_classes: [] }],
+  },
 };
 
 type Block = { start_line: number; classes: string[]; headings: Heading[]; children: Block[] };
@@ -64,18 +70,20 @@ const normalize = (elements: Element[]) =>
   }));
 
 describe("IASP conformance cases", () => {
-  it("lists only known differences that are cases", () => {
-    const ids = new Set(cases.map((c) => c.id));
-    expect(Object.keys(KNOWN_DIFFERENCES).filter((id) => !ids.has(id))).toEqual([]);
+  it("lists as known differences only under-review cases, each with a result other than the expected one", () => {
+    for (const [id, known] of Object.entries(KNOWN_DIFFERENCES)) {
+      const c = cases.find((x) => x.id === id);
+      expect(c?.status, `${id} must be an under-review case`).toBe("under-review");
+      expect(normalize(known.result)).not.toEqual(normalize(c!.expect));
+    }
   });
 
   for (const c of cases) {
     const known = KNOWN_DIFFERENCES[c.id];
     it(`${c.id} (${c.status}): ${c.title}${known ? " [known difference]" : ""}`, () => {
       const got = normalize(read(c.markdown));
-      const want = normalize(c.expect);
-      if (known) expect(got, `${c.id} now passes; remove it from KNOWN_DIFFERENCES`).not.toEqual(want);
-      else expect(got).toEqual(want);
+      if (known) expect(got, `${c.id} changed; update or remove its KNOWN_DIFFERENCES entry`).toEqual(normalize(known.result));
+      else expect(got).toEqual(normalize(c.expect));
     });
   }
 });
