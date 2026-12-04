@@ -130,7 +130,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
     {
       title: "Get IASP authoring guide",
       description:
-        "Topic-scoped reference guide for IASP authoring and build conventions: 'overview', 'wrappers', 'note-variants', 'sidebars', 'includes', 'tables', 'pagination', 'stages', 'ai-disclosure', or 'ghost'.",
+        "Topic-scoped reference guide for IASP authoring and build conventions. Start with 'overview' (short: the axes, syntax, and the most common mix-ups). Use 'choosing' when unsure which of several close terms fits a passage (fuller: how to choose a delivery role and modifier, with a worked example). Build topics: 'wrappers', 'note-variants', 'sidebars', 'includes', 'tables', 'pagination', 'stages', 'ai-disclosure', 'ghost'.",
       inputSchema: {
         topic: z.enum(GUIDE_TOPICS).optional().describe("Guide topic (default: overview)"),
       },

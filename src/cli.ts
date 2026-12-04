@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import { syncAuthoringGuide } from "./authoring-guide.js";
 import { SCHEMA_VERSION, openDb } from "./db.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import { composeIntent, iaspStatus } from "./queries.js";
@@ -11,7 +12,8 @@ import { reportProgress, runTermSync, startTermSync, terminologyClient, terminol
 /**
  *   iasp-mcp serve                     MCP over HTTP at /mcp, web reference & demo at /, admin at /admin, /health
  *   iasp-mcp stdio                     MCP over stdio, for local IDE clients and tests
- *   iasp-mcp terms [--dry-run]         Syncs the `iasp` scheme from terminology-mcp and reports progress
+ *   iasp-mcp terms [--dry-run]         Syncs the `iasp` scheme from terminology-mcp and reports progress, and refreshes
+ *                                      the bundled authoring guide (vocab/iasp-authoring.md) from the iasp repository
  *   iasp-mcp demo [--formats html,ghost,pdf,epub]
  *                                      Builds the end-to-end demonstration essay (demo/essay-on-attentive-reading.md)
  *   iasp-mcp render <path> [--formats html,ghost,pdf] [--stage final|draft]
@@ -42,6 +44,7 @@ async function termsCommand() {
   if (apply && result.log && result.through !== null) {
     await reportProgress(client, result);
   }
+  console.log((await syncAuthoringGuide({ apply })).line);
 }
 
 async function serveCommand() {
