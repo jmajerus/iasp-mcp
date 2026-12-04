@@ -10,7 +10,7 @@
 | `inspect_markdown` | Inspect IASP Markdown | Parse a Markdown file or string into an outline of fenced divs, headings, `.include` targets, quote markers, external concepts, and `{{meta:...}}` placeholders |
 | `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, and quoted words and citations against `quote-mcp` |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
-| `publish_to_ghost` | Publish an article to Ghost | Render an article with the `ghost` format and save it as a Ghost post (one Markdown card) through the Admin API, matched by slug; a draft unless asked otherwise |
+| `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API, matched by slug; a person publishes it. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
 | `status` | IASP server status | Terminology sync cursor, term and concept-set counts, and local toolchain status (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
@@ -20,7 +20,7 @@
 1. **Choose or check intent**: `list_terms`, `get_term`, or `compose_intent` (e.g. `composition: "note.insight.major"` or `composition: "sidebar.example"`).
 2. **Inspect and validate the draft**: `inspect_markdown` and `validate_markdown` on the Markdown file or string before running Pandoc.
 3. **Render**: `render_document` to produce `md` (clean Markdown with blockquotes and glyph/label headers), `ghost` (Ghost CMS Markdown with inline-styled HTML `<div>` cards), `html` (standalone HTML with embedded CSS and SKOS RDFa), `pdf` / `pdf-print` (XeLaTeX), `epub` (validated with `epubcheck`), `docx`, or `rtf`.
-4. **Publish**: `publish_to_ghost` to put a finished article on the Ghost site.
+4. **Publish**: `publish_to_ghost` to save a finished article to the Ghost site as a draft for a person to review and publish.
 
 ## Vocabulary & composition tools
 
@@ -162,7 +162,7 @@ An absolute `output_dir` outside the render directory gets no URL.
 
 ### `publish_to_ghost`
 
-Renders an article with the `ghost` format and saves it as a Ghost post through the Admin API. The post's body is a single Markdown card holding the render, which Ghost displays the same way as the render pasted into a Markdown card by hand.
+Renders an article with the `ghost` format and saves it as a Ghost draft through the Admin API. It never publishes: a person reviews the draft and publishes it in Ghost. The post's body is a single Markdown card holding the render, which Ghost displays the same way as the render pasted into a Markdown card by hand.
 
 | Post field | Taken from (first that is set) |
 |---|---|
@@ -171,9 +171,11 @@ Renders an article with the `ghost` format and saves it as a Ghost post through 
 | Excerpt | `excerpt`, front-matter `summary`, `description` (at most 300 characters) |
 | Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
-The slug is also how a post is found. A new slug creates a post, a draft unless `status` is `published`. A slug Ghost already has replaces that post's body and title, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). An existing post keeps its status unless `status` is given, so re-publishing to a live post changes the live page.
+The slug is also how a post is found. A new slug creates a draft. A slug Ghost already has as a draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). A published or scheduled post is refused: to revise one, a person unpublishes it in Ghost, or the revision goes under a new slug.
 
-A draft's result has `preview_url` and `editor_url`. A published post's result also has `article` (`url`, `title`, `summary`, `estimatedMinutes` from Ghost's reading time), the shape Concept Clusters takes for a puzzle's `learningIntroduction.article` and a catalogue's `article`. After publishing a draft in Ghost, call the tool again to get it.
+**Essays for Concept Clusters.** Pass `for` (`{kind: "catalogue" | "puzzle", id}`) for a catalogue essay or a puzzle's extended lesson. It adds the Ghost internal tag `#cc-catalogue-<id>` or `#cc-puzzle-<id>` (invisible to readers) to whatever tags the post gets by the usual rule: the article's tags when it gives them (which replace the post's), otherwise the existing post's tags, kept. When a person publishes the post, Concept Clusters' Ghost webhook links it as that catalogue's `article` or that puzzle's `learningIntroduction.article` (URL, title, excerpt, reading time). Unpublishing removes the link. The agent doesn't set that field itself.
+
+The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, plus `for` with the tag when one was given.
 
 Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
 
