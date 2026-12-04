@@ -11,7 +11,8 @@
     "deploy": "node --env-file-if-exists=.env tools/deploy.mjs",
     "status": "node --env-file-if-exists=.env tools/iasp-status.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "conformance:fetch": "node -e \"fetch('https://raw.githubusercontent.com/jmajerus/iasp/main/conformance/blocks.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(t=>require('fs').writeFileSync('tests/conformance/blocks.json',t))\""
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",

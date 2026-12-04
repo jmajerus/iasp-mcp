@@ -1,0 +1,166 @@
+{
+  "description": "IASP conformance cases: what terms each marked block in a piece of Markdown carries. See README.md.",
+  "format": 1,
+  "vocabulary": "https://id.linkcite.org/iasp",
+  "cases": [
+    {
+      "id": "brace-role-and-modifier",
+      "title": "A delivery role and a modifier in the brace form",
+      "spec": "../authoring.md#blocks",
+      "status": "settled",
+      "markdown": "::: {.note .insight}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["insight"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "dotted-shorthand",
+      "title": "The dotted shorthand means the same as the brace form",
+      "spec": "../authoring.md#the-dotted-shorthand",
+      "status": "settled",
+      "markdown": "::: note.insight\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["insight"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "class-order",
+      "title": "Class order carries no meaning",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
+      "markdown": "::: {.insight .note}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["insight"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "role-alone",
+      "title": "A delivery role with no modifier",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
+      "markdown": "::: {.sidebar}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["sidebar"], "modifiers": [], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "two-modifiers",
+      "title": "Two modifiers on one block",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
+      "markdown": "::: {.note .scope .uncertainty}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["scope", "uncertainty"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "identifier-ignored",
+      "title": "An identifier is not a term",
+      "spec": "../authoring.md#identifiers-and-other-attributes",
+      "status": "settled",
+      "markdown": "::: {#crumb-legitimacy .note .breadcrumb}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["breadcrumb"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "tool-classes",
+      "title": "A tool's layout and build classes are not IASP terms",
+      "spec": "../authoring.md#classes-that-arent-iasp-terms",
+      "status": "settled",
+      "markdown": "::: {.sidebar .example .badge .layout-fullpage}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["sidebar"], "modifiers": ["example"], "other_classes": ["badge", "layout-fullpage"] }
+      ]
+    },
+    {
+      "id": "unknown-class",
+      "title": "A class that names no term is reported as not IASP",
+      "spec": "../authoring.md#classes-that-arent-iasp-terms",
+      "status": "settled",
+      "markdown": "::: {.note .frobnicate}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": [], "other_classes": ["frobnicate"] }
+      ]
+    },
+    {
+      "id": "heading",
+      "title": "Classes on a heading mark its section",
+      "spec": "../authoring.md#headings",
+      "status": "settled",
+      "markdown": "## Why the rule persisted {.section .thesis}\n\nText.\n",
+      "expect": [
+        { "element": "heading", "delivery_roles": ["section"], "modifiers": ["thesis"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "nested",
+      "title": "Nested blocks are reported separately, outer first",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
+      "markdown": "::: {.sidebar}\nOuter.\n\n::: {.note .warning}\nInner.\n:::\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["sidebar"], "modifiers": [], "other_classes": [] },
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["warning"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "unmarked",
+      "title": "Unmarked text carries no terms",
+      "spec": "../authoring.md#start-with-silence",
+      "status": "settled",
+      "markdown": "## A plain heading\n\nA plain paragraph.\n",
+      "expect": []
+    },
+    {
+      "id": "note-bridge",
+      "title": "In note.bridge, bridge is a modifier",
+      "spec": "../review.md#notebridge-a-delivery-role-used-as-a-modifier",
+      "status": "under-review",
+      "markdown": "::: {.note .bridge}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["bridge"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "bridge-note",
+      "title": "In bridge.note, both are delivery roles",
+      "spec": "../review.md#notebridge-a-delivery-role-used-as-a-modifier",
+      "status": "under-review",
+      "markdown": "::: {.bridge .note}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["bridge", "note"], "modifiers": [], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "insight-major",
+      "title": "insight and major together are the term insight-major",
+      "spec": "../review.md#insight-major-a-precoordinated-compound",
+      "status": "under-review",
+      "markdown": "::: {.note .insight .major}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": ["insight-major"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "standalone-modifier",
+      "title": "example used on its own is a modifier with no delivery role",
+      "spec": "../review.md#modifiers-that-stand-as-blocks",
+      "status": "under-review",
+      "markdown": "::: {.example}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": [], "modifiers": ["example"], "other_classes": [] }
+      ]
+    },
+    {
+      "id": "label-as-class",
+      "title": "A term's alternative label is not one of its class names",
+      "spec": "../review.md#labels-used-as-class-names",
+      "status": "under-review",
+      "markdown": "::: {.note .orientation}\nText.\n:::\n",
+      "expect": [
+        { "element": "div", "delivery_roles": ["note"], "modifiers": [], "other_classes": ["orientation"] }
+      ]
+    }
+  ]
+}
