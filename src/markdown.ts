@@ -76,7 +76,7 @@ export interface ValidationIssue {
   suggestion?: string;
 }
 
-function classifyClasses(db: DB, classes: string[]) {
+export function classifyClasses(db: DB, classes: string[]) {
   let deliveryRole: string | null = null;
   const deliveryRoles: string[] = [];
   const modifiers: string[] = [];
