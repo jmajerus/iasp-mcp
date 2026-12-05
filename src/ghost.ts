@@ -477,15 +477,48 @@ export function wrapGhostBlock(
 
 export function wrapGhostEpigraph(innerMd: string, classes: string[] = ["epigraph"], extras: BlockProvenanceExtras = {}): string {
   // The epigraph is already rendered as a blockquote; drop an author-written "> " level so it doesn't nest.
-  const lines = innerMd
-    .trim()
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^(\s*)>[ \t]?/, "$1"));
-  const quoted = lines.map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
+  const quoted = epigraphLines(innerMd).map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
   if (extras.quoteInfo || (extras.attrs && (extras.attrs.concepts || extras.attrs.concept))) {
     return `\n${openDiv(buildBlockSemantics(classes, extras))}\n\n${quoted}\n\n</div>\n`;
   }
   return `\n${quoted}\n`;
+}
+
+const EPIGRAPH_CSS =
+  "margin: 24px 0 32px auto; max-width: 70%; text-align: right; font-style: italic; font-size: 0.95em; line-height: 1.5; font-family: Georgia, 'Times New Roman', serif;";
+const INTERLUDE_CSS = "margin: 32px 0; padding: 0 2em; font-style: italic; font-family: Georgia, 'Times New Roman', serif; line-height: 1.6;";
+const INTERLUDE_BREAK_CSS = "text-align: center; font-style: normal; letter-spacing: 0.4em; margin: 0 0 12px 0;";
+
+/** Lines of an epigraph with one author-written "> " level dropped. */
+function epigraphLines(innerMd: string): string[] {
+  return innerMd
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^(\s*)>[ \t]?/, "$1"));
+}
+
+/**
+ * Ghost's epigraph: set apart from body quotations, narrower, pushed to the right and italic, with its own
+ * semantics div (role="doc-epigraph") instead of a blockquote, which a Ghost theme styles as a body quote.
+ */
+export function wrapGhostEpigraphBlock(
+  innerMd: string,
+  classes: string[] = ["epigraph"],
+  extras: BlockProvenanceExtras = {},
+): string {
+  const opened = openDiv(buildBlockSemantics(classes, extras), `role="doc-epigraph" style="${EPIGRAPH_CSS}"`);
+  return `\n${opened}\n\n${epigraphLines(innerMd).join("\n")}\n\n</div>\n`;
+}
+
+/** Ghost's interlude: a centred break, then the passage indented and italic, as a pause in the essay. */
+export function wrapGhostInterlude(innerMd: string, classes: string[] = ["interlude"], extras: BlockProvenanceExtras = {}): string {
+  const opened = openDiv(buildBlockSemantics(classes, extras), `style="${INTERLUDE_CSS}"`);
+  return `\n${opened}\n<p aria-hidden="true" style="${INTERLUDE_BREAK_CSS}">⁂</p>\n\n${innerMd.trim()}\n\n</div>\n`;
+}
+
+/** Clean Markdown's interlude: the passage between two scene breaks. */
+export function wrapMarkdownInterlude(innerMd: string): string {
+  return `\n* * *\n\n${innerMd.trim()}\n\n* * *\n`;
 }
 
 export function wrapMarkdownBlock(innerMd: string, style: GhostStyle, noBadge = false): string {
@@ -897,9 +930,11 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     }
 
     if (classes.includes("epigraph") || classes.includes("epigraph-inline")) {
-      return mode === "md"
-        ? wrapGhostEpigraph(inner)
-        : wrapGhostEpigraph(inner, classes, extras);
+      return mode === "md" ? wrapGhostEpigraph(inner) : wrapGhostEpigraphBlock(inner, classes, extras);
+    }
+
+    if (classes.includes("interlude")) {
+      return mode === "md" ? wrapMarkdownInterlude(inner) : wrapGhostInterlude(inner, classes, extras);
     }
 
     return inner;

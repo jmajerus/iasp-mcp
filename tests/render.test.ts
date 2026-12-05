@@ -387,3 +387,38 @@ describe("quote markers in the Ghost exporter", () => {
     }
   });
 });
+
+describe("epigraph and interlude in the Ghost exporter", () => {
+  const ghost = (md: string) => renderGhostMarkdown(md, { mode: "ghost" });
+  const clean = (md: string) => renderCleanMarkdown(md);
+
+  it("sets an epigraph apart from body quotations, without a blockquote", () => {
+    const out = ghost(["::: {.epigraph}", "> The more strictly we are watched.", ">", "> — Bentham", ":::"].join("\n"));
+    expect(out).toMatch(/<div class="epigraph"[^>]*data-iasp-delivery="epigraph"[^>]*role="doc-epigraph" style="[^"]*text-align: right[^"]*">/);
+    expect(out).toContain("https://id.linkcite.org/iasp/epigraph");
+    expect(out).toContain("\n\nThe more strictly we are watched.\n\n— Bentham\n\n</div>");
+    expect(out).not.toMatch(/^>/m);
+  });
+
+  it("keeps a quote marker's attributes on the epigraph", () => {
+    const out = ghost(["<!-- quote 829 -->", "::: {.epigraph}", "Words.", "", "— Someone [@key, p. 1]", ":::"].join("\n"));
+    expect(out).toMatch(/<div class="epigraph"[^>]*data-quote-id="829"[^>]*role="doc-epigraph"/);
+  });
+
+  it("keeps the epigraph a plain blockquote in clean Markdown", () => {
+    const out = clean(["::: {.epigraph}", "> Words.", ">", "> — Someone", ":::"].join("\n"));
+    expect(out).toContain("> Words.\n>\n> — Someone");
+    expect(out).not.toContain("<div");
+  });
+
+  it("gives an interlude a centred break and an indented italic passage", () => {
+    const out = ghost(["::: {.interlude .reflection}", "A pause.", "", "Second paragraph.", ":::"].join("\n"));
+    expect(out).toMatch(/<div class="interlude reflection"[^>]*data-iasp-delivery="interlude"[^>]*style="[^"]*font-style: italic/);
+    expect(out).toContain("https://id.linkcite.org/iasp/interlude");
+    expect(out).toMatch(/<p aria-hidden="true" style="text-align: center[^"]*">⁂<\/p>\n\nA pause\.\n\nSecond paragraph\.\n\n<\/div>/);
+  });
+
+  it("sets an interlude between scene breaks in clean Markdown", () => {
+    expect(clean(["::: {.interlude}", "A pause.", ":::"].join("\n"))).toContain("* * *\n\nA pause.\n\n* * *");
+  });
+});
