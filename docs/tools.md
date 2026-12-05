@@ -19,7 +19,7 @@
 
 1. **Choose or check intent**: `list_terms`, `get_term`, or `compose_intent` (e.g. `composition: "note.insight.major"` or `composition: "sidebar.example"`).
 2. **Inspect and validate the draft**: `inspect_markdown` and `validate_markdown` on the Markdown file or string before running Pandoc.
-3. **Render**: `render_document` to produce `md` (clean Markdown with blockquotes and glyph/label headers), `ghost` (Ghost CMS Markdown with classed HTML `<div>` cards, styled by the site stylesheet `publish_to_ghost` installs), `html` (standalone HTML with embedded CSS and SKOS RDFa), `pdf` / `pdf-print` (XeLaTeX), `epub` (validated with `epubcheck`), `docx`, or `rtf`.
+3. **Render**: `render_document` to produce `md` (clean Markdown with blockquotes and glyph/label headers), `ghost` (Ghost CMS Markdown with classed HTML `<div>` cards, styled by the site stylesheet; see `publish_to_ghost`), `html` (standalone HTML with embedded CSS and SKOS RDFa), `pdf` / `pdf-print` (XeLaTeX), `epub` (validated with `epubcheck`), `docx`, or `rtf`.
 4. **Publish**: `publish_to_ghost` to save a finished article to the Ghost site as a draft for a person to review and publish.
 
 ## Vocabulary & composition tools
@@ -177,7 +177,13 @@ To revise a draft, pass the `id` from the earlier result as `post_id`. Without i
 
 **Essays for Concept Clusters.** Pass `for` (`{kind: "catalogue" | "puzzle", id}`) for a catalogue essay or a puzzle's extended lesson. It adds the Ghost internal tag `#cc-catalogue-<id>` or `#cc-puzzle-<id>` (invisible to readers) to whatever tags the post gets by the usual rule: the article's tags when it gives them (which replace the post's), otherwise the existing post's tags, kept. When a person publishes the post, Concept Clusters' Ghost webhook links it as that catalogue's `article` or that puzzle's `learningIntroduction.article` (URL, title, excerpt, reading time). Unpublishing removes the link. The agent doesn't set that field itself.
 
-**Site stylesheet.** The render's IASP blocks carry classes (`iasp-box` with `data-iasp-style`, `iasp-epigraph`, `iasp-interlude`) and no inline styles. Their look is one stylesheet in the site's code injection (head), between `<!-- iasp-mcp stylesheet … -->` markers; anything else there is left alone. Each call checks the sheet and rewrites it only when it changed, and the server does the same when it starts, so a deploy that changes the look restyles every essay on the site without saving any post again. Posts saved before the stylesheet existed keep their inline styles until they are saved again. A failure to update the sheet doesn't stop the draft being saved; `stylesheet` in the result says `current`, `updated`, or why it failed.
+**Site stylesheet.** The render's IASP blocks carry classes (`iasp-box` with `data-iasp-style`, `iasp-epigraph`, `iasp-interlude`) and no inline styles. Their look is one stylesheet, `/content/files/iasp/ghost.css` on the Ghost site, which `npm run deploy` copies there (see [operations](operations.md#settings)), so a deploy that changes the look restyles every essay without saving any post again. The site header loads it through a snippet a person adds once in Ghost's Settings > Code injection > Site header (API keys can't write site settings). Ghost serves that folder with a one-year cache, so the snippet asks for the file with the current hour appended: a new sheet reaches every reader within the hour. Without JavaScript a plain link loads it, possibly an older copy:
+
+```html
+<script>document.write('<link rel="stylesheet" href="/content/files/iasp/ghost.css?h='+Math.floor(Date.now()/36e5)+'">')</script><noscript><link rel="stylesheet" href="/content/files/iasp/ghost.css"></noscript>
+```
+
+Each call reads the site header and reports `stylesheet`: `linked`, `not linked` (with a warning that gives the snippet), or `unchecked` and why. It never stops the draft being saved. Posts saved before the stylesheet existed keep their inline styles until they are saved again.
 
 The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, plus `for` with the tag when one was given.
 

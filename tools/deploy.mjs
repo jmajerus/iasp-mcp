@@ -29,7 +29,7 @@ const ENV_NAMES = [
   "GHOST_ADMIN_API_KEY",
 ];
 
-const USAGE = `Usage: npm run deploy -- [--provision | --env] [--skip-tests]
+const USAGE = `Usage: npm run deploy -- [--provision | --env | --ghost-css] [--skip-tests]
 
   (no flag)        build, test, install this checkout as a new release, restart, health-check, roll
                    back on failure, and record the branch and commit in /var/lib/iasp-mcp/deployed.json
@@ -38,7 +38,11 @@ const USAGE = `Usage: npm run deploy -- [--provision | --env] [--skip-tests]
   --env            copy the server's settings from .env into its /etc/iasp-mcp/env (mode 0640) and
                    restart: ${ENV_NAMES.join(", ")}.
                    Only those set in .env are replaced; the server's others are left as they are
+  --ghost-css      build and copy only the Ghost stylesheet to GHOST_DEPLOY_HOST (a deploy does this too)
   --skip-tests     deploy without running the test suite first
+
+GHOST_DEPLOY_HOST (e.g. authoring@ghost.example.org) is where the Ghost site runs; its stylesheet goes to
+GHOST_CONTENT_DIR (default /var/www/ghost/content) + /files/iasp/ghost.css. Unset, it is skipped.
 
 Needs AUTHORING_DEPLOY_PASSWORD (or IASP_AUTHORING_PASSWORD) in .env.`;
 
@@ -59,12 +63,12 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, `'\\''`)}'`;
 }
 
-/** Runs a bash script as root on the host; resolves with its stdout (also echoed). */
-function runAsRoot(script) {
+/** Runs a bash script as root on `host`; resolves with its stdout (also echoed). */
+function runAsRoot(script, host = HOST) {
   const encoded = Buffer.from(script).toString("base64");
   const command = `sudo -S -p '' bash -c "$(printf %s '${encoded}' | base64 -d)"`;
   return new Promise((resolve, reject) => {
-    const ssh = spawn("ssh", [...sshOptions, HOST, command], { env: sshEnv(), stdio: ["pipe", "pipe", "inherit"] });
+    const ssh = spawn("ssh", [...sshOptions, host, command], { env: sshEnv(), stdio: ["pipe", "pipe", "inherit"] });
     let out = "";
     ssh.stdout.on("data", (chunk) => {
       out += chunk;
@@ -72,13 +76,44 @@ function runAsRoot(script) {
     });
     ssh.stdin.end(`${password}\n`);
     ssh.on("error", reject);
-    ssh.on("exit", (code) => (code === 0 ? resolve(out) : reject(new Error(`${HOST}: remote script exited with ${code}`))));
+    ssh.on("exit", (code) => (code === 0 ? resolve(out) : reject(new Error(`${host}: remote script exited with ${code}`))));
   });
 }
 
 /** Runs the CLI on the server as the iasp user, with the server's environment. */
 const asIasp = (args) =>
   `runuser -u iasp -- bash -c 'set -a; . /etc/iasp-mcp/env; set +a; cd /opt/iasp-mcp/current && node dist/cli.js ${args}'`;
+
+// The Ghost site's IASP stylesheet: a file in its content/files, which the site header loads.
+const GHOST_HOST = process.env.GHOST_DEPLOY_HOST?.trim();
+const GHOST_CONTENT = process.env.GHOST_CONTENT_DIR?.trim() || "/var/www/ghost/content";
+
+/** Copies the built stylesheet to the Ghost host, owned like the content directory. */
+async function pushGhostCss({ required }) {
+  if (!GHOST_HOST) {
+    const note = "GHOST_DEPLOY_HOST is not set, so the Ghost stylesheet was not copied.";
+    if (required) throw new Error(note);
+    return console.log(note);
+  }
+  const { ghostStylesheet, GHOST_STYLESHEET_PATH } = await import(path.join(root, "dist", "ghost-stylesheet.js"));
+  const target = path.posix.join(GHOST_CONTENT, GHOST_STYLESHEET_PATH.replace(/^\/content\//, ""));
+  const encoded = Buffer.from(ghostStylesheet()).toString("base64");
+  try {
+    await runAsRoot(
+      `
+set -euo pipefail
+owner=$(stat -c %U:%G ${shellQuote(GHOST_CONTENT)})
+install -d -o "\${owner%%:*}" -g "\${owner##*:}" -m 0755 ${shellQuote(path.posix.dirname(target))}
+printf %s ${shellQuote(encoded)} | base64 -d > ${shellQuote(`${target}.new`)}
+chown "$owner" ${shellQuote(`${target}.new`)} && chmod 0644 ${shellQuote(`${target}.new`)} && mv ${shellQuote(`${target}.new`)} ${shellQuote(target)}
+echo "Ghost stylesheet: ${target}"`,
+      GHOST_HOST,
+    );
+  } catch (error) {
+    if (required) throw error;
+    console.error(`The Ghost stylesheet was not copied (${error.message}); run npm run deploy -- --ghost-css to retry.`);
+  }
+}
 
 async function provision() {
   await runAsRoot(fs.readFileSync(path.join(root, "deploy", "provision.sh"), "utf8"));
@@ -214,6 +249,7 @@ trap - EXIT
 rm -f "$pre_migrate"
 ls -1dt /opt/iasp-mcp/releases/* | tail -n +4 | xargs -r rm -rf || echo "couldn't prune old releases" >&2
 `);
+  await pushGhostCss({ required: false });
   await writeDeployed({
     branch: git(["rev-parse", "--abbrev-ref", "HEAD"]),
     commit: git(["rev-parse", "HEAD"]),
@@ -237,12 +273,16 @@ async function writeDeployed(record) {
 
 async function main(argv) {
   if (argv.includes("--help") || argv.includes("-h")) return console.log(USAGE);
-  const known = new Set(["--provision", "--env", "--skip-tests"]);
+  const known = new Set(["--provision", "--env", "--ghost-css", "--skip-tests"]);
   const unknown = argv.find((a) => !known.has(a));
   if (unknown) throw new Error(`Unknown argument ${unknown}.\n\n${USAGE}`);
   if (!password) throw new Error(`AUTHORING_DEPLOY_PASSWORD is not set.\n\n${USAGE}`);
   if (argv.includes("--provision")) return provision();
   if (argv.includes("--env")) return pushEnv();
+  if (argv.includes("--ghost-css")) {
+    execFileSync("npm", ["run", "build"], { cwd: root, stdio: "inherit" });
+    return pushGhostCss({ required: true });
+  }
   return deploy({ skipTests: argv.includes("--skip-tests") });
 }
 

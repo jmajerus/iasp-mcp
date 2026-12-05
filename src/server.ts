@@ -10,7 +10,6 @@ import { FAVICON } from "./favicon.js";
 import { healthStatus } from "./health.js";
 import { adminPage, homePage } from "./home.js";
 import { AccessError, authorizeRequest, requestAccessConfig, type RequestAccessConfig } from "./http-access.js";
-import { ensureGhostStylesheet, ghostConfigFromEnv } from "./ghost-publish.js";
 import { VERSION, createServer, renderUrlsFromEnv } from "./mcp.js";
 import { renderBaseDir, renderDocument } from "./render.js";
 import type { TermSyncStatus } from "./terminology.js";
@@ -225,22 +224,8 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
         `iasp-mcp ${VERSION} listening on ${typeof a === "object" && a ? `${a.address}:${a.port}` : options.port} (/mcp, /health, /)`,
       );
       resolveServer(server);
-      syncGhostStylesheet();
     }),
   );
-}
-
-/** After a deploy: bring the Ghost site's IASP stylesheet up to date, so every essay takes the new look. */
-function syncGhostStylesheet(): void {
-  if (!process.env.GHOST_ADMIN_URL || !process.env.GHOST_ADMIN_API_KEY) return;
-  let config;
-  try {
-    config = ghostConfigFromEnv(process.env);
-  } catch (error) {
-    console.error(`Ghost stylesheet: ${error instanceof Error ? error.message : String(error)}`);
-    return;
-  }
-  void ensureGhostStylesheet(config).then((status) => console.error(`Ghost stylesheet: ${status}`));
 }
 
 export async function serveStdio(db: DB): Promise<void> {

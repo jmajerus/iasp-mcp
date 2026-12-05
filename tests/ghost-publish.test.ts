@@ -6,11 +6,11 @@ import {
   ghostPostDetails,
   leadingTitleH1,
   lexicalMarkdownDocument,
-  ensureGhostStylesheet,
+  checkGhostStylesheet,
   publishToGhost,
   slugify,
 } from "../src/ghost-publish.js";
-import { GHOST_BOX_STYLES, ghostStylesheet, ghostStylesheetBlock, withGhostStylesheet } from "../src/ghost-stylesheet.js";
+import { GHOST_BOX_STYLES, GHOST_STYLESHEET_PATH, ghostStylesheet, ghostStylesheetSnippet } from "../src/ghost-stylesheet.js";
 import { NOTE_VARIANT_SPECS } from "../src/rendering-profile.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
@@ -46,7 +46,7 @@ function stubGhost(existing?: Record<string, unknown>, site: { head: string; set
       const call: Call = { method: init.method ?? "GET", url, auth: "", ...(init.body ? { body: JSON.parse(String(init.body)) } : {}) };
       settingsCalls.push(call);
       if (site.settingsStatus && site.settingsStatus !== 200) return new Response("{}", { status: site.settingsStatus });
-      if (call.method === "PUT") site.head = call.body.settings[0].value;
+      if (call.method !== "GET") throw new Error("settings are read-only for API keys");
       return new Response(JSON.stringify({ settings: [{ key: "title", value: "Site" }, { key: "codeinjection_head", value: site.head }] }), { status: 200 });
     }
     const call: Call = {
@@ -266,29 +266,24 @@ describe("publish_to_ghost", () => {
     expect(untouched.calls[1].body.posts[0]).not.toHaveProperty("tags");
   });
 
-  it("installs the site stylesheet beside a person's own code injection, and rewrites it only when it changed", async () => {
+  it("checks, read-only, that the site header loads the stylesheet, and says how to add it when it doesn't", async () => {
     const own = "<style>\n  .gh-cover { display: none; }\n</style>\n";
-    const { settingsCalls, site, fetchImpl } = stubGhost(undefined, { head: own });
-    const first = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
-    expect(first.stylesheet).toBe("updated");
-    expect(site.head.startsWith(own)).toBe(true);
-    expect(site.head).toContain(".iasp-box[data-iasp-style=\"insight\"]");
-    expect(settingsCalls.map((c) => c.method)).toEqual(["GET", "PUT"]);
-    expect(settingsCalls[1].body.settings).toEqual([{ key: "codeinjection_head", value: site.head }]);
+    const missing = stubGhost(undefined, { head: own });
+    const first = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl: missing.fetchImpl });
+    expect(first.stylesheet).toBe("not linked");
+    expect(first.warnings.join(" ")).toContain(ghostStylesheetSnippet());
+    expect(missing.settingsCalls.map((c) => c.method)).toEqual(["GET"]);
 
-    const again = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
-    expect(again.stylesheet).toBe("current");
-    expect(settingsCalls.map((c) => c.method)).toEqual(["GET", "PUT", "GET"]);
+    const linked = stubGhost(undefined, { head: own + ghostStylesheetSnippet() });
+    const second = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl: linked.fetchImpl });
+    expect(second.stylesheet).toBe("linked");
+    expect(second.warnings.join(" ")).not.toContain("stylesheet");
   });
 
-  it("replaces an older stylesheet in place and keeps what is around it", () => {
-    const old = ghostStylesheetBlock(".iasp-box { color: red; }\n");
-    const head = `<script>a()</script>\n${old}\n<style>.mine{}</style>\n`;
-    const { value, changed } = withGhostStylesheet(head);
-    expect(changed).toBe(true);
-    expect(value).toBe(`<script>a()</script>\n${ghostStylesheetBlock()}\n<style>.mine{}</style>\n`);
-    expect(withGhostStylesheet(value)).toEqual({ value, changed: false });
-    expect(withGhostStylesheet("").value).toBe(`${ghostStylesheetBlock()}\n`);
+  it("loads the sheet with an hourly cache-buster, and plainly without JavaScript", () => {
+    const snippet = ghostStylesheetSnippet();
+    expect(snippet).toContain(`href="${GHOST_STYLESHEET_PATH}?h='+Math.floor(Date.now()/36e5)+'"`);
+    expect(snippet).toContain(`<noscript><link rel="stylesheet" href="${GHOST_STYLESHEET_PATH}"></noscript>`);
   });
 
   it("styles every boxed block, the epigraph and the interlude from the sheet", () => {
@@ -305,37 +300,15 @@ describe("publish_to_ghost", () => {
     expect(css).toMatch(/\.iasp-interlude \{[^}]*font-style: italic/);
   });
 
-  it("never writes the head when Ghost's answer doesn't include it", async () => {
-    const config = ghostConfigFromEnv(ENV);
-    const answers = [
-      new Response(JSON.stringify({ settings: [{ key: "title", value: "Site" }] }), { status: 200 }),
-      new Response("<html>not json</html>", { status: 200 }),
-      new Response(JSON.stringify({ settings: [{ key: "codeinjection_head", value: 42 }] }), { status: 200 }),
-    ];
-    for (const answer of answers) {
-      const methods: string[] = [];
-      const fetchImpl = (async (_url: string, init: RequestInit) => {
-        methods.push(init.method ?? "GET");
-        return answer;
-      }) as unknown as typeof fetch;
-      expect(await ensureGhostStylesheet(config, fetchImpl)).toMatch(/^failed: /);
-      expect(methods).toEqual(["GET"]);
-    }
-    // A present but null head is empty: the sheet is written.
-    const { site, fetchImpl } = stubGhost(undefined, { head: null as unknown as string });
-    expect(await ensureGhostStylesheet(config, fetchImpl)).toBe("updated");
-    expect(site.head).toBe(`${ghostStylesheetBlock()}\n`);
-  });
-
-  it("saves the draft even when the stylesheet can't be written, and says so", async () => {
+  it("saves the draft when the header can't be checked, without a false warning", async () => {
     const { calls, fetchImpl } = stubGhost(undefined, { head: "", settingsStatus: 403 });
     const result = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
     expect(result.action).toBe("created");
     expect(calls.at(-1)?.method).toBe("POST");
-    expect(result.stylesheet).toBe("failed: reading Ghost settings answered HTTP 403");
-    expect(result.warnings.join(" ")).toMatch(/stylesheet could not be updated \(reading Ghost settings answered HTTP 403\)/);
+    expect(result.stylesheet).toBe("unchecked: reading Ghost settings answered HTTP 403");
+    expect(result.warnings.join(" ")).not.toContain("stylesheet");
     const config = ghostConfigFromEnv(ENV);
-    expect(await ensureGhostStylesheet(config, (async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toBe("failed: offline");
+    expect(await checkGhostStylesheet(config, (async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toBe("unchecked: offline");
   });
 
   it("explains a redirect from something in front of the Admin API", async () => {
