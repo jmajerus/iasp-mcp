@@ -11,6 +11,7 @@
 | `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, and quoted words and citations against `quote-mcp` |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
 | `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API; a person publishes it. Revises a draft by `post_id`, by its `for` tag, or by its title; the slug comes from the title. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
+| `rerender_ghost_post` | Render a Ghost post again from its IASP source | After a renderer change, render one post again from the source its caller keeps; previews unless `apply: true`. Skips a post edited in Ghost, and changes a published post only when its words and links stay the same |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
 | `status` | IASP server status | Terminology sync cursor, term and concept-set counts, and local toolchain status (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
@@ -20,7 +21,7 @@
 1. **Choose or check intent**: `list_terms`, `get_term`, or `compose_intent` (e.g. `composition: "note.insight.major"` or `composition: "sidebar.example"`).
 2. **Inspect and validate the draft**: `inspect_markdown` and `validate_markdown` on the Markdown file or string before running Pandoc.
 3. **Render**: `render_document` to produce `md` (clean Markdown with blockquotes and glyph/label headers), `ghost` (Ghost CMS Markdown with classed HTML `<div>` cards, styled by the site stylesheet; see `publish_to_ghost`), `html` (standalone HTML with embedded CSS and SKOS RDFa), `pdf` / `pdf-print` (XeLaTeX), `epub` (validated with `epubcheck`), `docx`, or `rtf`.
-4. **Publish**: `publish_to_ghost` to save a finished article to the Ghost site as a draft for a person to review and publish.
+4. **Publish**: `publish_to_ghost` to save a finished article to the Ghost site as a draft for a person to review and publish. After a renderer change, `rerender_ghost_post` brings a saved post up to date from its source.
 
 ## Vocabulary & composition tools
 
@@ -185,7 +186,29 @@ To revise a draft, pass the `id` from the earlier result as `post_id`. Without i
 
 Each call reads the site header and reports `stylesheet`: `linked`, `not linked` (with a warning that gives the snippet), or `unchecked` and why. It never stops the draft being saved. Posts saved before the stylesheet existed keep their inline styles until they are saved again.
 
-The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, plus `for` with the tag when one was given.
+The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, `rendered_sha256` (the fingerprint of the body sent, for whoever keeps the source; see `rerender_ghost_post`), plus `for` with the tag when one was given.
 
 Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
+
+### `rerender_ghost_post`
+
+Renders one Ghost post again from its IASP source, for a renderer change the site stylesheet can't carry (new markup, a different element). A change of colours or spacing needs only a deploy, which updates the stylesheet. This server keeps no source: the caller does (Concept Clusters for its essays) and passes it in.
+
+| Input | Meaning |
+|---|---|
+| `post_id` | The Ghost post |
+| `markdown` | Its IASP source |
+| `rendered_sha256` | The fingerprint `publish_to_ghost` or the last re-render returned |
+| `apply` | `true` saves the new render; default `false` reports what would change |
+| `stage`, `bibliography`, `bibtex_content`, `csl` | The render options the source was saved with |
+
+| Outcome | Meaning |
+|---|---|
+| `unchanged` | The render comes out the same; nothing to save |
+| `would update` / `updated` | The new render differs and may be saved (preview / saved) |
+| `edited in Ghost` | The body no longer matches `rendered_sha256`, so a person changed it in Ghost; it is left alone. No `rendered_sha256` is returned: the edit belongs in the source, and the next save from it replaces the body |
+| `text would change` | A published or scheduled post whose words or links would change, with the first `difference`. Refused: a re-render changes how a published essay looks, never what it says. A change of content goes through unpublish, revise, publish |
+| `not in Ghost` | The post was deleted in Ghost |
+
+The result's `rendered_sha256` is the body's fingerprint afterwards; keep it for the next call. Words and links are compared as a reader sees them: the words and numbers, and the URLs linked to (however the link is written: quoted or unquoted attributes, Markdown links, autolinks). Markup, attributes, punctuation, comments, and `aria-hidden` decoration don't count; a changed badge label does. Only the body is saved: title, excerpt, tags, slug, and status are never touched. Saving a published post fires Ghost's `post.published.edited` webhook.
 
