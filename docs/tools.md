@@ -195,7 +195,7 @@ Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.m
 
 Reads one Ghost post by `post_id`, for whoever keeps its source (Concept Clusters' Sync from Ghost uses it when a publish webhook was missed): `status`, `title`, `slug`, `url` (public once published), `custom_excerpt`, `reading_time`, `tags`, `updated_at`, and `body_sha256`, the fingerprint of its Markdown card. A `body_sha256` that differs from the `rendered_sha256` last returned means a person edited the body in Ghost; it is `null` when the body isn't one Markdown card. A deleted post gives `outcome: "not in Ghost"`. Read-only.
 
-## `rerender_ghost_post`
+### `rerender_ghost_post`
 
 Renders one Ghost post again from its IASP source, for a renderer change the site stylesheet can't carry (new markup, a different element), or to bring a post's inline look (what email and RSS readers see) up to date after a style change. On the site, a change of colours or spacing needs only a deploy, which updates the stylesheet. This server keeps no source: the caller does (Concept Clusters for its essays) and passes it in.
 
