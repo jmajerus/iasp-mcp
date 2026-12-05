@@ -200,6 +200,18 @@ export interface ResolveDisclosureInput {
   env?: NodeJS.ProcessEnv;
   /** For tests: skip the network and use this answer. */
   creditLookup?: CreditLookup;
+  /**
+   * Who contributed, from whoever keeps the source (Concept Clusters' stamped record), with where to print
+   * it. Given, it is the whole disclosure: the source's own `provenance` and `ai-disclosure` are not read.
+   */
+  credit?: DocumentCredit;
+}
+
+export interface DocumentCredit {
+  /** provenance-mcp's provenance object ({ contributors, collaboration?, reviewedBy? }). */
+  provenance: unknown;
+  /** Default "titlepage": a byline, right after the title. */
+  placement?: AiPlacement;
 }
 
 /** Escape the characters that would make a plain credit line read as Markdown markup. */
@@ -218,7 +230,47 @@ export function creditIssueMessages(credit: CreditResponse): { errors: string[];
   };
 }
 
+/** provenance-mcp's credit line for `provenance`, escaped for Markdown; warnings collected. */
+async function creditLineFor(
+  provenance: unknown,
+  authors: string[],
+  input: ResolveDisclosureInput,
+  warnings: string[],
+): Promise<{ line?: string; credit?: CreditResponse }> {
+  const lookup = input.creditLookup ?? (await fetchCreditLine(provenance, { authors, env: input.env }));
+  if (lookup.unavailable) {
+    warnings.push(`No credit line: ${lookup.unavailable}.`);
+    return {};
+  }
+  if (!lookup.response) return {};
+  const credit = lookup.response;
+  const msgs = creditIssueMessages(credit);
+  warnings.push(...msgs.errors, ...msgs.warnings);
+  if (!credit.creditLine) {
+    warnings.push("provenance-mcp generated no credit line for this `provenance`.");
+    return { credit };
+  }
+  return { line: escapeMarkdownInline(credit.creditLine), credit };
+}
+
+/** The disclosure from a caller's credit (ResolveDisclosureInput.credit): its byline and nothing else. */
+async function resolveCallerCredit(input: ResolveDisclosureInput, given: DocumentCredit): Promise<ResolvedDisclosure> {
+  const warnings: string[] = [];
+  let placement: AiPlacement = given.placement ?? "titlepage";
+  if (!(AI_PLACEMENTS as readonly string[]).includes(placement)) {
+    warnings.push(`credit.placement '${String(placement)}' is not one of ${AI_PLACEMENTS.join(", ")}, so nothing was printed.`);
+    placement = "none";
+  }
+  const position = placementPosition(placement);
+  const base = { placement, position: null, source: "none" as const, paragraphs: [], variant: "ai", warnings };
+  if (!position) return base;
+  const { line, credit } = await creditLineFor(given.provenance, [], input, warnings);
+  if (!line) return { ...base, ...(credit ? { credit } : {}) };
+  return { placement, position, source: "credit", paragraphs: [line], variant: "ai", warnings, ...(credit ? { credit } : {}) };
+}
+
 export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promise<ResolvedDisclosure> {
+  if (input.credit) return resolveCallerCredit(input, input.credit);
   const warnings: string[] = [];
   const fm = readFrontMatter(input.markdown);
   if (fm.error) warnings.push(`${fm.error} AI disclosure front matter was not read.`);
@@ -280,21 +332,8 @@ export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promis
     line = formatDisclosureLine(legacyText, tokens);
     source = "legacy";
   } else if (fm.data.provenance !== undefined) {
-    const lookup =
-      input.creditLookup ?? (await fetchCreditLine(fm.data.provenance, { authors: authorNames(fm.data), env: input.env }));
-    if (lookup.unavailable) {
-      warnings.push(`No credit line: ${lookup.unavailable}.`);
-    } else if (lookup.response) {
-      credit = lookup.response;
-      const msgs = creditIssueMessages(credit);
-      warnings.push(...msgs.errors, ...msgs.warnings);
-      if (credit.creditLine) {
-        line = escapeMarkdownInline(credit.creditLine);
-        source = "credit";
-      } else {
-        warnings.push("provenance-mcp generated no credit line for this `provenance`.");
-      }
-    }
+    ({ line, credit } = await creditLineFor(fm.data.provenance, authorNames(fm.data), input, warnings));
+    if (line) source = "credit";
   }
 
   const legacyPrinted = source === "legacy" || (Boolean(technicalNote) && !stringField(settings["technical-note"]));

@@ -774,6 +774,8 @@ What is printed, in order of precedence:
 
 In a single article, \`inline\` and \`copyright\` place the \`note.ai\` box before the first level-2+ Works Cited / References / Bibliography heading (or at the end), and \`titlepage\` right after the leading \`# Title\`. Every format prints it: md, ghost, html, pdf, epub, docx.
 
+A caller that keeps its own provenance record passes \`credit: { provenance, placement? }\` to \`publish_to_ghost\` or \`rerender_ghost_post\` (Concept Clusters does this for its essays). It replaces front-matter \`provenance\` and \`ai-disclosure\`: the credit line comes from the given provenance, placed by \`placement\` (default \`titlepage\`). An agent writing an essay for Concept Clusters leaves both out of the source.
+
 \`validate_markdown\` checks both blocks; \`provenance\` goes to provenance-mcp, whose errors and warnings are reported as warnings. The \`ai_disclosure\` tool edits front-matter \`ai-disclosure\`, and its \`migrate\` action moves a legacy sidecar into it (turn counts are not carried over).`,
     },
     ghost: {

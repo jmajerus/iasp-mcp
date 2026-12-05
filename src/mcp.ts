@@ -279,6 +279,13 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         stage: z.enum(["final", "draft"]).optional().describe("IASP build stage (default 'final')"),
         bibliography: z.string().optional().describe("Optional .bib path for citations"),
         bibtex_content: z.string().optional().describe("Optional inline BibTeX; missing cited keys are fetched as render_document does"),
+        credit: z
+          .object({
+            provenance: z.record(z.string(), z.unknown()).describe("provenance-mcp's provenance object: { contributors, collaboration?, reviewedBy? }"),
+            placement: z.enum(["copyright", "titlepage", "inline", "none"]).optional().describe("Where the credit line goes (default 'titlepage': right after the title)"),
+          })
+          .optional()
+          .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. Pass the same credit on every render of a post, or its body (and fingerprint) changes."),
         csl: z.string().optional().describe("Optional .csl citation style"),
       },
       // Destructive: a known draft's body is replaced. Published posts are refused.
@@ -320,11 +327,18 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         stage: z.enum(["final", "draft"]).optional().describe("IASP build stage (default 'final')"),
         bibliography: z.string().optional().describe("The bibliography path the source was rendered with, if any (as for publish_to_ghost)"),
         bibtex_content: z.string().optional().describe("Inline BibTeX the source was rendered with, if any"),
+        credit: z
+          .object({
+            provenance: z.record(z.string(), z.unknown()).describe("provenance-mcp's provenance object: { contributors, collaboration?, reviewedBy? }"),
+            placement: z.enum(["copyright", "titlepage", "inline", "none"]).optional().describe("Where the credit line goes (default 'titlepage': right after the title)"),
+          })
+          .optional()
+          .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. The credit the post was saved with, unless it changed."),
         csl: z.string().optional().describe("The .csl citation style the source was rendered with, if any"),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ post_id, markdown, rendered_sha256, apply, stage, bibliography, bibtex_content, csl }) =>
+    ({ post_id, markdown, rendered_sha256, apply, stage, bibliography, bibtex_content, csl, credit }) =>
       runAsync(async () => {
         const iasp = iaspEdition(db); // Before the render, as for publish_to_ghost.
         const result = await rerenderGhostPost({
@@ -336,6 +350,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           bibliography,
           bibtexContent: bibtex_content,
           csl,
+          credit,
         });
         return { ...result, iasp };
       }),
