@@ -106,7 +106,7 @@ owner=$(stat -c %U:%G ${shellQuote(GHOST_CONTENT)})
 install -d -o "\${owner%%:*}" -g "\${owner##*:}" -m 0755 ${shellQuote(path.posix.dirname(target))}
 printf %s ${shellQuote(encoded)} | base64 -d > ${shellQuote(`${target}.new`)}
 chown "$owner" ${shellQuote(`${target}.new`)} && chmod 0644 ${shellQuote(`${target}.new`)} && mv ${shellQuote(`${target}.new`)} ${shellQuote(target)}
-echo "Ghost stylesheet: ${target}"`,
+printf "Ghost stylesheet: %s\n" ${shellQuote(target)}`,
       GHOST_HOST,
     );
   } catch (error) {
