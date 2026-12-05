@@ -43,5 +43,5 @@ npm run iasp -- render interop         # Builds demo/interoperability-essay.md
 On the web interface (`http://iasp-mcp.localdomain:8000/` or the public tunnel):
 - `/interop/html` — Standalone HTML with formatted `--citeproc` citations, bibliography, IASP CSS, and embedded SKOS RDFa + `quote-mcp` provenance attributes.
 - `/interop/md` — Clean pure Markdown with blockquotes and glyph/badge headers.
-- `/interop/ghost` — Ghost CMS Markdown with classed HTML cards (styled by the site stylesheet) and SKOS/quote provenance attributes.
+- `/interop/ghost` — Ghost CMS Markdown with classed HTML cards (styled inline, and by the site stylesheet on the site) and SKOS/quote provenance attributes.
 - `/interop/pdf` — Screen PDF built with XeLaTeX and linearized with `qpdf`.
