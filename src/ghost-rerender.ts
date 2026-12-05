@@ -31,8 +31,12 @@ export function visibleText(markdown: string): string[] {
     prev = s;
     s = s.replace(/<(\w+)\b[^>]*\baria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, " ");
   }
-  // A tag's link targets count; the rest of it doesn't.
-  s = s.replace(/<[^>]+>/g, (tag) => ` ${[...tag.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]).join(" ")} `);
+  // Markdown autolinks (<https://…>) before tags, which they look like.
+  s = s.replace(/<((?:https?|mailto):[^\s<>]+)>/g, " $1 ");
+  // A tag's link targets count, however quoted; the rest of it doesn't.
+  s = s.replace(/<[^>]+>/g, (tag) =>
+    ` ${[...tag.matchAll(/\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map((m) => m[1] ?? m[2] ?? m[3]).join(" ")} `,
+  );
   // Markdown links and images: their text and their target.
   s = s.replace(/!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, " $1 $2 ");
   return s.match(/https?:\/\/[^\s<>"')\]]+|[\p{L}\p{N}]+/gu) ?? [];
@@ -67,7 +71,11 @@ export interface RerenderResult {
   title?: string;
   status?: string;
   outcome: RerenderOutcome;
-  /** The body's fingerprint after this call: the new one when updated, else the post's current one. */
+  /**
+   * The body's fingerprint after this call: the new one when updated, else the one passed in. Absent for
+   * "edited in Ghost": the hand-edited body is never offered as a baseline, so a later re-render can't
+   * overwrite it by accident. Adopting a person's edit is the source keeper's call, made in the source.
+   */
   rendered_sha256?: string;
   note?: string;
   difference?: { before: string; after: string };
@@ -102,7 +110,6 @@ export async function rerenderGhostPost(options: RerenderOptions): Promise<Reren
     return {
       ...base,
       outcome: "edited in Ghost",
-      ...(current !== null ? { rendered_sha256: ghostBodySha256(current) } : {}),
       note: "The post's body is not what was last saved from its source, so a person changed it in Ghost; it is left alone.",
     };
   }

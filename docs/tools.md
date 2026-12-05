@@ -200,15 +200,15 @@ Renders one Ghost post again from its IASP source, for a renderer change the sit
 | `markdown` | Its IASP source |
 | `rendered_sha256` | The fingerprint `publish_to_ghost` or the last re-render returned |
 | `apply` | `true` saves the new render; default `false` reports what would change |
-| `stage`, `bibtex_content`, `csl` | The render options the source was saved with |
+| `stage`, `bibliography`, `bibtex_content`, `csl` | The render options the source was saved with |
 
 | Outcome | Meaning |
 |---|---|
 | `unchanged` | The render comes out the same; nothing to save |
 | `would update` / `updated` | The new render differs and may be saved (preview / saved) |
-| `edited in Ghost` | The body no longer matches `rendered_sha256`, so a person changed it in Ghost; it is left alone |
+| `edited in Ghost` | The body no longer matches `rendered_sha256`, so a person changed it in Ghost; it is left alone. No `rendered_sha256` is returned: the edit belongs in the source, and the next save from it replaces the body |
 | `text would change` | A published or scheduled post whose words or links would change, with the first `difference`. Refused: a re-render changes how a published essay looks, never what it says. A change of content goes through unpublish, revise, publish |
 | `not in Ghost` | The post was deleted in Ghost |
 
-The result's `rendered_sha256` is the body's fingerprint afterwards; keep it for the next call. Words and links are compared as a reader sees them: the words and numbers, and the URLs linked to. Markup, attributes, punctuation, comments, and `aria-hidden` decoration don't count; a changed badge label does. Only the body is saved: title, excerpt, tags, slug, and status are never touched. Saving a published post fires Ghost's `post.published.edited` webhook.
+The result's `rendered_sha256` is the body's fingerprint afterwards; keep it for the next call. Words and links are compared as a reader sees them: the words and numbers, and the URLs linked to (however the link is written: quoted or unquoted attributes, Markdown links, autolinks). Markup, attributes, punctuation, comments, and `aria-hidden` decoration don't count; a changed badge label does. Only the body is saved: title, excerpt, tags, slug, and status are never touched. Saving a published post fires Ghost's `post.published.edited` webhook.
 

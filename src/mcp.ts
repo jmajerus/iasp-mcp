@@ -291,21 +291,31 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
     {
       title: "Render a Ghost post again from its IASP source",
       description:
-        "After the IASP renderer changes, render one Ghost post again from its IASP source and save the new body. The caller keeps the source (this server keeps none) and passes it with the rendered_sha256 that publish_to_ghost (or an earlier re-render) returned. By default it only reports (apply: false). Outcomes: 'unchanged'; 'would update' / 'updated'; 'edited in Ghost' (the body no longer matches rendered_sha256, so a person changed it; left alone); 'text would change' (a published post whose words or links would differ: refused, with the first difference; a change of content goes through unpublish, revise, publish); 'not in Ghost'. Only the body is written. The result's rendered_sha256 is the body's fingerprint afterwards: keep it for the next call.",
+        "After the IASP renderer changes, render one Ghost post again from its IASP source and save the new body. The caller keeps the source (this server keeps none) and passes it with the rendered_sha256 that publish_to_ghost (or an earlier re-render) returned. By default it only reports (apply: false). Outcomes: 'unchanged'; 'would update' / 'updated'; 'edited in Ghost' (the body no longer matches rendered_sha256, so a person changed it; left alone); 'text would change' (a published post whose words or links would differ: refused, with the first difference; a change of content goes through unpublish, revise, publish); 'not in Ghost'. Only the body is written. The result's rendered_sha256 is the body's fingerprint afterwards: keep it for the next call. 'edited in Ghost' returns none: the edit belongs in the source, and the next save from it replaces the body.",
       inputSchema: {
         post_id: z.string().min(1).describe("The Ghost post id"),
         markdown: z.string().min(1).describe("The post's IASP Markdown source"),
         rendered_sha256: z.string().regex(/^[0-9a-f]{64}$/).describe("The fingerprint publish_to_ghost or the last re-render returned for this post"),
         apply: z.boolean().optional().describe("Save the new render (default false: report only)"),
         stage: z.enum(["final", "draft"]).optional().describe("IASP build stage (default 'final')"),
+        bibliography: z.string().optional().describe("The bibliography path the source was rendered with, if any (as for publish_to_ghost)"),
         bibtex_content: z.string().optional().describe("Inline BibTeX the source was rendered with, if any"),
         csl: z.string().optional().describe("The .csl citation style the source was rendered with, if any"),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ post_id, markdown, rendered_sha256, apply, stage, bibtex_content, csl }) =>
+    ({ post_id, markdown, rendered_sha256, apply, stage, bibliography, bibtex_content, csl }) =>
       runAsync(() =>
-        rerenderGhostPost({ postId: post_id, markdown, expectedSha256: rendered_sha256, apply, stage, bibtexContent: bibtex_content, csl }),
+        rerenderGhostPost({
+          postId: post_id,
+          markdown,
+          expectedSha256: rendered_sha256,
+          apply,
+          stage,
+          bibliography,
+          bibtexContent: bibtex_content,
+          csl,
+        }),
       ),
   );
 

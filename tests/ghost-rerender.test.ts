@@ -56,6 +56,12 @@ describe("visible text", () => {
     expect(visibleText(a)).toEqual(["A", "real", "photo", "here", "https://example.org/a"]);
     expect(visibleText(a)).toEqual(visibleText(b));
     expect(visibleText(`<a href="https://x.org/1">x</a>`)).toEqual(["https://x.org/1", "x"]);
+    // Every way a link target can be written counts, so moving a link is a change of content.
+    expect(visibleText(`<a href='https://x.org/1'>x</a>`)).toEqual(["https://x.org/1", "x"]);
+    expect(visibleText(`<a href=https://x.org/1>x</a>`)).toEqual(["https://x.org/1", "x"]);
+    expect(visibleText(`See <https://x.org/1>.`)).toEqual(["See", "https://x.org/1"]);
+    expect(visibleText(`<a href='https://x.org/1'>x</a>`)).not.toEqual(visibleText(`<a href='https://x.org/2'>x</a>`));
+    expect(visibleText(`<https://x.org/1>`)).not.toEqual(visibleText(`<https://x.org/2>`));
   });
 
   it("reports where two texts part", () => {
@@ -119,9 +125,11 @@ describe("rerender_ghost_post", () => {
     expect((await seeded(older, "draft").call(true)).outcome).toBe("updated");
   });
 
-  it("leaves alone a post a person edited in Ghost, and says what its body is now", async () => {
+  it("leaves alone a post a person edited in Ghost, and offers no fingerprint to adopt it with", async () => {
     const { call, puts } = seeded(await currentRender(), "published", { lexical: lexicalMarkdownDocument("Edited by hand.") });
-    expect(await call(true)).toMatchObject({ outcome: "edited in Ghost", rendered_sha256: ghostBodySha256("Edited by hand.") });
+    const result = await call(true);
+    expect(result.outcome).toBe("edited in Ghost");
+    expect(result).not.toHaveProperty("rendered_sha256");
     expect(puts).toHaveLength(0);
   });
 
