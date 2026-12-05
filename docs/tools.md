@@ -127,6 +127,8 @@ ai-disclosure:
 
 What is printed, in order: `ai-disclosure.statement`; a legacy `.ai.json` sidecar's text (deprecated, read-only); the credit line provenance-mcp generates from `provenance` (`POST /api/credit` at `PROVENANCE_BASE`, with `mixedDefault: humanPrimary` and the document's `author` list); otherwise nothing. iasp-mcp never builds a credit line itself, so when provenance-mcp is off or unreachable there is none. A bare-string `ai-disclosure: "..."` is a statement with placement `none`.
 
+**A caller's credit.** `publish_to_ghost` and `rerender_ghost_post` take `credit: { provenance, placement? }` from a caller that keeps its own provenance record (Concept Clusters stamps its essays' contributors as they are saved). It replaces the source's front-matter `provenance` and `ai-disclosure`, which aren't read: the line printed is the one provenance-mcp generates from the given `provenance` (with no `author` list), placed by `placement` (default `titlepage`; `none` prints nothing). Pass the same credit on every render of a post, or a re-render's body differs.
+
 The block is a `note.ai` box in every format. `inline` and `copyright` put it before the first level-2+ Works Cited / References / Bibliography heading (or at the end of the body); `titlepage` puts it right after the leading `# Title`. Pandoc formats place it with `assets/lua/ai_disclosure.lua`. No machine-readable form (HTML meta, JSON-LD, EPUB OPF, PDF XMP) is written yet.
 
 The front matter is read with a YAML parser rather than Pandoc's metadata, because Pandoc parses metadata strings as Markdown and the names provenance-mcp matches must arrive as written. The name `provenance` in the `render_document` result is the quote and concept manifest, a separate thing.
@@ -206,6 +208,7 @@ Renders one Ghost post again from its IASP source, for a renderer change the sit
 | `rendered_sha256` | The fingerprint `publish_to_ghost` or the last re-render returned |
 | `apply` | `true` saves the new render; default `false` reports what would change |
 | `stage`, `bibliography`, `bibtex_content`, `csl` | The render options the source was saved with |
+| `credit` | The credit the post was saved with (see [AI disclosure](#ai-disclosure)) |
 
 | Outcome | Meaning |
 |---|---|

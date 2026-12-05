@@ -115,6 +115,29 @@ describe("resolveAiDisclosure precedence", () => {
     expect(r).toMatchObject({ placement: "inline", source: "legacy", paragraphs: ["Old.", "Note."] });
   });
 
+  it("a caller's credit is the whole disclosure: a byline after the title, the source's own disclosure unread", async () => {
+    const r = await resolveAiDisclosure({
+      markdown: withProvenance('ai-disclosure:\n  placement: inline\n  statement: "Self-declared."\n  technical-note: "Note."'),
+      credit: { provenance: { contributors: ["John Majerus", { name: "Claude" }] } },
+      creditLookup: creditOk,
+    });
+    expect(r).toMatchObject({
+      placement: "titlepage",
+      position: "top",
+      source: "credit",
+      paragraphs: ["By Claude (Opus 5.5), with editorial direction by John Majerus"],
+    });
+    const none = await resolveAiDisclosure({ markdown: "# T\n", credit: { provenance: {}, placement: "none" }, creditLookup: creditOk });
+    expect(none).toMatchObject({ position: null, paragraphs: [] });
+    const bad = await resolveAiDisclosure({
+      markdown: "# T\n",
+      credit: { provenance: {}, placement: "footer" as never },
+      creditLookup: creditOk,
+    });
+    expect(bad.position).toBeNull();
+    expect(bad.warnings.join(" ")).toMatch(/footer/);
+  });
+
   it("warns on an unknown placement and prints nothing", async () => {
     const r = await resolveAiDisclosure({ markdown: withProvenance("ai-disclosure:\n  placement: footer"), creditLookup: creditOk });
     expect(r.position).toBeNull();
@@ -161,6 +184,30 @@ describe("POST /api/credit client", () => {
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+  it("prints a caller's credit at the top of a Ghost body with no front matter, sending only that provenance", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-ai-credit-"));
+    const prev = process.env.IASP_RENDER_DIR;
+    process.env.IASP_RENDER_DIR = tmp;
+    try {
+      const provenance = { contributors: ["John Majerus", { name: "Claude" }], collaboration: "ai" };
+      const res = await renderDocument({
+        markdown: "# Whoever Must Play\n\nFirst paragraph.\n",
+        formats: ["ghost"],
+        returnContent: true,
+        credit: { provenance },
+        env: { ...OFF, PROVENANCE_BASE: base },
+      });
+      const body = res.artifacts[0].content as string;
+      expect(body.indexOf("Drafted with Claude (Opus 5.5)")).toBeGreaterThan(-1);
+      expect(body.indexOf("Drafted with Claude (Opus 5.5)")).toBeLessThan(body.indexOf("First paragraph."));
+      expect(seen.at(-1)).toEqual({ provenance, params: { mixedDefault: "humanPrimary" } });
+    } finally {
+      if (prev === undefined) delete process.env.IASP_RENDER_DIR;
+      else process.env.IASP_RENDER_DIR = prev;
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 
   it("sends provenance with mixedDefault and the document's authors", async () => {
     const got = await fetchCreditLine({ contributors: ["A"] }, { authors: ["A"], env: { PROVENANCE_BASE: base } });

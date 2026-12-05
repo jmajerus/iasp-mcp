@@ -114,8 +114,17 @@ export async function rerenderGhostPost(options: RerenderOptions): Promise<Reren
     };
   }
 
-  const { stage, bibliography, bibtexContent, csl } = options;
-  const { artifact } = await renderGhostBody({ markdown: options.markdown, stage, bibliography, bibtexContent, csl, env, rootDir: options.rootDir });
+  const { stage, bibliography, bibtexContent, csl, credit } = options;
+  const { artifact } = await renderGhostBody({
+    markdown: options.markdown,
+    stage,
+    bibliography,
+    bibtexContent,
+    csl,
+    credit,
+    env,
+    rootDir: options.rootDir,
+  });
   const next = artifact.content;
   if (next === current) return { ...base, outcome: "unchanged", rendered_sha256: options.expectedSha256 };
 

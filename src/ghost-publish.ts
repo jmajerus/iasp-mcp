@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { readFrontMatter } from "./ai-credit.js";
+import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
 import { PROJECT_ROOT } from "./db.js";
 import { ToolError } from "./queries.js";
 import { GHOST_STYLESHEET_PATH, ghostStylesheetSnippet } from "./ghost-stylesheet.js";
@@ -221,7 +221,7 @@ export function targetTag(target: GhostEssayTarget): string {
 export const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
 
 export interface PublishToGhostOptions
-  extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "rootDir"> {
+  extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "credit" | "rootDir"> {
   title?: string;
   /** The draft to update, as returned by an earlier save; without it a draft is found by its title's slug. */
   postId?: string;
@@ -242,6 +242,7 @@ export interface GhostRenderOptions {
   bibliography?: string;
   bibtexContent?: string;
   csl?: string;
+  credit?: DocumentCredit;
 }
 
 /** The ghost render of an article: the Markdown card's content, with the render's report. */
@@ -255,6 +256,7 @@ export async function renderGhostBody(
     bibliography: options.bibliography,
     bibtexContent: options.bibtexContent,
     csl: options.csl,
+    credit: options.credit,
     rootDir: options.rootDir,
     env: options.env ?? process.env,
     formats: ["ghost"],

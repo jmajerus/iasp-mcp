@@ -4,7 +4,7 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import { PROJECT_ROOT } from "./db.js";
 import { type BibliographyReport, bibliographyFileKeys, bibtexKeys, fetchBibliography } from "./bibliography.js";
 import { citedKeys, resolveCitations } from "./citeproc.js";
-import { resolveAiDisclosure } from "./ai-credit.js";
+import { type DocumentCredit, resolveAiDisclosure } from "./ai-credit.js";
 import { type AiDisclosureMetadata, extractFrontmatter, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
 import {
   buildProvenanceManifest,
@@ -86,6 +86,8 @@ export interface RenderDocumentOptions {
   bibtexContent?: string;
   csl?: string;
   aiMetadata?: AiDisclosureMetadata;
+  /** Who contributed, from whoever keeps the source; replaces the source's own disclosure (ai-credit.ts). */
+  credit?: DocumentCredit;
   provenanceManifest?: ProvenanceManifest;
   optimizePdf?: boolean;
   validateEpub?: boolean;
@@ -234,6 +236,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
     legacy: aiMetadata,
     legacyFromSidecar: aiMetadataFromSidecar,
     env,
+    ...(options.credit ? { credit: options.credit } : {}),
   });
   const disclosureBlock = { paragraphs: disclosure.paragraphs, variant: disclosure.variant, position: disclosure.position };
   if (disclosure.position) {
