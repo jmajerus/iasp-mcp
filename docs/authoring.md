@@ -17,7 +17,7 @@ Listed in `delivery-order` listing order (a convention for listing the roles, no
 | `part` | Major thematic division | `epub:type="part"`, `role="doc-part"`, LaTeX `parttitlepage` |
 | `chapter` | Primary unit of argument | `epub:type="chapter"`, `role="doc-chapter"` |
 | `section` | Subdivision within a chapter | `epub:type="section"` |
-| `interlude` | Intentional pause or tonal shift | Structural wrapper |
+| `interlude` | Intentional pause or tonal shift | Structural wrapper; Ghost: a centred ⁂ break above an indented italic passage; clean Markdown: between `* * *` scene breaks |
 | `bridge`, `bridgehead` | Transitional connective text | `epub:type="bridge"`, `role="complementary"`, LaTeX `bridgeheadblock`, lavender box |
 | `sidebar`, `aside` | Optional digression or parallel track | `epub:type="aside"`, `role="complementary"`, LaTeX `sidebar` (add `.sidebar-block` for full-width badge box) |
 | `sidebar-inline` | Compact sidebar sitting inside prose | `epub:type="sidebar-inline"`, LaTeX `sidebartight`, inline `🗒` glyph |
@@ -25,7 +25,7 @@ Listed in `delivery-order` listing order (a convention for listing the roles, no
 | `note` | Ancillary content tied to a point | `epub:type="note"`, LaTeX `noteboxplain` or one of 23 `note.<variant>` styles |
 | `footnote` | Localized ancillary content | `epub:type="footnote"`, `role="doc-footnote"` |
 | `endnotes`, `footnotes` | Deferred ancillary content | `epub:type="footnotes"`, `role="doc-endnotes"` |
-| `epigraph` | Quotation at the head of a part/chapter/section | `epub:type="epigraph"`, `role="doc-epigraph"`, LaTeX `epigraph`, Markdown blockquote |
+| `epigraph` | Quotation at the head of a part/chapter/section | `epub:type="epigraph"`, `role="doc-epigraph"`, LaTeX `epigraph`; Ghost: a narrower, right-aligned italic block (not a blockquote, which a Ghost theme styles as a body quote); clean Markdown: blockquote |
 | `epigraph-inline` | Tighter epigraph within running text | `epub:type="epigraph-inline"`, LaTeX `epigraphtight` |
 | `appendix` | Material outside the main narrative flow | `epub:type="appendix"`, `role="doc-appendix"`, switches LaTeX to `\appendix` |
 | `backmatter` | Material closing the work (bibliography, index, colophon) | `epub:type="backmatter"`; suppressed in standalone article builds |
