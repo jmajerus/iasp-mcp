@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readFrontMatter } from "./ai-credit.js";
@@ -158,6 +158,45 @@ interface GhostPost {
   tags?: { name: string }[];
 }
 
+type GhostApiBody = { posts?: GhostPost[]; errors?: { message?: string; context?: string }[] } | undefined;
+export type GhostApiResult = { status: number; body: GhostApiBody; text: string };
+
+/** Admin API calls with a fresh token each time, and a ToolError that says what failed and why. */
+export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch) {
+  async function api(path: string, init: { method?: string; body?: unknown } = {}) {
+    const res = await doFetch(`${config.adminUrl}/ghost/api/admin${path}`, {
+      method: init.method ?? "GET",
+      redirect: "manual",
+      headers: {
+        Authorization: `Ghost ${ghostAdminToken(config.key)}`,
+        "Accept-Version": "v6.0",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    });
+    const text = await res.text();
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = undefined;
+    }
+    return { status: res.status, body: body as GhostApiBody, text } as GhostApiResult;
+  }
+  const failure = (what: string, r: { status: number; body?: { errors?: { message?: string; context?: string }[] }; text: string }) => {
+    const e = r.body?.errors?.[0];
+    const reason = e ? [e.message, e.context].filter(Boolean).join(": ") : r.text.slice(0, 200).trim() || "no response body";
+    const hint =
+      r.status >= 300 && r.status < 400
+        ? " (a redirect: is something such as Cloudflare Access in front of /ghost/api/admin?)"
+        : r.status === 401 || r.status === 403
+          ? " (check GHOST_ADMIN_API_KEY)"
+          : "";
+    return new ToolError(`Ghost ${what} failed with HTTP ${r.status}${hint}: ${reason}`);
+  };
+  return { api, failure };
+}
+
 /** What an essay is written for: a Concept Clusters catalogue, or a puzzle's extended lesson. */
 export interface GhostEssayTarget {
   kind: "catalogue" | "puzzle";
@@ -179,7 +218,7 @@ export function targetTag(target: GhostEssayTarget): string {
 }
 
 // Statuses at which the post is (or will be) live: an agent may not change those.
-const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
+export const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
 
 export interface PublishToGhostOptions
   extends Pick<RenderDocumentOptions, "source" | "markdown" | "stage" | "bibliography" | "bibtexContent" | "csl" | "rootDir"> {
@@ -194,11 +233,21 @@ export interface PublishToGhostOptions
   fetchImpl?: typeof fetch;
 }
 
-export async function publishToGhost(options: PublishToGhostOptions) {
-  const env = options.env ?? process.env;
-  const config = ghostConfigFromEnv(env);
-  const doFetch = options.fetchImpl ?? fetch;
+/** The fingerprint of a post body (the Markdown card's content) as sent to Ghost. */
+export const ghostBodySha256 = (markdown: string) => createHash("sha256").update(markdown).digest("hex");
 
+/** The render options a post's source is kept with, to render it again the same way. */
+export interface GhostRenderOptions {
+  stage?: "final" | "draft";
+  bibliography?: string;
+  bibtexContent?: string;
+  csl?: string;
+}
+
+/** The ghost render of an article: the Markdown card's content, with the render's report. */
+export async function renderGhostBody(
+  options: GhostRenderOptions & { source?: string; markdown?: string; rootDir?: string; env?: NodeJS.ProcessEnv },
+) {
   const rendered = await renderDocument({
     source: options.source,
     markdown: options.markdown,
@@ -207,49 +256,28 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     bibtexContent: options.bibtexContent,
     csl: options.csl,
     rootDir: options.rootDir,
-    env,
+    env: options.env ?? process.env,
     formats: ["ghost"],
     returnContent: true,
     outputDir: "ghost-publish",
   });
   const artifact = rendered.artifacts.find((a) => a.format === "ghost");
   if (!artifact?.content) throw new ToolError("The ghost render produced no content.");
+  return { rendered, artifact: artifact as typeof artifact & { content: string } };
+}
+
+export async function publishToGhost(options: PublishToGhostOptions) {
+  const env = options.env ?? process.env;
+  const config = ghostConfigFromEnv(env);
+  const doFetch = options.fetchImpl ?? fetch;
+
+  const { rendered, artifact } = await renderGhostBody({ ...options, env });
 
   // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
   const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
   const details = ghostPostDetails(rawMarkdown, options);
 
-  async function api(path: string, init: { method?: string; body?: unknown } = {}) {
-    const res = await doFetch(`${config.adminUrl}/ghost/api/admin${path}`, {
-      method: init.method ?? "GET",
-      redirect: "manual",
-      headers: {
-        Authorization: `Ghost ${ghostAdminToken(config.key)}`,
-        "Accept-Version": "v6.0",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-    });
-    const text = await res.text();
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = undefined;
-    }
-    return { status: res.status, body: body as { posts?: GhostPost[]; errors?: { message?: string; context?: string }[] } | undefined, text };
-  }
-  const failure = (what: string, r: { status: number; body?: { errors?: { message?: string; context?: string }[] }; text: string }) => {
-    const e = r.body?.errors?.[0];
-    const reason = e ? [e.message, e.context].filter(Boolean).join(": ") : r.text.slice(0, 200).trim() || "no response body";
-    const hint =
-      r.status >= 300 && r.status < 400
-        ? " (a redirect: is something such as Cloudflare Access in front of /ghost/api/admin?)"
-        : r.status === 401 || r.status === 403
-          ? " (check GHOST_ADMIN_API_KEY)"
-          : "";
-    return new ToolError(`Ghost ${what} failed with HTTP ${r.status}${hint}: ${reason}`);
-  };
+  const { api, failure } = ghostAdminApi(config, doFetch);
 
   const target = options.for ? targetTag(options.for) : null;
   const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
@@ -335,6 +363,8 @@ export async function publishToGhost(options: PublishToGhostOptions) {
       ? `This is a draft. A person reviews it at preview_url and publishes it in Ghost; publishing links it as the ${options.for.kind === "catalogue" ? `article of catalogue '${options.for.id}'` : `extended lesson (learningIntroduction.article) of puzzle '${options.for.id}'`} in Concept Clusters automatically. Don't set that article yourself.`
       : "This is a draft. A person reviews it at preview_url and publishes it in Ghost.",
     ...(tagNames?.length ? { tags: tagNames } : details.tags.length ? { tags: details.tags } : {}),
+    // What was sent, for whoever keeps the source: rerender_ghost_post tells their own body from an edit in Ghost by it.
+    rendered_sha256: ghostBodySha256(artifact.content),
     stylesheet,
     warnings: [
       ...details.warnings,
