@@ -140,3 +140,51 @@ export async function rerenderGhostPost(options: RerenderOptions): Promise<Reren
   if (saved.status !== 200) throw failure("post update", saved);
   return { ...base, outcome: "updated", rendered_sha256: ghostBodySha256(next) };
 }
+
+export interface GhostPostSummary {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  /** The public URL once published; Ghost's preview URL (/p/<uuid>/) before. */
+  url: string;
+  custom_excerpt: string | null;
+  reading_time: number | null;
+  tags: { name: string }[];
+  updated_at: string;
+  /** The fingerprint of the post's single Markdown card, comparable with rendered_sha256; null for any other body. */
+  body_sha256: string | null;
+}
+
+/**
+ * One Ghost post, as whoever keeps its source needs it: whether it is published, the details a link to it
+ * shows, and its body's fingerprint (to tell whether it is still the body sent). Read-only.
+ */
+export async function getGhostPost(options: {
+  postId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<GhostPostSummary | { post_id: string; outcome: "not in Ghost" }> {
+  const env = options.env ?? process.env;
+  const { api, failure } = ghostAdminApi(ghostConfigFromEnv(env), options.fetchImpl ?? fetch);
+  const id = options.postId;
+  const found = await api(`/posts/${encodeURIComponent(id)}/?formats=lexical&include=tags`);
+  if (found.status === 404) return { post_id: id, outcome: "not in Ghost" };
+  if (found.status !== 200) throw failure("post lookup", found);
+  const post = found.body?.posts?.[0] as Record<string, unknown> | undefined;
+  if (!post) throw new ToolError("Ghost answered without the post.");
+  const card = markdownCard(post.lexical as string | undefined);
+  const minutes = Number(post.reading_time);
+  return {
+    id: String(post.id),
+    title: String(post.title ?? ""),
+    slug: String(post.slug ?? ""),
+    status: String(post.status ?? ""),
+    url: String(post.url ?? ""),
+    custom_excerpt: typeof post.custom_excerpt === "string" ? post.custom_excerpt : null,
+    reading_time: Number.isFinite(minutes) ? minutes : null,
+    tags: Array.isArray(post.tags) ? (post.tags as { name?: unknown }[]).map((t) => ({ name: String(t.name ?? "") })) : [],
+    updated_at: String(post.updated_at ?? ""),
+    body_sha256: card === null ? null : ghostBodySha256(card),
+  };
+}
