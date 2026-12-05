@@ -785,7 +785,8 @@ In a single article, \`inline\` and \`copyright\` place the \`note.ai\` box befo
 - \`.include\` directives are resolved inline.
 - \`.article\` outer wrappers are stripped cleanly.
 - \`note.<variant>\`, \`sidebar\`, \`callout\`, \`bridge\`, \`example\`, and \`definition\` fences become inline-styled HTML \`<div>\` containers with a blank line after the badge header, so Ghost's CommonMark parser renders all inner Markdown (bold, links, citations, footnotes) natively.
-- \`epigraph\` fences become standard Markdown blockquotes (\`> ...\`).
+- \`epigraph\` and \`epigraph-inline\` fences become a \`<div role="doc-epigraph">\`, narrower, right-aligned and italic, not a blockquote (which a Ghost theme styles as a body quote).
+- \`interlude\` fences become a \`<div>\` with a centred ⁂ break above the passage, indented and italic.
 - If a companion \`<article>.ai.json\` sidecar exists, the disclosure block is injected automatically before \`## Works Cited\`.`,
     },
   };

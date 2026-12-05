@@ -26,7 +26,7 @@ Listed in `delivery-order` listing order (a convention for listing the roles, no
 | `footnote` | Localized ancillary content | `epub:type="footnote"`, `role="doc-footnote"` |
 | `endnotes`, `footnotes` | Deferred ancillary content | `epub:type="footnotes"`, `role="doc-endnotes"` |
 | `epigraph` | Quotation at the head of a part/chapter/section | `epub:type="epigraph"`, `role="doc-epigraph"`, LaTeX `epigraph`; Ghost: a narrower, right-aligned italic block (not a blockquote, which a Ghost theme styles as a body quote); clean Markdown: blockquote |
-| `epigraph-inline` | Tighter epigraph within running text | `epub:type="epigraph-inline"`, LaTeX `epigraphtight` |
+| `epigraph-inline` | Tighter epigraph within running text | `epub:type="epigraph-inline"`, LaTeX `epigraphtight`; Ghost: as `epigraph`; clean Markdown: blockquote |
 | `appendix` | Material outside the main narrative flow | `epub:type="appendix"`, `role="doc-appendix"`, switches LaTeX to `\appendix` |
 | `backmatter` | Material closing the work (bibliography, index, colophon) | `epub:type="backmatter"`; suppressed in standalone article builds |
 

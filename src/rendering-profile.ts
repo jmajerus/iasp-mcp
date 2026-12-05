@@ -372,7 +372,7 @@ export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
     notations: ["interlude"],
     shorthandSupported: false,
     braceExample: "::: {.interlude}\n...\n:::",
-    ghostBehavior: "Wrapper stripped; inner Markdown passed through.",
+    ghostBehavior: "A <div> with a centred ⁂ break above the passage, indented and italic; clean Markdown sets it between * * * scene breaks.",
   },
   bridge: {
     slug: "bridge",
@@ -459,7 +459,7 @@ export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
     epubType: "epigraph",
     ariaRole: "doc-epigraph",
     latexEnv: "epigraph",
-    ghostBehavior: "Converted to a standard Markdown blockquote (> ...).",
+    ghostBehavior: "A <div role=\"doc-epigraph\">, narrower, right-aligned and italic, not a blockquote (which a Ghost theme styles as a body quote); clean Markdown keeps a blockquote (> ...).",
   },
   "epigraph-inline": {
     slug: "epigraph-inline",
@@ -469,7 +469,7 @@ export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
     shorthandExample: "::: epigraph-inline\n*Quote text*\n:::",
     epubType: "epigraph-inline",
     latexEnv: "epigraphtight",
-    ghostBehavior: "Converted to a standard Markdown blockquote (> ...).",
+    ghostBehavior: "Rendered like epigraph: a <div role=\"doc-epigraph\">, narrower, right-aligned and italic; clean Markdown keeps a blockquote (> ...).",
   },
   appendix: {
     slug: "appendix",
