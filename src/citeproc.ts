@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 /**
  * Pandoc citation resolution for the text-based exporters (`md` and `ghost`).
  *
- * Those exporters produce Markdown (with inline-styled HTML `<div>` cards for Ghost) that must not be
+ * Those exporters produce Markdown (with classed HTML `<div>` cards for Ghost) that must not be
  * round-tripped through Pandoc, which would rewrite the divs and reflow the prose. Instead, the Pandoc
  * citations in the rendered text are located, resolved together in a single `pandoc --citeproc` call
  * (so author-date disambiguation and note-style ibid/short-form positions match a full-document

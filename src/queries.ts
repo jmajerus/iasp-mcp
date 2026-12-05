@@ -1,3 +1,4 @@
+import { ghostStyleKey } from "./ghost-stylesheet.js";
 import { choosingGuide } from "./authoring-guide.js";
 import type { DB } from "./db.js";
 import { detectToolchain } from "./render.js";
@@ -502,7 +503,7 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
           kind: "note-variant",
           epub_html: `Div with epub:type="note", CSS class ${resolvedNoteVariant.epubCssClass}, glyph ${resolvedNoteVariant.ghost.glyph}`,
           pdf_latex: `\\begin{${resolvedNoteVariant.latexEnv}} with ${resolvedNoteVariant.latexHeaderMacro}`,
-          ghost_markdown: `HTML <div> (${resolvedNoteVariant.ghost.bg} background, ${resolvedNoteVariant.ghost.border} border) with ${resolvedNoteVariant.ghost.glyphOnly ? `inline ${resolvedNoteVariant.ghost.glyph} glyph` : `"${resolvedNoteVariant.ghost.glyph} ${resolvedNoteVariant.ghost.label}" badge`}`,
+          ghost_markdown: `HTML <div class="iasp-box" data-iasp-style="${ghostStyleKey(resolvedNoteVariant.ghost)}"> (site stylesheet: ${resolvedNoteVariant.ghost.bg} background, ${resolvedNoteVariant.ghost.border} border) with ${resolvedNoteVariant.ghost.glyphOnly ? `inline ${resolvedNoteVariant.ghost.glyph} glyph` : `"${resolvedNoteVariant.ghost.glyph} ${resolvedNoteVariant.ghost.label}" badge`}`,
         }
       : deliverySpec
         ? {
@@ -784,9 +785,10 @@ In a single article, \`inline\` and \`copyright\` place the \`note.ai\` box befo
 
 - \`.include\` directives are resolved inline.
 - \`.article\` outer wrappers are stripped cleanly.
-- \`note.<variant>\`, \`sidebar\`, \`callout\`, \`bridge\`, \`example\`, and \`definition\` fences become inline-styled HTML \`<div>\` containers with a blank line after the badge header, so Ghost's CommonMark parser renders all inner Markdown (bold, links, citations, footnotes) natively.
-- \`epigraph\` and \`epigraph-inline\` fences become a \`<div role="doc-epigraph">\`, narrower, right-aligned and italic, not a blockquote (which a Ghost theme styles as a body quote).
-- \`interlude\` fences become a \`<div>\` with a centred ⁂ break above the passage, indented and italic.
+- \`note.<variant>\`, \`sidebar\`, \`callout\`, \`bridge\`, \`example\`, and \`definition\` fences become HTML \`<div class="iasp-box" data-iasp-style="…">\` containers with a blank line after the badge header, so Ghost's CommonMark parser renders all inner Markdown (bold, links, citations, footnotes) natively.
+- \`epigraph\` and \`epigraph-inline\` fences become a \`<div class="iasp-epigraph" role="doc-epigraph">\`, set narrower, right-aligned and italic, not a blockquote (which a Ghost theme styles as a body quote).
+- \`interlude\` fences become a \`<div class="iasp-interlude">\` with a centred ⁂ break above the passage, indented and italic.
+- None of these carry inline styles: their look is one site stylesheet that \`publish_to_ghost\` keeps in Ghost's code injection (head) and the server refreshes at start-up, so a change to the look restyles every essay without saving any post again.
 - If a companion \`<article>.ai.json\` sidecar exists, the disclosure block is injected automatically before \`## Works Cited\`.`,
     },
   };

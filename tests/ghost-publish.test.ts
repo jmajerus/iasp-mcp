@@ -6,9 +6,11 @@ import {
   ghostPostDetails,
   leadingTitleH1,
   lexicalMarkdownDocument,
+  ensureGhostStylesheet,
   publishToGhost,
   slugify,
 } from "../src/ghost-publish.js";
+import { ghostStylesheet, ghostStylesheetBlock, withGhostStylesheet } from "../src/ghost-stylesheet.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
 const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
@@ -30,10 +32,22 @@ Body text.
 
 type Call = { method: string; url: string; body?: any; auth: string };
 
-/** A Ghost stand-in: `existing` is the post already at the slug, if any. */
-function stubGhost(existing?: Record<string, unknown>) {
+/**
+ * A Ghost stand-in: `existing` is the post already at the slug, if any. Settings calls (the site
+ * stylesheet) go to `settingsCalls`, so `calls` holds only the post traffic; `site.head` is the
+ * code injection, and `site.settingsStatus` what the settings endpoint answers.
+ */
+function stubGhost(existing?: Record<string, unknown>, site: { head: string; settingsStatus?: number } = { head: "" }) {
   const calls: Call[] = [];
+  const settingsCalls: Call[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
+    if (/\/admin\/settings\/$/.test(url)) {
+      const call: Call = { method: init.method ?? "GET", url, auth: "", ...(init.body ? { body: JSON.parse(String(init.body)) } : {}) };
+      settingsCalls.push(call);
+      if (site.settingsStatus && site.settingsStatus !== 200) return new Response("{}", { status: site.settingsStatus });
+      if (call.method === "PUT") site.head = call.body.settings[0].value;
+      return new Response(JSON.stringify({ settings: [{ key: "title", value: "Site" }, { key: "codeinjection_head", value: site.head }] }), { status: 200 });
+    }
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -69,7 +83,7 @@ function stubGhost(existing?: Record<string, unknown>) {
     };
     return reply(call.method === "POST" ? 201 : 200, { posts: [saved] });
   }) as unknown as typeof fetch;
-  return { calls, fetchImpl };
+  return { calls, settingsCalls, site, fetchImpl };
 }
 
 describe("publish_to_ghost", () => {
@@ -129,7 +143,7 @@ describe("publish_to_ghost", () => {
     expect(sent.tags).toEqual([{ name: "media literacy" }, { name: "images" }]);
     const card = JSON.parse(sent.lexical).root.children[0];
     expect(card.type).toBe("markdown");
-    expect(card.markdown).toContain('<div class="note insight"');
+    expect(card.markdown).toContain('<div class="iasp-box note insight"');
     expect(card.markdown).not.toMatch(/^# Reading Images/m);
     expect(result).toMatchObject({ action: "created", status: "draft", preview_url: "https://lesson.example.org/p/u1/" });
     expect(result).not.toHaveProperty("article");
@@ -249,6 +263,51 @@ describe("publish_to_ghost", () => {
     const untouched = stubGhost(existing);
     await publishToGhost({ markdown: "# Only Heading\n\ntext", env: ENV, fetchImpl: untouched.fetchImpl });
     expect(untouched.calls[1].body.posts[0]).not.toHaveProperty("tags");
+  });
+
+  it("installs the site stylesheet beside a person's own code injection, and rewrites it only when it changed", async () => {
+    const own = "<style>\n  .gh-cover { display: none; }\n</style>\n";
+    const { settingsCalls, site, fetchImpl } = stubGhost(undefined, { head: own });
+    const first = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
+    expect(first.stylesheet).toBe("updated");
+    expect(site.head.startsWith(own)).toBe(true);
+    expect(site.head).toContain(".iasp-box[data-iasp-style=\"insight\"]");
+    expect(settingsCalls.map((c) => c.method)).toEqual(["GET", "PUT"]);
+    expect(settingsCalls[1].body.settings).toEqual([{ key: "codeinjection_head", value: site.head }]);
+
+    const again = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
+    expect(again.stylesheet).toBe("current");
+    expect(settingsCalls.map((c) => c.method)).toEqual(["GET", "PUT", "GET"]);
+  });
+
+  it("replaces an older stylesheet in place and keeps what is around it", () => {
+    const old = ghostStylesheetBlock(".iasp-box { color: red; }\n");
+    const head = `<script>a()</script>\n${old}\n<style>.mine{}</style>\n`;
+    const { value, changed } = withGhostStylesheet(head);
+    expect(changed).toBe(true);
+    expect(value).toBe(`<script>a()</script>\n${ghostStylesheetBlock()}\n<style>.mine{}</style>\n`);
+    expect(withGhostStylesheet(value)).toEqual({ value, changed: false });
+    expect(withGhostStylesheet("").value).toBe(`${ghostStylesheetBlock()}\n`);
+  });
+
+  it("styles every boxed block, the epigraph and the interlude from the sheet", () => {
+    const css = ghostStylesheet();
+    for (const key of ["insight", "context", "scope", "usage", "disclosure", "sidebar", "callout", "bridge", "example", "definition"]) {
+      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"]`);
+    }
+    expect(css).toMatch(/\.iasp-epigraph \{[^}]*text-align: right/);
+    expect(css).toMatch(/\.iasp-interlude \{[^}]*font-style: italic/);
+  });
+
+  it("saves the draft even when the stylesheet can't be written, and says so", async () => {
+    const { calls, fetchImpl } = stubGhost(undefined, { head: "", settingsStatus: 403 });
+    const result = await publishToGhost({ markdown: ARTICLE, env: ENV, fetchImpl });
+    expect(result.action).toBe("created");
+    expect(calls.at(-1)?.method).toBe("POST");
+    expect(result.stylesheet).toBe("failed: reading Ghost settings answered HTTP 403");
+    expect(result.warnings.join(" ")).toMatch(/stylesheet could not be updated \(reading Ghost settings answered HTTP 403\)/);
+    const config = ghostConfigFromEnv(ENV);
+    expect(await ensureGhostStylesheet(config, (async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toBe("failed: offline");
   });
 
   it("explains a redirect from something in front of the Admin API", async () => {

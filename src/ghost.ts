@@ -23,6 +23,7 @@ import {
   NOTE_VARIANT_SPECS,
   SIDEBAR_GHOST_STYLE,
 } from "./rendering-profile.js";
+import { ghostStyleKey } from "./ghost-stylesheet.js";
 
 /**
  * TypeScript port of `iasp_tooling/scripts/ghost_export.py` and `update_ai_turns.py`.
@@ -253,11 +254,6 @@ export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset 
   return { nodes, nextIndex: i, closed: false, extraClosers };
 }
 
-const CONTAINER_CSS = (s: GhostStyle) =>
-  `background-color: ${s.bg}; border-left: 4px solid ${s.border}; padding: 14px 18px; margin: 18px 0; border-radius: 0 6px 6px 0; font-family: Georgia, 'Times New Roman', serif; line-height: 1.5;`;
-
-const BADGE_CSS = (s: GhostStyle) =>
-  `display: inline-block; background-color: ${s.badgeBg}; color: ${s.badgeFg}; font-size: 0.68em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.1em; padding: 2px 9px; border-radius: 3px; margin-bottom: 4px; font-family: 'Helvetica Neue', Arial, sans-serif;`;
 
 const GHOST_DELIVERY_SLUGS: Record<string, string> = {
   "front-matter": "front-matter",
@@ -463,14 +459,15 @@ export function wrapGhostBlock(
   classes: string[] = [],
   extras: BlockProvenanceExtras = {},
 ): string {
-  const opened = openDiv(buildBlockSemantics(classes, extras), `style="${CONTAINER_CSS(style)}"`);
+  // Its look comes from the site stylesheet (ghost-stylesheet.ts), keyed by data-iasp-style.
+  const opened = openDiv(buildBlockSemantics(["iasp-box", ...classes], extras), `data-iasp-style="${ghostStyleKey(style)}"`);
   let header: string;
   if (noBadge) {
     header = `\n${opened}`;
   } else if (style.glyphOnly) {
-    header = `\n${opened}\n<p style="margin: 0 0 4px 0; font-size: 1.1em;">${style.glyph}</p>`;
+    header = `\n${opened}\n<p class="iasp-glyph">${style.glyph}</p>`;
   } else {
-    header = `\n${opened}\n<div style="${BADGE_CSS(style)}">${style.glyph} ${style.label}</div>`;
+    header = `\n${opened}\n<div class="iasp-badge">${style.glyph} ${style.label}</div>`;
   }
   return `${header}\n\n${innerMd.trim()}\n\n</div>\n`;
 }
@@ -483,11 +480,6 @@ export function wrapGhostEpigraph(innerMd: string, classes: string[] = ["epigrap
   }
   return `\n${quoted}\n`;
 }
-
-const EPIGRAPH_CSS =
-  "margin: 24px 0 32px auto; max-width: 70%; text-align: right; font-style: italic; font-size: 0.95em; line-height: 1.5; font-family: Georgia, 'Times New Roman', serif;";
-const INTERLUDE_CSS = "margin: 32px 0; padding: 0 2em; font-style: italic; font-family: Georgia, 'Times New Roman', serif; line-height: 1.6;";
-const INTERLUDE_BREAK_CSS = "text-align: center; font-style: normal; letter-spacing: 0.4em; margin: 0 0 12px 0;";
 
 /** Lines of an epigraph with one author-written "> " level dropped. */
 function epigraphLines(innerMd: string): string[] {
@@ -506,14 +498,14 @@ export function wrapGhostEpigraphBlock(
   classes: string[] = ["epigraph"],
   extras: BlockProvenanceExtras = {},
 ): string {
-  const opened = openDiv(buildBlockSemantics(classes, extras), `role="doc-epigraph" style="${EPIGRAPH_CSS}"`);
+  const opened = openDiv(buildBlockSemantics(["iasp-epigraph", ...classes], extras), `role="doc-epigraph"`);
   return `\n${opened}\n\n${epigraphLines(innerMd).join("\n")}\n\n</div>\n`;
 }
 
 /** Ghost's interlude: a centred break, then the passage indented and italic, as a pause in the essay. */
 export function wrapGhostInterlude(innerMd: string, classes: string[] = ["interlude"], extras: BlockProvenanceExtras = {}): string {
-  const opened = openDiv(buildBlockSemantics(classes, extras), `style="${INTERLUDE_CSS}"`);
-  return `\n${opened}\n<p aria-hidden="true" style="${INTERLUDE_BREAK_CSS}">⁂</p>\n\n${innerMd.trim()}\n\n</div>\n`;
+  const opened = openDiv(buildBlockSemantics(["iasp-interlude", ...classes], extras));
+  return `\n${opened}\n<p class="iasp-interlude-break" aria-hidden="true">⁂</p>\n\n${innerMd.trim()}\n\n</div>\n`;
 }
 
 /** Clean Markdown's interlude: the passage between two scene breaks. */

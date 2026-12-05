@@ -105,7 +105,7 @@ export function homePage(db: DB, params = new URLSearchParams(), showAdmin = tru
 
     <section id="note-variants">
       <h2>Note Variants Palette (<code>note.&lt;variant&gt;</code>)</h2>
-      <p class="s">Each variant in the <code>note-variants</code> profile set renders with its own box environment in XeLaTeX, CSS custom properties in EPUB/HTML, and inline-styled HTML card in Ghost.</p>
+      <p class="s">Each variant in the <code>note-variants</code> profile set renders with its own box environment in XeLaTeX, CSS custom properties in EPUB/HTML, and a classed HTML card in Ghost, styled by the site stylesheet.</p>
       <div class="variant-grid">${variantCards}</div>
     </section>
 
