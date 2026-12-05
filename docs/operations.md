@@ -39,7 +39,7 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 | `IASP_TERMS_SYNC` | `on` | When `on`, `serve` polls `terminology-mcp` every 60 seconds and reports subscriber progress as `iasp-mcp`. |
 | `ACCESS_TEAM_DOMAIN` | none | Cloudflare Access team URL (e.g. `https://linkbud.cloudflareaccess.com`) used to verify `Cf-Access-Jwt-Assertion` headers on non-LAN requests. |
 | `GHOST_ADMIN_URL` | none | Admin URL of the Ghost site `publish_to_ghost` posts to (e.g. `https://lesson.example.org`). |
-| `GHOST_ADMIN_API_KEY` | none | Admin API key of a Ghost Custom Integration (`<id>:<secret>`); unset, `publish_to_ghost` reports that Ghost publishing is not configured. |
+| `GHOST_ADMIN_API_KEY` | none | Admin API key of a Ghost Custom Integration (`<id>:<secret>`); unset, `publish_to_ghost` reports that Ghost publishing is not configured. With both set, the HTTP server brings the site's IASP stylesheet (in Ghost's code injection) up to date when it starts, and logs `Ghost stylesheet: current`, `updated`, or why it failed. |
 | `AUTHORING_DEPLOY_PASSWORD` | none | SSH / sudo password for the `authoring` deploy user on `iasp-mcp.localdomain`. |
 | `IASP_DEPLOY_HOST` | `authoring@iasp-mcp.localdomain` | Target SSH host for `npm run deploy`. |
 | `IASP_STATUS_URL` | `http://iasp-mcp.localdomain:8000` | Server URL queried by `tools/iasp-status.mjs`. |

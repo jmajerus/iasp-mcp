@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { readFrontMatter } from "./ai-credit.js";
 import { PROJECT_ROOT } from "./db.js";
 import { ToolError } from "./queries.js";
+import { ghostStylesheetBlock, withGhostStylesheet } from "./ghost-stylesheet.js";
 import { type RenderDocumentOptions, renderDocument } from "./render.js";
 
 /**
@@ -11,7 +12,8 @@ import { type RenderDocumentOptions, renderDocument } from "./render.js";
  *
  * The `ghost` render (the same Markdown a person would paste into Ghost's Markdown card) goes into a post
  * whose Lexical document holds exactly one Markdown card, so Ghost renders it the way a manual paste does.
- * Ghost makes the slug from the title. A draft is updated by its post id (returned by the first save), else
+ * Its IASP blocks carry classes, styled by the site stylesheet that each publish keeps current in Ghost's
+ * code injection (ensureGhostStylesheet). Ghost makes the slug from the title. A draft is updated by its post id (returned by the first save), else
  * found by its target tag or its title's slug; published posts are never changed.
  */
 
@@ -37,6 +39,52 @@ export function ghostConfigFromEnv(env: NodeJS.ProcessEnv): GhostConfig {
     throw new ToolError("GHOST_ADMIN_API_KEY must be the Admin API key in the form <id>:<secret> (hex), not the Content API key.");
   }
   return { adminUrl: adminUrl!, key: key! };
+}
+
+export type GhostStylesheetStatus = "current" | "updated" | `failed: ${string}`;
+
+/**
+ * Makes the site's code injection (head) carry the current IASP stylesheet, which the ghost render's
+ * classes rely on. Writes only when the sheet changed, and only the part between its markers.
+ * Never throws: the answer says what happened.
+ */
+export async function ensureGhostStylesheet(config: GhostConfig, fetchImpl: typeof fetch = fetch): Promise<GhostStylesheetStatus> {
+  const call = async (method: "GET" | "PUT", body?: unknown) => {
+    const res = await fetchImpl(`${config.adminUrl}/ghost/api/admin/settings/`, {
+      method,
+      redirect: "manual",
+      headers: {
+        Authorization: `Ghost ${ghostAdminToken(config.key)}`,
+        "Accept-Version": "v6.0",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const text = await res.text();
+    let json: { settings?: { key: string; value: unknown }[] } | undefined;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = undefined;
+    }
+    return { status: res.status, json };
+  };
+  try {
+    const got = await call("GET");
+    if (got.status !== 200) return `failed: reading Ghost settings answered HTTP ${got.status}`;
+    // Only a head actually read may be rewritten: writing over one we failed to read would erase it.
+    // A present but null setting is an empty head; a missing one, or anything not a string, is a failed read.
+    const setting = got.json?.settings?.find((s) => s.key === "codeinjection_head");
+    if (!setting) return "failed: Ghost's settings answer has no codeinjection_head";
+    if (setting.value !== null && typeof setting.value !== "string") return "failed: Ghost's codeinjection_head is not text";
+    const { value, changed } = withGhostStylesheet(setting.value ?? "", ghostStylesheetBlock());
+    if (!changed) return "current";
+    const put = await call("PUT", { settings: [{ key: "codeinjection_head", value }] });
+    if (put.status !== 200) return `failed: writing Ghost settings answered HTTP ${put.status}`;
+    return "updated";
+  } catch (error) {
+    return `failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 /** A short-lived Admin API token (HS256 JWT, audience `/admin/`), signed with the key's hex secret. */
@@ -264,6 +312,9 @@ export async function publishToGhost(options: PublishToGhostOptions) {
         `then call again: the unpublished draft is revised, keeping its URL, for the person to review and publish.`,
     );
   }
+  // The render's classes need the site stylesheet; a failure here leaves the draft unstyled, not unsaved.
+  const stylesheet = await ensureGhostStylesheet(config, doFetch);
+
   // Tags: the article's (or the existing post's), plus the target's internal tag.
   let tagNames: string[] | null = details.setTags ? [...details.tags] : null;
   if (target) {
@@ -309,7 +360,14 @@ export async function publishToGhost(options: PublishToGhostOptions) {
       ? `This is a draft. A person reviews it at preview_url and publishes it in Ghost; publishing links it as the ${options.for.kind === "catalogue" ? `article of catalogue '${options.for.id}'` : `extended lesson (learningIntroduction.article) of puzzle '${options.for.id}'`} in Concept Clusters automatically. Don't set that article yourself.`
       : "This is a draft. A person reviews it at preview_url and publishes it in Ghost.",
     ...(tagNames?.length ? { tags: tagNames } : details.tags.length ? { tags: details.tags } : {}),
-    warnings: [...details.warnings, ...artifact.warnings],
+    stylesheet,
+    warnings: [
+      ...details.warnings,
+      ...artifact.warnings,
+      ...(stylesheet.startsWith("failed")
+        ? [`The site stylesheet could not be updated (${stylesheet.slice(8)}), so IASP blocks may show unstyled until it is.`]
+        : []),
+    ],
     provenance: rendered.provenance,
     ai_disclosure: rendered.ai_disclosure,
   };

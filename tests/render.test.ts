@@ -143,7 +143,10 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       expect(mdArtifact.content).not.toContain("Draft-only working note:");
 
       expect(ghostArtifact.content).toContain("AI DISCLOSURE");
-      expect(ghostArtifact.content).toContain("style=\"background-color:");
+      // Styled by the site stylesheet, not inline.
+      expect(ghostArtifact.content).toContain("data-iasp-style=\"ai\"");
+      expect(ghostArtifact.content).toContain("<div class=\"iasp-badge\">");
+      expect(ghostArtifact.content).not.toContain(" style=\"");
       // Postcoordinated RDFa: the passage links to every term it composes, none primary.
       expect(ghostArtifact.content).toContain("prefix=\"dct: http://purl.org/dc/terms/\" typeof=\"dct:Text\"");
       expect(ghostArtifact.content).toContain("<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/note\"></span>\n<span property=\"dct:type\" resource=\"https://id.linkcite.org/iasp/insight-major\"></span>");
@@ -342,7 +345,7 @@ describe("quote markers in the Ghost exporter", () => {
     );
     expect(out.match(/data-quote-id=/g)).toHaveLength(1);
     expect(out).toMatch(/<div class="iasp-quote"[^>]*data-quote-id="884"[^>]*>\n\nA run-in paragraph/);
-    const scope = out.split("\n").find((l) => l.includes('class="note scope'))!;
+    const scope = out.split("\n").find((l) => l.includes('class="iasp-box note scope'))!;
     expect(scope).not.toContain("data-quote-id");
   });
 
@@ -394,7 +397,8 @@ describe("epigraph and interlude in the Ghost exporter", () => {
 
   it("sets an epigraph apart from body quotations, without a blockquote", () => {
     const out = ghost(["::: {.epigraph}", "> The more strictly we are watched.", ">", "> — Bentham", ":::"].join("\n"));
-    expect(out).toMatch(/<div class="epigraph"[^>]*data-iasp-delivery="epigraph"[^>]*role="doc-epigraph" style="[^"]*text-align: right[^"]*">/);
+    expect(out).toMatch(/<div class="iasp-epigraph epigraph"[^>]*data-iasp-delivery="epigraph"[^>]*role="doc-epigraph">/);
+    expect(out).not.toContain("style=");
     expect(out).toContain("https://id.linkcite.org/iasp/epigraph");
     expect(out).toContain("\n\nThe more strictly we are watched.\n\n— Bentham\n\n</div>");
     expect(out).not.toMatch(/^>/m);
@@ -402,7 +406,7 @@ describe("epigraph and interlude in the Ghost exporter", () => {
 
   it("keeps a quote marker's attributes on the epigraph", () => {
     const out = ghost(["<!-- quote 829 -->", "::: {.epigraph}", "Words.", "", "— Someone [@key, p. 1]", ":::"].join("\n"));
-    expect(out).toMatch(/<div class="epigraph"[^>]*data-quote-id="829"[^>]*role="doc-epigraph"/);
+    expect(out).toMatch(/<div class="iasp-epigraph epigraph"[^>]*data-quote-id="829"[^>]*role="doc-epigraph"/);
   });
 
   it("keeps the epigraph a plain blockquote in clean Markdown", () => {
@@ -413,9 +417,10 @@ describe("epigraph and interlude in the Ghost exporter", () => {
 
   it("gives an interlude a centred break and an indented italic passage", () => {
     const out = ghost(["::: {.interlude .reflection}", "A pause.", "", "Second paragraph.", ":::"].join("\n"));
-    expect(out).toMatch(/<div class="interlude reflection"[^>]*data-iasp-delivery="interlude"[^>]*style="[^"]*font-style: italic/);
+    expect(out).toMatch(/<div class="iasp-interlude interlude reflection"[^>]*data-iasp-delivery="interlude"/);
     expect(out).toContain("https://id.linkcite.org/iasp/interlude");
-    expect(out).toMatch(/<p aria-hidden="true" style="text-align: center[^"]*">⁂<\/p>\n\nA pause\.\n\nSecond paragraph\.\n\n<\/div>/);
+    expect(out).toMatch(/<p class="iasp-interlude-break" aria-hidden="true">⁂<\/p>\n\nA pause\.\n\nSecond paragraph\.\n\n<\/div>/);
+    expect(out).not.toContain("style=");
   });
 
   it("sets an interlude between scene breaks in clean Markdown", () => {
