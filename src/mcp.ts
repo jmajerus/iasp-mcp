@@ -4,7 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { DB } from "./db.js";
 import { publishToGhost } from "./ghost-publish.js";
-import { rerenderGhostPost } from "./ghost-rerender.js";
+import { getGhostPost, rerenderGhostPost } from "./ghost-rerender.js";
 import { inspectMarkdown, manageAiDisclosure, wrapByDirectory } from "./markdown.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import {
@@ -290,6 +290,20 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         const iasp = iaspEdition(db);
         return { ...(await publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })), iasp };
       }),
+  );
+
+  server.registerTool(
+    "get_ghost_post",
+    {
+      title: "Read one Ghost post's state",
+      description:
+        "Read one Ghost post by id, for whoever keeps its source: its status ('draft', 'published', 'scheduled'), title, slug, url (the public URL once published), custom_excerpt, reading_time, tags, updated_at, and body_sha256, the fingerprint of its Markdown card, comparable with the rendered_sha256 publish_to_ghost returned (a different value means a person edited the body in Ghost). Outcome 'not in Ghost' when the post was deleted. Read-only.",
+      inputSchema: {
+        post_id: z.string().min(1).describe("The Ghost post id"),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    ({ post_id }) => runAsync(() => getGhostPost({ postId: post_id })),
   );
 
   server.registerTool(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ghostBodySha256, lexicalMarkdownDocument, publishToGhost, renderGhostBody } from "../src/ghost-publish.js";
-import { firstTextDifference, markdownCard, rerenderGhostPost, visibleText } from "../src/ghost-rerender.js";
+import { firstTextDifference, getGhostPost, markdownCard, rerenderGhostPost, visibleText } from "../src/ghost-rerender.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
 const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
@@ -137,5 +137,30 @@ describe("rerender_ghost_post", () => {
     const { fetchImpl } = stubGhost([]);
     const result = await rerenderGhostPost({ postId: "gone", markdown: ARTICLE, expectedSha256: "0".repeat(64), env: ENV, fetchImpl });
     expect(result.outcome).toBe("not in Ghost");
+  });
+});
+
+describe("get_ghost_post", () => {
+  it("reads a post's status, link details, and body fingerprint, without writing", async () => {
+    const body = await currentRender();
+    const post = {
+      id: "p1", title: "Reading Images", status: "published", updated_at: "2026-12-05T00:00:01.000Z",
+      lexical: lexicalMarkdownDocument(body), slug: "reading-images", url: "https://lesson.example.org/reading-images/",
+      custom_excerpt: "Captions.", reading_time: 4, tags: [{ name: "#cc-catalogue-verification", slug: "hash-cc" }],
+    };
+    const { fetchImpl, puts } = stubGhost([post as unknown as Post]);
+    expect(await getGhostPost({ postId: "p1", env: ENV, fetchImpl })).toEqual({
+      id: "p1", title: "Reading Images", slug: "reading-images", status: "published",
+      url: "https://lesson.example.org/reading-images/", custom_excerpt: "Captions.", reading_time: 4,
+      tags: [{ name: "#cc-catalogue-verification" }], updated_at: "2026-12-05T00:00:01.000Z",
+      body_sha256: ghostBodySha256(body),
+    });
+    expect(puts).toHaveLength(0);
+  });
+
+  it("says when the post is gone, and gives no fingerprint for a body that isn't one Markdown card", async () => {
+    expect(await getGhostPost({ postId: "gone", env: ENV, fetchImpl: stubGhost([]).fetchImpl })).toEqual({ post_id: "gone", outcome: "not in Ghost" });
+    const odd = { id: "p2", title: "x", status: "draft", updated_at: "t", lexical: JSON.stringify({ root: { children: [] } }) };
+    expect(await getGhostPost({ postId: "p2", env: ENV, fetchImpl: stubGhost([odd]).fetchImpl })).toMatchObject({ body_sha256: null });
   });
 });

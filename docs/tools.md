@@ -11,6 +11,7 @@
 | `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, and quoted words and citations against `quote-mcp` |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
 | `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API; a person publishes it. Revises a draft by `post_id`, by its `for` tag, or by its title; the slug comes from the title. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
+| `get_ghost_post` | Read one Ghost post's state | Status, title, slug, URL, excerpt, reading time, tags, and `body_sha256` (comparable with `rendered_sha256`) of one post, for whoever keeps its source. Read-only |
 | `rerender_ghost_post` | Render a Ghost post again from its IASP source | After a renderer change, render one post again from the source its caller keeps; previews unless `apply: true`. Skips a post edited in Ghost, and changes a published post only when its words and links stay the same |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
@@ -190,7 +191,11 @@ The result has `preview_url` (the draft, for review), `url_when_published` and `
 
 Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
 
-### `rerender_ghost_post`
+### `get_ghost_post`
+
+Reads one Ghost post by `post_id`, for whoever keeps its source (Concept Clusters' Sync from Ghost uses it when a publish webhook was missed): `status`, `title`, `slug`, `url` (public once published), `custom_excerpt`, `reading_time`, `tags`, `updated_at`, and `body_sha256`, the fingerprint of its Markdown card. A `body_sha256` that differs from the `rendered_sha256` last returned means a person edited the body in Ghost; it is `null` when the body isn't one Markdown card. A deleted post gives `outcome: "not in Ghost"`. Read-only.
+
+## `rerender_ghost_post`
 
 Renders one Ghost post again from its IASP source, for a renderer change the site stylesheet can't carry (new markup, a different element), or to bring a post's inline look (what email and RSS readers see) up to date after a style change. On the site, a change of colours or spacing needs only a deploy, which updates the stylesheet. This server keeps no source: the caller does (Concept Clusters for its essays) and passes it in.
 

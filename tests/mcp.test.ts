@@ -74,7 +74,7 @@ describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
     expect(proxiedAdminRes.status).toBe(401);
   });
 
-  it("exposes all 11 MCP tools over Streamable HTTP /mcp", async () => {
+  it("exposes all 12 MCP tools over Streamable HTTP /mcp", async () => {
     const client = new Client({ name: "iasp-test-client", version: "1.0.0" });
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
     await client.connect(transport);
@@ -86,6 +86,7 @@ describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
         "ai_disclosure",
         "compose_intent",
         "get_authoring_guide",
+        "get_ghost_post",
         "inspect_markdown",
         "list_terms",
         "publish_to_ghost",
