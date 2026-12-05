@@ -788,7 +788,7 @@ In a single article, \`inline\` and \`copyright\` place the \`note.ai\` box befo
 - \`note.<variant>\`, \`sidebar\`, \`callout\`, \`bridge\`, \`example\`, and \`definition\` fences become HTML \`<div class="iasp-box" data-iasp-style="…">\` containers with a blank line after the badge header, so Ghost's CommonMark parser renders all inner Markdown (bold, links, citations, footnotes) natively.
 - \`epigraph\` and \`epigraph-inline\` fences become a \`<div class="iasp-epigraph" role="doc-epigraph">\`, set narrower, right-aligned and italic, not a blockquote (which a Ghost theme styles as a body quote).
 - \`interlude\` fences become a \`<div class="iasp-interlude">\` with a centred ⁂ break above the passage, indented and italic.
-- None of these carry inline styles: their look is one site stylesheet that \`publish_to_ghost\` keeps in Ghost's code injection (head) and the server refreshes at start-up, so a change to the look restyles every essay without saving any post again.
+- None of these carry inline styles: their look is one site stylesheet (\`/content/files/iasp/ghost.css\`, copied there on deploy and loaded by the site header), so a change to the look restyles every essay without saving any post again.
 - If a companion \`<article>.ai.json\` sidecar exists, the disclosure block is injected automatically before \`## Works Cited\`.`,
     },
   };

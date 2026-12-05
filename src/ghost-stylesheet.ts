@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   BRIDGE_GHOST_STYLE,
   CALLOUT_GHOST_STYLE,
@@ -14,8 +13,8 @@ import {
  *
  * The ghost render marks each block with classes (`iasp-box` plus `data-iasp-style`, `iasp-epigraph`,
  * `iasp-interlude`) and no inline styles, so a change here restyles every essay on the site at once,
- * without saving any post again. The sheet lives in Ghost's site code injection (head), between two
- * marker comments, beside whatever else a person keeps there.
+ * without saving any post again. `npm run deploy` copies the sheet to Ghost's content/files
+ * (GHOST_STYLESHEET_PATH), and the site header loads it through ghostStylesheetSnippet.
  */
 
 /** Each boxed block's style key (the `data-iasp-style` value) and its colours and badge. */
@@ -58,29 +57,18 @@ export function ghostStylesheet(): string {
   return `${rules.join("\n")}\n`;
 }
 
-const START = "<!-- iasp-mcp stylesheet";
-const END = "<!-- /iasp-mcp stylesheet -->";
-
-/** The code-injection block: `<!-- iasp-mcp stylesheet <hash> -->`, the `<style>`, the end marker. */
-export function ghostStylesheetBlock(css = ghostStylesheet()): string {
-  const hash = createHash("sha256").update(css).digest("hex").slice(0, 12);
-  return `${START} ${hash} (written by publish_to_ghost; edits here are replaced) -->\n<style>\n${css}</style>\n${END}`;
-}
+/** Where the sheet is served from: a file in Ghost's content/files, which Ghost serves as it is. */
+export const GHOST_STYLESHEET_PATH = "/content/files/iasp/ghost.css";
 
 /**
- * `head` (Ghost's codeinjection_head) with the current stylesheet block: an older block is replaced in
- * place, a missing one appended. Everything outside the markers is kept as it was.
+ * What a person adds once to Ghost's Code injection (Site header). Ghost serves content/files with a
+ * one-year cache, so the link carries the hour: a new sheet reaches every reader within the hour, with
+ * no change to the site header. Without JavaScript the plain link still loads a (possibly older) sheet.
+ * API keys can't write site settings, so this step can't be done for the person.
  */
-export function withGhostStylesheet(head: string, block = ghostStylesheetBlock()): { value: string; changed: boolean } {
-  const current = head ?? "";
-  const start = current.indexOf(START);
-  const end = start >= 0 ? current.indexOf(END, start) : -1;
-  let value: string;
-  if (start >= 0 && end >= 0) {
-    value = current.slice(0, start) + block + current.slice(end + END.length);
-  } else {
-    const sep = current.trim() ? (current.endsWith("\n") ? "" : "\n") : "";
-    value = `${current.trim() ? current + sep : ""}${block}\n`;
-  }
-  return { value, changed: value !== current };
+export function ghostStylesheetSnippet(path = GHOST_STYLESHEET_PATH): string {
+  return (
+    `<script>document.write('<link rel="stylesheet" href="${path}?h='+Math.floor(Date.now()/36e5)+'">')</script>` +
+    `<noscript><link rel="stylesheet" href="${path}"></noscript>`
+  );
 }
