@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { DB } from "./db.js";
 import { publishToGhost } from "./ghost-publish.js";
+import { rerenderGhostPosts } from "./ghost-rerender.js";
 import { inspectMarkdown, manageAiDisclosure, wrapByDirectory } from "./markdown.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import {
@@ -27,7 +28,7 @@ Typical flow:
 1. Explore or choose intent with list_terms, compose_intent, or get_authoring_guide.
 2. Check a draft with inspect_markdown and validate_markdown (catches unbalanced ::: fences, level-1 headers inside sidebars, missing .include files, and unknown/retired classes).
 3. Render end to end with render_document (formats: md, ghost, html, pdf, pdf-print, epub, docx, rtf; pass source: "demo" or "interop" to build the bundled showcase essays) or manage per-article AI disclosures with ai_disclosure.
-4. Save a finished article to the Ghost site with publish_to_ghost. It is always a draft: a person reviews and publishes it in Ghost. For a Concept Clusters catalogue essay or a puzzle's extended lesson, pass 'for'; publishing then links it there automatically.`;
+4. Save a finished article to the Ghost site with publish_to_ghost. It is always a draft: a person reviews and publishes it in Ghost. For a Concept Clusters catalogue essay or a puzzle's extended lesson, pass 'for'; publishing then links it there automatically. After the renderer changes, rerender_ghost_posts brings saved posts up to date from their kept source.`;
 
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -282,7 +283,22 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ bibtex_content, post_id, ...rest }) => runAsync(() => publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })),
+    ({ bibtex_content, post_id, ...rest }) => runAsync(() => publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content, db })),
+  );
+
+  server.registerTool(
+    "rerender_ghost_posts",
+    {
+      title: "Render Ghost posts again from their IASP source",
+      description:
+        "After the IASP renderer changes, render Ghost posts again from the IASP source publish_to_ghost kept for them, and save the new body. By default it only reports what would change (apply: false); pass apply: true to save. Omit post_ids to cover every post with a kept source. A post whose body a person has edited in Ghost since it was last saved is left alone ('edited in Ghost'). A published post is saved only when its words and links come out the same ('text would change' otherwise, with the first difference): a re-render changes how a published essay looks, never what it says. Posts saved before sources were kept report 'no source'. Title, excerpt, tags, and status are never touched.",
+      inputSchema: {
+        post_ids: z.array(z.string()).optional().describe("Ghost post ids to render again (default: every post with a kept source)"),
+        apply: z.boolean().optional().describe("Save the new renders (default false: report only)"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    ({ post_ids, apply }) => runAsync(() => rerenderGhostPosts({ db, postIds: post_ids, apply })),
   );
 
   server.registerTool(

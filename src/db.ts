@@ -5,7 +5,7 @@ import Database from "better-sqlite3";
 
 export type DB = Database.Database;
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const SEED_PATH = resolve(PROJECT_ROOT, "vocab/iasp-seed.json");
@@ -58,6 +58,16 @@ CREATE TABLE IF NOT EXISTS concept_sets (
   recipe TEXT,
   former_slugs TEXT NOT NULL DEFAULT '[]',
   updated_at TEXT NOT NULL
+);
+
+-- The IASP source of each post publish_to_ghost saved, so the post can be rendered again when the
+-- renderer changes. rendered_sha256 is the body as sent, to tell a later edit in Ghost from our own.
+CREATE TABLE IF NOT EXISTS ghost_sources (
+  post_id TEXT PRIMARY KEY,
+  markdown TEXT NOT NULL,
+  render_options TEXT NOT NULL DEFAULT '{}',
+  rendered_sha256 TEXT NOT NULL,
+  saved_at TEXT NOT NULL
 );
 `;
 
