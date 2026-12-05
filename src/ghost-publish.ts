@@ -72,8 +72,12 @@ export async function ensureGhostStylesheet(config: GhostConfig, fetchImpl: type
   try {
     const got = await call("GET");
     if (got.status !== 200) return `failed: reading Ghost settings answered HTTP ${got.status}`;
-    const head = got.json?.settings?.find((s) => s.key === "codeinjection_head")?.value;
-    const { value, changed } = withGhostStylesheet(typeof head === "string" ? head : "", ghostStylesheetBlock());
+    // Only a head actually read may be rewritten: writing over one we failed to read would erase it.
+    // A present but null setting is an empty head; a missing one, or anything not a string, is a failed read.
+    const setting = got.json?.settings?.find((s) => s.key === "codeinjection_head");
+    if (!setting) return "failed: Ghost's settings answer has no codeinjection_head";
+    if (setting.value !== null && typeof setting.value !== "string") return "failed: Ghost's codeinjection_head is not text";
+    const { value, changed } = withGhostStylesheet(setting.value ?? "", ghostStylesheetBlock());
     if (!changed) return "current";
     const put = await call("PUT", { settings: [{ key: "codeinjection_head", value }] });
     if (put.status !== 200) return `failed: writing Ghost settings answered HTTP ${put.status}`;

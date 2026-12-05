@@ -10,7 +10,8 @@ import {
   publishToGhost,
   slugify,
 } from "../src/ghost-publish.js";
-import { ghostStylesheet, ghostStylesheetBlock, withGhostStylesheet } from "../src/ghost-stylesheet.js";
+import { GHOST_BOX_STYLES, ghostStylesheet, ghostStylesheetBlock, withGhostStylesheet } from "../src/ghost-stylesheet.js";
+import { NOTE_VARIANT_SPECS } from "../src/rendering-profile.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
 const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
@@ -292,11 +293,38 @@ describe("publish_to_ghost", () => {
 
   it("styles every boxed block, the epigraph and the interlude from the sheet", () => {
     const css = ghostStylesheet();
-    for (const key of ["insight", "context", "scope", "usage", "disclosure", "sidebar", "callout", "bridge", "example", "definition"]) {
-      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"]`);
+    const keys = new Set(GHOST_BOX_STYLES.values());
+    // Every note variant and every boxed delivery role has a key, and every key a rule.
+    for (const variant of Object.keys(NOTE_VARIANT_SPECS)) expect(keys).toContain(variant);
+    for (const role of ["sidebar", "callout", "bridge", "example", "definition"]) expect(keys).toContain(role);
+    for (const key of keys) {
+      const s = [...GHOST_BOX_STYLES].find(([, k]) => k === key)![0];
+      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"] { --iasp-bg: ${s.bg}; --iasp-border: ${s.border};`);
     }
     expect(css).toMatch(/\.iasp-epigraph \{[^}]*text-align: right/);
     expect(css).toMatch(/\.iasp-interlude \{[^}]*font-style: italic/);
+  });
+
+  it("never writes the head when Ghost's answer doesn't include it", async () => {
+    const config = ghostConfigFromEnv(ENV);
+    const answers = [
+      new Response(JSON.stringify({ settings: [{ key: "title", value: "Site" }] }), { status: 200 }),
+      new Response("<html>not json</html>", { status: 200 }),
+      new Response(JSON.stringify({ settings: [{ key: "codeinjection_head", value: 42 }] }), { status: 200 }),
+    ];
+    for (const answer of answers) {
+      const methods: string[] = [];
+      const fetchImpl = (async (_url: string, init: RequestInit) => {
+        methods.push(init.method ?? "GET");
+        return answer;
+      }) as unknown as typeof fetch;
+      expect(await ensureGhostStylesheet(config, fetchImpl)).toMatch(/^failed: /);
+      expect(methods).toEqual(["GET"]);
+    }
+    // A present but null head is empty: the sheet is written.
+    const { site, fetchImpl } = stubGhost(undefined, { head: null as unknown as string });
+    expect(await ensureGhostStylesheet(config, fetchImpl)).toBe("updated");
+    expect(site.head).toBe(`${ghostStylesheetBlock()}\n`);
   });
 
   it("saves the draft even when the stylesheet can't be written, and says so", async () => {
