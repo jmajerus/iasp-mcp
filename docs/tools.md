@@ -186,7 +186,7 @@ To revise a draft, pass the `id` from the earlier result as `post_id`. Without i
 
 Each call reads the site header and reports `stylesheet`: `linked`, `not linked` (with a warning that gives the snippet), or `unchecked` and why. It never stops the draft being saved. Posts saved before the stylesheet existed keep their inline styles until they are saved again.
 
-The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, `rendered_sha256` (the fingerprint of the body sent, for whoever keeps the source; see `rerender_ghost_post`), plus `for` with the tag when one was given.
+The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, `rendered_sha256` (the fingerprint of the body sent, for whoever keeps the source; see `rerender_ghost_post`), `iasp` (which IASP rendered it: `vocabulary` is the IASP vocabulary's place in terminology-mcp's change log, `{log, through}`, and `renderer` is this server's deployed commit; whoever keeps the source records it, so a later renderer knows what dialect the source was written in), plus `for` with the tag when one was given.
 
 Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
 
@@ -210,5 +210,5 @@ Renders one Ghost post again from its IASP source, for a renderer change the sit
 | `text would change` | A published or scheduled post whose words or links would change, with the first `difference`. Refused: a re-render changes how a published essay looks, never what it says. A change of content goes through unpublish, revise, publish |
 | `not in Ghost` | The post was deleted in Ghost |
 
-The result's `rendered_sha256` is the body's fingerprint afterwards; keep it for the next call. Words and links are compared as a reader sees them: the words and numbers, and the URLs linked to (however the link is written: quoted or unquoted attributes, Markdown links, autolinks). Markup, attributes, punctuation, comments, and `aria-hidden` decoration don't count; a changed badge label does. Only the body is saved: title, excerpt, tags, slug, and status are never touched. Saving a published post fires Ghost's `post.published.edited` webhook.
+The result's `rendered_sha256` is the body's fingerprint afterwards; keep it for the next call. `iasp` names the IASP that rendered it, as for `publish_to_ghost`. Words and links are compared as a reader sees them: the words and numbers, and the URLs linked to (however the link is written: quoted or unquoted attributes, Markdown links, autolinks). Markup, attributes, punctuation, comments, and `aria-hidden` decoration don't count; a changed badge label does. Only the body is saved: title, excerpt, tags, slug, and status are never touched. Saving a published post fires Ghost's `post.published.edited` webhook.
 

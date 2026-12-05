@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { iaspEdition } from "./edition.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { DB } from "./db.js";
@@ -283,7 +284,11 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ bibtex_content, post_id, ...rest }) => runAsync(() => publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })),
+    ({ bibtex_content, post_id, ...rest }) =>
+      runAsync(async () => ({
+        ...(await publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })),
+        iasp: iaspEdition(db),
+      })),
   );
 
   server.registerTool(
@@ -305,8 +310,8 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
     ({ post_id, markdown, rendered_sha256, apply, stage, bibliography, bibtex_content, csl }) =>
-      runAsync(() =>
-        rerenderGhostPost({
+      runAsync(async () => ({
+        ...(await rerenderGhostPost({
           postId: post_id,
           markdown,
           expectedSha256: rendered_sha256,
@@ -315,8 +320,9 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           bibliography,
           bibtexContent: bibtex_content,
           csl,
-        }),
-      ),
+        })),
+        iasp: iaspEdition(db),
+      })),
   );
 
   server.registerTool(
