@@ -23,7 +23,7 @@ import {
   NOTE_VARIANT_SPECS,
   SIDEBAR_GHOST_STYLE,
 } from "./rendering-profile.js";
-import { ghostStyleKey } from "./ghost-stylesheet.js";
+import { GHOST_DECLARATIONS, ghostStyleKey, inlineStyle } from "./ghost-stylesheet.js";
 
 /**
  * TypeScript port of `iasp_tooling/scripts/ghost_export.py` and `update_ai_turns.py`.
@@ -459,15 +459,19 @@ export function wrapGhostBlock(
   classes: string[] = [],
   extras: BlockProvenanceExtras = {},
 ): string {
-  // Its look comes from the site stylesheet (ghost-stylesheet.ts), keyed by data-iasp-style.
-  const opened = openDiv(buildBlockSemantics(["iasp-box", ...classes], extras), `data-iasp-style="${ghostStyleKey(style)}"`);
+  // Its look is inline, for email and the Ghost editor; the site stylesheet (ghost-stylesheet.ts), keyed by
+  // data-iasp-style, overrides it on the site.
+  const opened = openDiv(
+    buildBlockSemantics(["iasp-box", ...classes], extras),
+    `data-iasp-style="${ghostStyleKey(style)}" style="${inlineStyle(GHOST_DECLARATIONS.box(style))}"`,
+  );
   let header: string;
   if (noBadge) {
     header = `\n${opened}`;
   } else if (style.glyphOnly) {
-    header = `\n${opened}\n<p class="iasp-glyph">${style.glyph}</p>`;
+    header = `\n${opened}\n<p class="iasp-glyph" style="${inlineStyle(GHOST_DECLARATIONS.glyph())}">${style.glyph}</p>`;
   } else {
-    header = `\n${opened}\n<div class="iasp-badge">${style.glyph} ${style.label}</div>`;
+    header = `\n${opened}\n<div class="iasp-badge" style="${inlineStyle(GHOST_DECLARATIONS.badge(style))}">${style.glyph} ${style.label}</div>`;
   }
   return `${header}\n\n${innerMd.trim()}\n\n</div>\n`;
 }
@@ -498,14 +502,18 @@ export function wrapGhostEpigraphBlock(
   classes: string[] = ["epigraph"],
   extras: BlockProvenanceExtras = {},
 ): string {
-  const opened = openDiv(buildBlockSemantics(["iasp-epigraph", ...classes], extras), `role="doc-epigraph"`);
+  const opened = openDiv(
+    buildBlockSemantics(["iasp-epigraph", ...classes], extras),
+    `role="doc-epigraph" style="${inlineStyle(GHOST_DECLARATIONS.epigraph())}"`,
+  );
   return `\n${opened}\n\n${epigraphLines(innerMd).join("\n")}\n\n</div>\n`;
 }
 
 /** Ghost's interlude: a centred break, then the passage indented and italic, as a pause in the essay. */
 export function wrapGhostInterlude(innerMd: string, classes: string[] = ["interlude"], extras: BlockProvenanceExtras = {}): string {
-  const opened = openDiv(buildBlockSemantics(["iasp-interlude", ...classes], extras));
-  return `\n${opened}\n<p class="iasp-interlude-break" aria-hidden="true">⁂</p>\n\n${innerMd.trim()}\n\n</div>\n`;
+  const opened = openDiv(buildBlockSemantics(["iasp-interlude", ...classes], extras), `style="${inlineStyle(GHOST_DECLARATIONS.interlude())}"`);
+  const pause = `<p class="iasp-interlude-break" aria-hidden="true" style="${inlineStyle(GHOST_DECLARATIONS.interludeBreak())}">⁂</p>`;
+  return `\n${opened}\n${pause}\n\n${innerMd.trim()}\n\n</div>\n`;
 }
 
 /** Clean Markdown's interlude: the passage between two scene breaks. */

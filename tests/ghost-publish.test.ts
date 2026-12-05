@@ -10,7 +10,14 @@ import {
   publishToGhost,
   slugify,
 } from "../src/ghost-publish.js";
-import { GHOST_BOX_STYLES, GHOST_STYLESHEET_PATH, ghostStylesheet, ghostStylesheetSnippet } from "../src/ghost-stylesheet.js";
+import {
+  GHOST_BOX_STYLES,
+  GHOST_DECLARATIONS,
+  GHOST_STYLESHEET_PATH,
+  ghostStylesheet,
+  ghostStylesheetSnippet,
+  inlineStyle,
+} from "../src/ghost-stylesheet.js";
 import { NOTE_VARIANT_SPECS } from "../src/rendering-profile.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
@@ -286,7 +293,7 @@ describe("publish_to_ghost", () => {
     expect(snippet).toContain(`<noscript><link rel="stylesheet" href="${GHOST_STYLESHEET_PATH}"></noscript>`);
   });
 
-  it("styles every boxed block, the epigraph and the interlude from the sheet", () => {
+  it("styles every boxed block, the epigraph and the interlude from the sheet, overriding the inline look", () => {
     const css = ghostStylesheet();
     const keys = new Set(GHOST_BOX_STYLES.values());
     // Every note variant and every boxed delivery role has a key, and every key a rule.
@@ -294,10 +301,20 @@ describe("publish_to_ghost", () => {
     for (const role of ["sidebar", "callout", "bridge", "example", "definition"]) expect(keys).toContain(role);
     for (const key of keys) {
       const s = [...GHOST_BOX_STYLES].find(([, k]) => k === key)![0];
-      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"] { --iasp-bg: ${s.bg}; --iasp-border: ${s.border};`);
+      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"] { background-color: ${s.bg} !important; border-left: 4px solid ${s.border} !important;`);
+      expect(css).toContain(`.iasp-box[data-iasp-style="${key}"] .iasp-badge { display: inline-block !important; background-color: ${s.badgeBg} !important; color: ${s.badgeFg} !important;`);
     }
-    expect(css).toMatch(/\.iasp-epigraph \{[^}]*text-align: right/);
-    expect(css).toMatch(/\.iasp-interlude \{[^}]*font-style: italic/);
+    expect(css).toMatch(/\.iasp-epigraph \{[^}]*text-align: right !important/);
+    expect(css).toMatch(/\.iasp-interlude \{[^}]*font-style: italic !important/);
+    // Every property the render writes inline, the sheet sets too, so the site never shows an inline leftover.
+    const s = GHOST_BOX_STYLES.keys().next().value!;
+    for (const [element, declarations] of [
+      ["box", GHOST_DECLARATIONS.box(s)], ["badge", GHOST_DECLARATIONS.badge(s)], ["epigraph", GHOST_DECLARATIONS.epigraph()],
+      ["interlude", GHOST_DECLARATIONS.interlude()], ["glyph", GHOST_DECLARATIONS.glyph()], ["interludeBreak", GHOST_DECLARATIONS.interludeBreak()],
+    ] as const) {
+      for (const [property, value] of Object.entries(declarations)) expect(css, `${element} ${property}`).toContain(`${property}: ${value} !important;`);
+      expect(inlineStyle(declarations)).not.toContain('"');
+    }
   });
 
   it("saves the draft when the header can't be checked, without a false warning", async () => {
