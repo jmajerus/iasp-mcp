@@ -27,6 +27,7 @@ const ENV_NAMES = [
   "IASP_PORT",
   "GHOST_ADMIN_URL",
   "GHOST_ADMIN_API_KEY",
+  "IASP_GHOST_CSL",
 ];
 
 const USAGE = `Usage: npm run deploy -- [--provision | --env | --ghost-css] [--skip-tests]

@@ -202,7 +202,12 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           .string()
           .optional()
           .describe("Inline BibTeX entries for --citeproc. Optional: cited keys these lack are fetched from Zotero / the Calibre libraries; entries given here always win"),
-        csl: z.string().optional().describe("Optional path to a .csl citation style file"),
+        csl: z
+          .string()
+          .optional()
+          .describe(
+            "Optional citation style: a bundled style by name ('chicago-notes-bibliography' for footnotes, 'chicago-shortened-notes-bibliography', 'chicago-author-date'), or a path to a .csl file. Default: Pandoc's built-in Chicago author-date",
+          ),
         ai_disclosure: z.string().optional().describe("Deprecated: legacy disclosure text for inline Markdown, printed like a .ai.json sidecar (front-matter ai-disclosure.statement wins). Prefer front-matter `ai-disclosure` and `provenance`"),
         technical_note: z.string().optional().describe("Deprecated: legacy technical note for inline Markdown (front-matter ai-disclosure.technical-note wins)"),
         disclosure_variant: z.string().optional().describe("Deprecated: box style for the legacy disclosure text (default 'ai')"),
@@ -286,7 +291,12 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           })
           .optional()
           .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. Pass the same credit on every render of a post, or its body (and fingerprint) changes."),
-        csl: z.string().optional().describe("Optional .csl citation style"),
+        csl: z
+          .string()
+          .optional()
+          .describe(
+            "Optional citation style, by bundled name or .csl path (as for render_document). Default: the server's Ghost style (IASP_GHOST_CSL, normally 'chicago-notes-bibliography'), so citations become footnotes; 'chicago-author-date' for parenthetical citations",
+          ),
       },
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -334,7 +344,10 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           })
           .optional()
           .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. The credit the post was saved with, unless it changed."),
-        csl: z.string().optional().describe("The .csl citation style the source was rendered with, if any"),
+        csl: z
+          .string()
+          .optional()
+          .describe("The citation style the source was rendered with, if one was given (unset: the server's Ghost style, as for publish_to_ghost)"),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },

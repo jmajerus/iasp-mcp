@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findCitations, resolveCitations } from "../src/citeproc.js";
 import { stripLeadingTitleH1, wrapGhostEpigraph } from "../src/ghost.js";
+import { renderGhostBody } from "../src/ghost-publish.js";
 import { detectToolchain, renderDocument } from "../src/render.js";
 
 const hasPandoc = detectToolchain().pandoc.available;
@@ -86,6 +87,49 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("turns citations into footnotes after the punctuation with a bundled note style, short form on repeats", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-cite-"));
+    try {
+      const markdown = [
+        "Seen [@foucault1977discipline, p. 187]. Again [@foucault1977discipline, p. 200], then more.",
+        "",
+        "> The fact of being constantly seen. [@foucault1977discipline, p. 187]",
+        "",
+        "## References",
+        "",
+      ].join("\n");
+      const build = await renderDocument({
+        markdown,
+        formats: ["md", "ghost"],
+        outputDir: tmp,
+        bibtexContent: BIB,
+        csl: "chicago-notes-bibliography",
+        returnContent: true,
+      });
+      for (const artifact of build.artifacts) {
+        const out = artifact.content!;
+        expect(out).toContain("Seen.[^iasp-cite-1] Again,[^iasp-cite-2] then more.");
+        expect(out).toContain("> The fact of being constantly seen.[^iasp-cite-3]");
+        expect(out).toContain("[^iasp-cite-1]: Michel Foucault, *Discipline and Punish* (Pantheon, 1977), 187.");
+        expect(out).toContain("[^iasp-cite-2]: Foucault, *Discipline and Punish*, 200.");
+        expect(out).toMatch(/## References\n\nFoucault, Michel\. \*Discipline and Punish\*\. Pantheon, 1977\./);
+        expect(artifact.warnings).toEqual([]);
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 30_000); // The Chicago 18th-edition styles take about two seconds per pandoc call to load.
+
+  it("renders Ghost essays with footnotes by default, and author-date when IASP_GHOST_CSL is none", async () => {
+    const markdown = "Seen [@foucault1977discipline, p. 187].\n\n## References\n";
+    const footnoted = await renderGhostBody({ markdown, bibtexContent: BIB, env: { ...process.env, IASP_GHOST_CSL: undefined } });
+    expect(footnoted.artifact.content).toContain("Seen.[^iasp-cite-1]");
+    const authorDate = await renderGhostBody({ markdown, bibtexContent: BIB, env: { ...process.env, IASP_GHOST_CSL: "none" } });
+    expect(authorDate.artifact.content).toContain("Seen (Foucault 1977, 187).");
+    const named = await renderGhostBody({ markdown, bibtexContent: BIB, csl: "chicago-author-date", env: process.env });
+    expect(named.artifact.content).toContain("Seen (Foucault 1977, 187).");
+  }, 30_000);
 
   it("keeps the ghost title H1 when asked and reports missing keys", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-cite-"));
