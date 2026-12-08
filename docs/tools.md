@@ -96,7 +96,7 @@ Takes `path` or inline `markdown` and checks seven authoring rules before Pandoc
 | `stage` | `"final"` (default; renders `.final`, strips `.draft`) or `"draft"` (renders `.draft`, strips `.final`). |
 | `bibliography` | Path to a bibliography (`.bib`, CSL `.json`, or any format Pandoc reads) for `--citeproc`. Defaults to the frontmatter `bibliography`. Applies to every format: `md` and `ghost` resolve `[@key, loc]` citations in place and fill the `## References` (or `Bibliography` / `Works Cited`) section; a note-style `csl` turns citations into `[^iasp-cite-N]` footnotes. If citations are present but no bibliography is available, `md` and `ghost` leave them as written and return a warning. |
 | `bibtex_content` | Inline BibTeX entries for `--citeproc`. Optional: see [Bibliography from the library](#bibliography-from-the-library). |
-| `csl` | Optional `.csl` citation style path. |
+| `csl` | Optional citation style: the name of a bundled style (`chicago-notes-bibliography`, `chicago-shortened-notes-bibliography`, `chicago-author-date`; see `assets/csl`), or a `.csl` file path (relative to the server's checkout, or absolute). Unset, Pandoc's built-in Chicago author-date style is used, except for Ghost essays (see [Citations in Ghost essays](#citations-in-ghost-essays)). |
 | `ai_disclosure`, `technical_note`, `disclosure_variant` | Deprecated: legacy disclosure text for inline Markdown, treated like a `.ai.json` sidecar. Prefer front-matter `ai-disclosure` and `provenance` (see [AI disclosure](#ai-disclosure)). |
 | `optimize_pdf` | Linearize generated PDFs with `qpdf --linearize` when available (`true` by default). |
 | `validate_epub` | Validate generated EPUBs with `epubcheck` (`false` by default; `true` in `npm run demo`). |
@@ -189,6 +189,10 @@ To revise a draft, pass the `id` from the earlier result as `post_id`. Without i
 
 Each call reads the site header and reports `stylesheet`: `linked`, `not linked` (with a warning that gives the snippet), or `unchecked` and why. It never stops the draft being saved.
 
+#### Citations in Ghost essays
+
+Ghost essays cite in footnotes. When `csl` is not given, `publish_to_ghost` and `rerender_ghost_post` render with the bundled `chicago-notes-bibliography` style (Chicago 18th edition, notes and bibliography): each `[@key, p. 44]` becomes a superscript footnote mark placed after the punctuation that follows it, the first note for a work is a full reference and later ones a short form ("Arendt, *On Violence*, 53."), and the `## References` section holds the bibliography. `IASP_GHOST_CSL` on the server changes that default (`chicago-shortened-notes-bibliography` for short notes throughout, a `.csl` path, or `none` for Pandoc's built-in author-date style), and a caller's `csl` always wins (`chicago-author-date` for parenthetical citations). A post saved without `csl` before this default existed renders with footnotes the next time it is rendered: a draft changes, and a published post is refused by `rerender_ghost_post` as `text would change`, since its words would differ.
+
 The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, `rendered_sha256` (the fingerprint of the body sent, for whoever keeps the source; see `rerender_ghost_post`), `iasp` (which IASP rendered it: `vocabulary` is the IASP vocabulary's place in terminology-mcp's change log, `{log, through}`, and `renderer` is this server's deployed commit; whoever keeps the source records it, so a later renderer knows what dialect the source was written in), plus `for` with the tag when one was given.
 
 Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
@@ -207,7 +211,7 @@ Renders one Ghost post again from its IASP source, for a renderer change the sit
 | `markdown` | Its IASP source |
 | `rendered_sha256` | The fingerprint `publish_to_ghost` or the last re-render returned |
 | `apply` | `true` saves the new render; default `false` reports what would change |
-| `stage`, `bibliography`, `bibtex_content`, `csl` | The render options the source was saved with |
+| `stage`, `bibliography`, `bibtex_content`, `csl` | The render options the source was saved with (`csl` unset: the Ghost default, see [Citations in Ghost essays](#citations-in-ghost-essays)) |
 | `credit` | The credit the post was saved with (see [AI disclosure](#ai-disclosure)) |
 
 | Outcome | Meaning |

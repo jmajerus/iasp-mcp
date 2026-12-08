@@ -40,6 +40,7 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 | `ACCESS_TEAM_DOMAIN` | none | Cloudflare Access team URL (e.g. `https://linkbud.cloudflareaccess.com`) used to verify `Cf-Access-Jwt-Assertion` headers on non-LAN requests. |
 | `GHOST_ADMIN_URL` | none | Admin URL of the Ghost site `publish_to_ghost` posts to (e.g. `https://lesson.example.org`). |
 | `GHOST_ADMIN_API_KEY` | none | Admin API key of a Ghost Custom Integration (`<id>:<secret>`); unset, `publish_to_ghost` reports that Ghost publishing is not configured. |
+| `IASP_GHOST_CSL` | `chicago-notes-bibliography` | Citation style for Ghost essays when the caller gives no `csl`: a bundled style's name (`assets/csl`), a `.csl` path, or `none` for Pandoc's built-in author-date style. See [Citations in Ghost essays](tools.md#citations-in-ghost-essays). |
 | `GHOST_DEPLOY_HOST` | none | Deploy machine only: the SSH login of the Ghost site's host (e.g. `authoring@ghost.example.org`, same password as the iasp-mcp host). `npm run deploy` copies the IASP stylesheet there; unset, that step is skipped. |
 | `GHOST_CONTENT_DIR` | `/var/www/ghost/content` | Deploy machine only: the Ghost site's content directory; the stylesheet goes to `files/iasp/ghost.css` in it, owned like the directory. |
 | `AUTHORING_DEPLOY_PASSWORD` | none | SSH / sudo password for the `authoring` deploy user on `iasp-mcp.localdomain`. |
@@ -66,7 +67,7 @@ The **Deploy IASP** button in VS Code's status bar (or `npm run deploy` from the
 |---|---|---|
 | Deploy this checkout | `npm run deploy` | Builds, runs `npm test`, uploads a release tarball, installs production dependencies, migrates the store (with pre-migration backup), syncs `iasp` terms, restarts `iasp-mcp.service`, verifies `/health`, and rolls back on failure. |
 | Deploy this checkout without tests | `npm run deploy -- --skip-tests` | Same as above, skipping the local test run. |
-| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `TERMINOLOGY_PUBLIC_URL`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, `IASP_PORT`, `GHOST_ADMIN_URL`, and `GHOST_ADMIN_API_KEY` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
+| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `TERMINOLOGY_PUBLIC_URL`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, `IASP_PORT`, `GHOST_ADMIN_URL`, `GHOST_ADMIN_API_KEY`, and `IASP_GHOST_CSL` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
 | Copy only the Ghost stylesheet | `npm run deploy -- --ghost-css` | Builds and copies `ghost.css` to `GHOST_DEPLOY_HOST` (every deploy also does this). |
 | Provision LXC (one-time) | `npm run deploy -- --provision` | Installs Node 22, Pandoc, XeLaTeX (`texlive-xetex`, `texlive-latex-extra`, Pagella/DejaVu/Noto fonts), `qpdf`, `epubcheck`, creates the `iasp` system user, and sets up directories. |
 

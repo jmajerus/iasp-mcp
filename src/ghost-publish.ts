@@ -2,6 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
+import { ghostCsl } from "./csl.js";
 import { PROJECT_ROOT } from "./db.js";
 import { ToolError } from "./queries.js";
 import { GHOST_STYLESHEET_PATH, ghostStylesheetSnippet } from "./ghost-stylesheet.js";
@@ -249,16 +250,18 @@ export interface GhostRenderOptions {
 export async function renderGhostBody(
   options: GhostRenderOptions & { source?: string; markdown?: string; rootDir?: string; env?: NodeJS.ProcessEnv },
 ) {
+  const env = options.env ?? process.env;
   const rendered = await renderDocument({
     source: options.source,
     markdown: options.markdown,
     stage: options.stage,
     bibliography: options.bibliography,
     bibtexContent: options.bibtexContent,
-    csl: options.csl,
+    // Essays cite in footnotes unless the caller (or IASP_GHOST_CSL) names another style.
+    csl: ghostCsl(options.csl, env),
     credit: options.credit,
     rootDir: options.rootDir,
-    env: options.env ?? process.env,
+    env,
     formats: ["ghost"],
     returnContent: true,
     outputDir: "ghost-publish",

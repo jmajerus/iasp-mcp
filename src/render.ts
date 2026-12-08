@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import { PROJECT_ROOT } from "./db.js";
 import { type BibliographyReport, bibliographyFileKeys, bibtexKeys, fetchBibliography } from "./bibliography.js";
 import { citedKeys, resolveCitations } from "./citeproc.js";
+import { resolveCslPath } from "./csl.js";
 import { type DocumentCredit, resolveAiDisclosure } from "./ai-credit.js";
 import { type AiDisclosureMetadata, extractFrontmatter, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
 import {
@@ -328,11 +329,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       bibliographyReport ??= { sources: {}, missing: [], ambiguous: [], unfiled: [], warnings: [] };
       bibliographyReport.warnings.unshift(...bibWarnings);
     }
-    let cslPath: string | undefined;
-    if (options.csl) {
-      cslPath = resolve(rootDir, options.csl);
-      if (!existsSync(cslPath)) throw new ToolError(`CSL file not found: ${options.csl}`);
-    }
+    const cslPath = options.csl ? resolveCslPath(options.csl, rootDir) : undefined;
 
     const citeOptions = {
       bibliographyPaths,
