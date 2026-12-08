@@ -21,7 +21,7 @@ const NARRATIVE_RE = new RegExp(
 );
 const REFERENCES_HEADING_RE = /^#{1,6}[ \t]+(?:References|Bibliography|Works Cited)[ \t]*(?:\{[^}\n]*\})?[ \t]*$/im;
 const MISSING_RE = /Citeproc: citation (\S+) not found/g;
-const NOTE_MARKS_RE = /^(?:\[\^iasp-cite-\d+\])+$/;
+const TRAILING_NOTE_MARKS_RE = /(?:\[\^iasp-cite-\d+\])+$/;
 const MARKER = "IASPCITE";
 const NOTE_MARKER = "IASPNOTE";
 
@@ -298,11 +298,13 @@ export function resolveCitations(text: string, options: ResolveCitationsOptions)
       while (start > cursor && /[ \t]/.test(text[start - 1])) start--;
     }
     let end = span.end;
-    if (!span.inFootnote && NOTE_MARKS_RE.test(replacement)) {
-      // A footnote mark follows the punctuation after the citation ("power.¹"), as Pandoc places notes.
+    const marks = span.inFootnote ? null : TRAILING_NOTE_MARKS_RE.exec(replacement);
+    if (marks) {
+      // A footnote mark follows the punctuation after the citation ("power.¹", "as Arendt.¹"), as Pandoc
+      // places notes; a narrative citation keeps its author's name before the punctuation.
       const punctuation = /^[.,;:!?]+/.exec(text.slice(end))?.[0];
       if (punctuation) {
-        replacement = punctuation + replacement;
+        replacement = replacement.slice(0, marks.index) + punctuation + marks[0];
         end += punctuation.length;
       }
     }

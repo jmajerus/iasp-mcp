@@ -143,6 +143,7 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
       "No punctuation [@foucault1977discipline, p. 1] here.",
       "Is it so [@foucault1977discipline, p. 2]?! Yes [@arendt1970violence, 44; @foucault1977discipline, 3]: list.",
       "@arendt1970violence [p. 9] argues it. Also [-@arendt1970violence, 10].",
+      "As shown by @foucault1977discipline [p. 6].",
       "Own note.[^mine]",
       "",
       "[^mine]: See [@foucault1977discipline, p. 5]. And more.",
@@ -162,6 +163,8 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
       // Narrative and suppressed-author citations become notes too.
       expect(out).toContain("Arendt[^iasp-cite-4] argues it. Also.[^iasp-cite-5]");
       expect(out).toContain("[^iasp-cite-5]: *On Violence*, 10.");
+      // A narrative citation ending a sentence keeps the name in the text and the mark after the period.
+      expect(out).toContain("As shown by Foucault.[^iasp-cite-6]");
       // A citation inside the author's own footnote is written in place: no nested mark, its period untouched.
       expect(out).toMatch(/^\[\^mine\]: See \(?Foucault, \*Discipline and Punish\*, 5\)?\. And more\.$/m);
       expect(out).not.toMatch(/\[\^mine\]:.*\[\^iasp-cite/);
