@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ghostBodySha256, lexicalMarkdownDocument, publishToGhost, renderGhostBody } from "../src/ghost-publish.js";
 import { firstTextDifference, getGhostPost, markdownCard, rerenderGhostPost, visibleText } from "../src/ghost-rerender.js";
+import { detectToolchain } from "../src/render.js";
+
+const hasPandoc = detectToolchain().pandoc.available;
 
 const KEY = `abc123:${"0f".repeat(32)}`;
 const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
@@ -123,6 +126,47 @@ describe("rerender_ghost_post", () => {
     expect(published.puts).toHaveLength(0);
 
     expect((await seeded(older, "draft").call(true)).outcome).toBe("updated");
+  });
+
+  describe.skipIf(!hasPandoc)("a post saved with author-date citations before footnotes were the default", () => {
+    const BIB = "@book{arendt1970violence,\n  author = {Arendt, Hannah},\n  title = {On Violence},\n  publisher = {Harcourt},\n  year = {1970}\n}\n";
+    const CITED = "---\ntitle: Power\n---\n\n# Power\n\nPower is acting in concert [@arendt1970violence, 44].\n\n## References\n";
+    const saved = async () =>
+      (await renderGhostBody({ markdown: CITED, bibtexContent: BIB, env: { ...ENV, IASP_GHOST_CSL: "none" } })).artifact.content;
+    const rerender = (post: Post, extra: { csl?: string } = {}, sent: string) => {
+      const stub = stubGhost([post]);
+      const run = rerenderGhostPost({
+        postId: post.id, markdown: CITED, bibtexContent: BIB, expectedSha256: ghostBodySha256(sent), apply: true, env: ENV, fetchImpl: stub.fetchImpl, ...extra,
+      });
+      return { run, puts: stub.puts };
+    };
+    const post = (sent: string, status: string): Post =>
+      ({ id: "p9", title: "Power", status, updated_at: "2026-12-05T00:00:01.000Z", lexical: lexicalMarkdownDocument(sent) });
+
+    it("becomes footnoted when it is a draft", async () => {
+      const sent = await saved();
+      expect(sent).toContain("in concert (Arendt 1970, 44).");
+      const { run, puts } = rerender(post(sent, "draft"), {}, sent);
+      expect(await run).toMatchObject({ outcome: "updated" });
+      const body = puts[0].body.posts[0].lexical as string;
+      expect(body).toContain("in concert.[^iasp-cite-1]");
+      expect(body).toContain("[^iasp-cite-1]: Hannah Arendt, *On Violence* (Harcourt, 1970), 44.");
+    }, 30_000);
+
+    it("is refused when published, since its words would change", async () => {
+      const sent = await saved();
+      const { run, puts } = rerender(post(sent, "published"), {}, sent);
+      expect(await run).toMatchObject({ outcome: "text would change" });
+      expect(puts).toHaveLength(0);
+    }, 30_000);
+
+    it("stays as it is when the caller passes the author-date style it was saved with", async () => {
+      const sent = await saved();
+      const { run, puts } = rerender(post(sent, "published"), { csl: "chicago-author-date" }, sent);
+      // The bundled 18th-edition author-date style matches Pandoc's built-in one for this book.
+      expect(await run).toMatchObject({ outcome: "unchanged", rendered_sha256: ghostBodySha256(sent) });
+      expect(puts).toHaveLength(0);
+    }, 30_000);
   });
 
   it("leaves alone a post a person edited in Ghost, and offers no fingerprint to adopt it with", async () => {

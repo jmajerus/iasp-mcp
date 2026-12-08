@@ -131,6 +131,78 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
     expect(named.artifact.content).toContain("Seen (Foucault 1977, 187).");
   }, 30_000);
 
+  describe("note placement", () => {
+    const TWO = `${BIB}@book{arendt1970violence,
+  author = {Arendt, Hannah},
+  title = {On Violence},
+  publisher = {Harcourt},
+  year = {1970}
+}
+`;
+    const markdown = [
+      "No punctuation [@foucault1977discipline, p. 1] here.",
+      "Is it so [@foucault1977discipline, p. 2]?! Yes [@arendt1970violence, 44; @foucault1977discipline, 3]: list.",
+      "@arendt1970violence [p. 9] argues it. Also [-@arendt1970violence, 10].",
+      "Own note.[^mine]",
+      "",
+      "[^mine]: See [@foucault1977discipline, p. 5]. And more.",
+      "",
+      "## References",
+      "",
+    ].join("\n");
+
+    it("moves only trailing sentence punctuation in front of the mark, and leaves an author's own footnote alone", async () => {
+      const { artifact } = await renderGhostBody({ markdown, bibtexContent: TWO });
+      const out = artifact.content!;
+      // No punctuation follows: the mark replaces the citation in place.
+      expect(out).toContain("No punctuation[^iasp-cite-1] here.");
+      // A run of punctuation moves whole; a colon counts too. Several keys share one note.
+      expect(out).toContain("Is it so?![^iasp-cite-2] Yes:[^iasp-cite-3] list.");
+      expect(out).toContain("[^iasp-cite-3]: Hannah Arendt, *On Violence* (Harcourt, 1970), 44; Foucault, *Discipline and Punish*, 3.");
+      // Narrative and suppressed-author citations become notes too.
+      expect(out).toContain("Arendt[^iasp-cite-4] argues it. Also.[^iasp-cite-5]");
+      expect(out).toContain("[^iasp-cite-5]: *On Violence*, 10.");
+      // A citation inside the author's own footnote is written in place: no nested mark, its period untouched.
+      expect(out).toMatch(/^\[\^mine\]: See \(?Foucault, \*Discipline and Punish\*, 5\)?\. And more\.$/m);
+      expect(out).not.toMatch(/\[\^mine\]:.*\[\^iasp-cite/);
+      expect(artifact.warnings).toEqual([]);
+    }, 30_000);
+
+    it("gives short notes from the first citation with the shortened-notes style", async () => {
+      const { artifact } = await renderGhostBody({ markdown, bibtexContent: TWO, csl: "chicago-shortened-notes-bibliography" });
+      expect(artifact.content).toContain("[^iasp-cite-1]: Foucault, *Discipline and Punish*, 1.");
+      expect(artifact.content).toContain("Foucault, Michel. *Discipline and Punish*. Pantheon, 1977.");
+    }, 30_000);
+  });
+
+  it("keeps render_document's own default author-date even when IASP_GHOST_CSL names a note style", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-cite-"));
+    try {
+      const build = await renderDocument({
+        markdown: "Seen [@foucault1977discipline, p. 187].\n",
+        formats: ["ghost"],
+        outputDir: tmp,
+        bibtexContent: BIB,
+        env: { ...process.env, IASP_GHOST_CSL: "chicago-notes-bibliography" },
+        returnContent: true,
+      });
+      expect(build.artifacts[0].content).toContain("Seen (Foucault 1977, 187).");
+      expect(build.artifacts[0].content).not.toContain("[^iasp-cite-");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses an unknown style name before rendering, naming the bundled styles", async () => {
+    const markdown = "Seen [@foucault1977discipline, p. 187].\n";
+    await expect(renderGhostBody({ markdown, bibtexContent: BIB, csl: "chicago-notes" })).rejects.toThrow(
+      /CSL file not found: chicago-notes\. Bundled styles, usable by name: .*chicago-notes-bibliography/,
+    );
+    await expect(
+      renderGhostBody({ markdown, bibtexContent: BIB, env: { ...process.env, IASP_GHOST_CSL: "mla" } }),
+    ).rejects.toThrow(/CSL file not found: mla\./);
+  });
+
   it("keeps the ghost title H1 when asked and reports missing keys", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-cite-"));
     try {
