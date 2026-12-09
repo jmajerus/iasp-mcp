@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findCitations, resolveCitations } from "../src/citeproc.js";
+import { citationForPandoc, findCitations, resolveCitations } from "../src/citeproc.js";
 import { stripLeadingTitleH1, wrapGhostEpigraph } from "../src/ghost.js";
 import { renderGhostBody } from "../src/ghost-publish.js";
 import { detectToolchain, renderDocument } from "../src/render.js";
@@ -42,6 +42,20 @@ describe("citation detection", () => {
   it("leaves text without citations untouched", () => {
     const res = resolveCitations("Plain text, no keys.\n", {});
     expect(res).toMatchObject({ content: "Plain text, no keys.\n", warnings: [], citations: 0 });
+  });
+});
+
+describe("commentary inside a bracketed citation", () => {
+  it("joins a part without a key to its neighbour with an escaped semicolon, so Pandoc still reads a citation", () => {
+    expect(citationForPandoc("[see @a, 12; the claim is contested]")).toBe(String.raw`[see @a, 12\; the claim is contested]`);
+    expect(citationForPandoc("[an old claim; see @a, 12]")).toBe(String.raw`[an old claim\; see @a, 12]`);
+    expect(citationForPandoc("[@a, 1; @b, 2; both contested]")).toBe(String.raw`[@a, 1; @b, 2\; both contested]`);
+    expect(citationForPandoc("[@a, 1; compare; @b, 2]")).toBe(String.raw`[@a, 1\; compare; @b, 2]`);
+  });
+
+  it("leaves citations whose every part has a key, and semicolons the author escaped, as written", () => {
+    expect(citationForPandoc("[see @a, 12; but compare @b, 4, who disagrees]")).toBe("[see @a, 12; but compare @b, 4, who disagrees]");
+    expect(citationForPandoc(String.raw`[@a, 12\; contested]`)).toBe(String.raw`[@a, 12\; contested]`);
   });
 });
 
@@ -130,6 +144,66 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
     const named = await renderGhostBody({ markdown, bibtexContent: BIB, csl: "chicago-author-date", env: process.env });
     expect(named.artifact.content).toContain("Seen (Foucault 1977, 187).");
   }, 30_000);
+
+  describe("notes that carry commentary", () => {
+    const TWO = `${BIB}@book{arendt1970violence,
+  author = {Arendt, Hannah},
+  title = {On Violence},
+  publisher = {Harcourt},
+  year = {1970}
+}
+`;
+
+    it("keeps an author's words before, after, and between the works in the citation's footnote", async () => {
+      const markdown = [
+        "One [see @foucault1977discipline, p. 187, on the panopticon].",
+        "",
+        "Two [@foucault1977discipline, 200; but compare @arendt1970violence, 44, who reverses the claim].",
+        "",
+        "Three [for a fuller account, *with emphasis*, see @foucault1977discipline, 202–5; the argument is contested].",
+        "",
+        "Four [an old claim; see @arendt1970violence, 53].",
+        "",
+        "## References",
+        "",
+      ].join("\n");
+      const { artifact } = await renderGhostBody({ markdown, bibtexContent: TWO });
+      const out = artifact.content!;
+      expect(out).toMatch(/^One\.\[\^iasp-cite-1\]\n\nTwo\.\[\^iasp-cite-2\]\n\nThree\.\[\^iasp-cite-3\]\n\nFour\.\[\^iasp-cite-4\]$/m);
+      expect(out).toContain("[^iasp-cite-1]: See Michel Foucault, *Discipline and Punish* (Pantheon, 1977), 187, on the panopticon.");
+      expect(out).toContain(
+        "[^iasp-cite-2]: Foucault, *Discipline and Punish*, 200; but compare Hannah Arendt, *On Violence* (Harcourt, 1970), 44, who reverses the claim.",
+      );
+      expect(out).toContain(
+        "[^iasp-cite-3]: For a fuller account, *with emphasis*, see Foucault, *Discipline and Punish*, 202–5; the argument is contested.",
+      );
+      expect(out).toContain("[^iasp-cite-4]: An old claim; see Arendt, *On Violence*, 53.");
+      expect(out).not.toContain("\\[");
+      expect(artifact.warnings).toEqual([]);
+    }, 30_000);
+
+    it("writes a narrative citation into the author's own footnote without the note's closing period", async () => {
+      const markdown = [
+        "Text.[^mid] More.[^end] Last.[^ff]",
+        "",
+        "[^mid]: Bentham's design matters. See @foucault1977discipline [p. 205] and the plates.",
+        "",
+        "[^end]: As argued in @arendt1970violence [p. 53].",
+        "",
+        "[^ff]: Compare @foucault1977discipline [200ff.] on the gaze.",
+        "",
+        "## References",
+        "",
+      ].join("\n");
+      const { artifact } = await renderGhostBody({ markdown, bibtexContent: TWO });
+      const out = artifact.content!;
+      expect(out).toContain("[^mid]: Bentham's design matters. See Michel Foucault, *Discipline and Punish* (Pantheon, 1977), 205 and the plates.");
+      expect(out).toContain("[^end]: As argued in Hannah Arendt, *On Violence* (Harcourt, 1970), 53.");
+      expect(out).not.toMatch(/53\.\./);
+      expect(out).toMatch(/\[\^ff\]: Compare Foucault, \*Discipline and Punish\*, 200ff\. on the gaze\./);
+      expect(out).not.toContain("[^iasp-cite-");
+    }, 30_000);
+  });
 
   describe("note placement", () => {
     const TWO = `${BIB}@book{arendt1970violence,

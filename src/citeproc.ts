@@ -170,6 +170,25 @@ function oneLine(raw: string): string {
   return raw.replace(/[ \t]*\r?\n(?:[ \t]*>)*[ \t]*/g, " ");
 }
 
+/**
+ * A bracketed citation as Pandoc should read it. Pandoc takes `[...]` as a citation only when every
+ * `;`-separated part holds a key, so commentary written as its own part ("[see @a, 12; the claim is
+ * contested]") would turn the whole bracket into plain text. Such a part joins its neighbour with an
+ * escaped `\;`, which Pandoc keeps in the note as a semicolon.
+ */
+export function citationForPandoc(raw: string): string {
+  if (!raw.startsWith("[") || !raw.endsWith("]")) return raw;
+  const parts = raw.slice(1, -1).split(/(?<!\\);/);
+  const hasKey = (part: string) => BRACKET_ITEM_RE.test(part);
+  const items: string[] = [];
+  for (const part of parts) {
+    const last = items.length - 1;
+    if (last >= 0 && !(hasKey(items[last]) && hasKey(part))) items[last] += `\\;${part}`;
+    else items.push(part);
+  }
+  return `[${items.join(";")}]`;
+}
+
 function preview(spans: CitationSpan[]): string {
   const shown = spans.slice(0, 3).map((s) => oneLine(s.raw));
   return shown.join(", ") + (spans.length > 3 ? `, … (+${spans.length - 3} more)` : "");
@@ -206,7 +225,10 @@ export function resolveCitations(text: string, options: ResolveCitationsOptions)
   }
 
   const input = spans
-    .map((s, i) => (s.inFootnote ? `${MARKER}${i}: x^[${NOTE_MARKER} ${oneLine(s.raw)}]` : `${MARKER}${i}: ${oneLine(s.raw)}`))
+    .map((s, i) => {
+      const cite = s.kind === "bracketed" ? citationForPandoc(oneLine(s.raw)) : oneLine(s.raw);
+      return s.inFootnote ? `${MARKER}${i}: x^[${NOTE_MARKER} ${cite}]` : `${MARKER}${i}: ${cite}`;
+    })
     .join("\n\n");
   const args = [
     "-f",
@@ -285,6 +307,10 @@ export function resolveCitations(text: string, options: ResolveCitationsOptions)
       // Inline the citation text from the wrapper note (a note cannot nest inside a footnote).
       const ref = /^x\[\^([^\]]+)\]$/.exec(r.text.trim());
       replacement = ref ? (footnotes.get(ref[1]) ?? "").replace(new RegExp(`^${NOTE_MARKER}\\s*`), "") : r.text;
+      // A note style ends a narrative citation with the note's own period ("See Foucault, *Title*, 205."),
+      // even mid-sentence in the author's note; the author's text supplies the punctuation. A period the
+      // author wrote in the locator ("@key [205ff.]") stays.
+      if (span.kind === "narrative" && !/\.\s*\]\s*$/.test(span.raw)) replacement = replacement.replace(/\.$/, "");
     } else {
       replacement = r.text.replace(/\[\^([^\]]+)\]/g, (_full, label: string) => {
         const id = `iasp-cite-${++noteCounter}`;
