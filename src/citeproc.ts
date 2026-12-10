@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 /**
  * Pandoc citation resolution for the text-based exporters (`md` and `ghost`).
@@ -189,6 +190,27 @@ export function citationForPandoc(raw: string): string {
   return `[${items.join(";")}]`;
 }
 
+/** Whether a CSL style is a note style (citations become footnotes). Pandoc's built-in style is author-date. */
+export function isNoteStyle(cslPath: string | undefined): boolean {
+  if (!cslPath) return false;
+  try {
+    return /<style\b[^>]*\bclass\s*=\s*["']note["']/.test(readFileSync(cslPath, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/** `text` without one pair of parentheses around the whole of it ("(a; b)" → "a; b"); otherwise unchanged. */
+export function withoutEnclosingParentheses(text: string): string {
+  if (!text.startsWith("(") || !text.endsWith(")")) return text;
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")" && --depth === 0 && i < text.length - 1) return text; // "(a) and (b)"
+  }
+  return depth === 0 ? text.slice(1, -1) : text;
+}
+
 function preview(spans: CitationSpan[]): string {
   const shown = spans.slice(0, 3).map((s) => oneLine(s.raw));
   return shown.join(", ") + (spans.length > 3 ? `, … (+${spans.length - 3} more)` : "");
@@ -290,6 +312,7 @@ export function resolveCitations(text: string, options: ResolveCitationsOptions)
     bibliography.push(block);
   }
 
+  const noteStyle = isNoteStyle(options.cslPath);
   let noteCounter = 0;
   const usedNotes: string[] = [];
   const unresolvedNarrative: CitationSpan[] = [];
@@ -311,6 +334,10 @@ export function resolveCitations(text: string, options: ResolveCitationsOptions)
       // even mid-sentence in the author's note; the author's text supplies the punctuation. A period the
       // author wrote in the locator ("@key [205ff.]") stays.
       if (span.kind === "narrative" && !/\.\s*\]\s*$/.test(span.raw)) replacement = replacement.replace(/\.$/, "");
+      // Pandoc puts a bracketed citation inside a note in parentheses ("Compare (Foucault, *Title*, 205)").
+      // In a note style the footnote is already the citation's place, so it reads as running text, as
+      // Chicago writes it. Author-date styles keep their parentheses: "(Foucault 1977, 205)".
+      if (span.kind === "bracketed" && noteStyle) replacement = withoutEnclosingParentheses(replacement);
     } else {
       replacement = r.text.replace(/\[\^([^\]]+)\]/g, (_full, label: string) => {
         const id = `iasp-cite-${++noteCounter}`;
