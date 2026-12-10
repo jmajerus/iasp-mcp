@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { citationForPandoc, findCitations, resolveCitations } from "../src/citeproc.js";
+import { BUNDLED_CSL_DIR } from "../src/csl.js";
+import { citationForPandoc, findCitations, isNoteStyle, resolveCitations, withoutEnclosingParentheses } from "../src/citeproc.js";
 import { stripLeadingTitleH1, wrapGhostEpigraph } from "../src/ghost.js";
 import { renderGhostBody } from "../src/ghost-publish.js";
 import { detectToolchain, renderDocument } from "../src/render.js";
@@ -56,6 +57,24 @@ describe("commentary inside a bracketed citation", () => {
   it("leaves citations whose every part has a key, and semicolons the author escaped, as written", () => {
     expect(citationForPandoc("[see @a, 12; but compare @b, 4, who disagrees]")).toBe("[see @a, 12; but compare @b, 4, who disagrees]");
     expect(citationForPandoc(String.raw`[@a, 12\; contested]`)).toBe(String.raw`[@a, 12\; contested]`);
+  });
+});
+
+describe("citations inside an author's own footnote", () => {
+  it("drops only parentheses that enclose the whole citation", () => {
+    expect(withoutEnclosingParentheses("(Arendt, *On Violence*, 53)")).toBe("Arendt, *On Violence*, 53");
+    expect(withoutEnclosingParentheses("(Arendt, *On Violence*, 44 (emphasis added))")).toBe("Arendt, *On Violence*, 44 (emphasis added)");
+    expect(withoutEnclosingParentheses("(a) and (b)")).toBe("(a) and (b)");
+    expect(withoutEnclosingParentheses("Arendt (1970)")).toBe("Arendt (1970)");
+    expect(withoutEnclosingParentheses("((unbalanced)")).toBe("((unbalanced)");
+  });
+
+  it("knows the bundled notes styles from author-date, and Pandoc's built-in style as author-date", () => {
+    expect(isNoteStyle(join(BUNDLED_CSL_DIR, "chicago-notes-bibliography.csl"))).toBe(true);
+    expect(isNoteStyle(join(BUNDLED_CSL_DIR, "chicago-shortened-notes-bibliography.csl"))).toBe(true);
+    expect(isNoteStyle(join(BUNDLED_CSL_DIR, "chicago-author-date.csl"))).toBe(false);
+    expect(isNoteStyle(undefined)).toBe(false);
+    expect(isNoteStyle("/nonexistent/style.csl")).toBe(false);
   });
 });
 
@@ -182,6 +201,32 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
       expect(artifact.warnings).toEqual([]);
     }, 30_000);
 
+    it("writes a bracketed citation into the author's own footnote as running text, without parentheses", async () => {
+      const markdown = [
+        "Text.[^a] More.[^b] Last.[^c]",
+        "",
+        "[^a]: Compare [@foucault1977discipline, p. 205], on the panopticon.",
+        "",
+        "[^b]: Two readings: [see @foucault1977discipline, 200; @arendt1970violence, 53; both contested]. Also [-@arendt1970violence, 10].",
+        "",
+        "[^c]: [@arendt1970violence, 44 (emphasis added)].",
+        "",
+        "## References",
+        "",
+      ].join("\n");
+      const footnoted = (await renderGhostBody({ markdown, bibtexContent: TWO })).artifact.content!;
+      expect(footnoted).toContain("[^a]: Compare Michel Foucault, *Discipline and Punish* (Pantheon, 1977), 205, on the panopticon.");
+      expect(footnoted).toContain(
+        "[^b]: Two readings: see Foucault, *Discipline and Punish*, 200; Hannah Arendt, *On Violence* (Harcourt, 1970), 53; both contested. Also *On Violence*, 10.",
+      );
+      expect(footnoted).toContain("[^c]: Arendt, *On Violence*, 44 (emphasis added).");
+
+      // Author-date citations in a footnote keep their parentheses.
+      const authorDate = (await renderGhostBody({ markdown, bibtexContent: TWO, csl: "chicago-author-date" })).artifact.content!;
+      expect(authorDate).toContain("[^a]: Compare (Foucault 1977, 205), on the panopticon.");
+      expect(authorDate).toContain("Also (1970, 10).");
+    }, 30_000);
+
     it("writes a narrative citation into the author's own footnote without the note's closing period", async () => {
       const markdown = [
         "Text.[^mid] More.[^end] Last.[^ff]",
@@ -240,7 +285,7 @@ describe.skipIf(!hasPandoc)("citeproc for md and ghost exports", () => {
       // A narrative citation ending a sentence keeps the name in the text and the mark after the period.
       expect(out).toContain("As shown by Foucault.[^iasp-cite-6]");
       // A citation inside the author's own footnote is written in place: no nested mark, its period untouched.
-      expect(out).toMatch(/^\[\^mine\]: See \(?Foucault, \*Discipline and Punish\*, 5\)?\. And more\.$/m);
+      expect(out).toMatch(/^\[\^mine\]: See Foucault, \*Discipline and Punish\*, 5\. And more\.$/m);
       expect(out).not.toMatch(/\[\^mine\]:.*\[\^iasp-cite/);
       expect(artifact.warnings).toEqual([]);
     }, 30_000);
