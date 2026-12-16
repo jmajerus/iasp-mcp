@@ -182,6 +182,12 @@ describe("quote text checks", () => {
     expect(locatorsAgree("part III", "pt. III")).toBe(true);
     expect(locatorsAgree("pt III", "pt. III")).toBe(true);
     expect(locatorsAgree("pt. III", "sec. III")).toBe(false);
+    // A full word may carry a period of its own.
+    expect(locatorsAgree("paragraph. 12", "para. 12")).toBe(true);
+    expect(locatorsAgree("paragraphs. 12-14", "paras. 12-14")).toBe(true);
+    expect(locatorsAgree("paragraphs 12-14", "¶¶ 12-14")).toBe(true);
+    expect(locatorsAgree("part. III", "pt. III")).toBe(true);
+    expect(locatorsAgree("parts. III-IV", "pts. III-IV")).toBe(true);
   });
 
   it("checks a draft's section locators against the saved ones end to end", async () => {
