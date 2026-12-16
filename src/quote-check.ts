@@ -258,6 +258,8 @@ export function scanQuotePassages(markdown: string): { passages: QuotePassage[];
 
 function normLocator(loc: string): string {
   let l = loc
+    // Pandoc's braces only mark where a locator ends: `{sec. Introduction}` = `sec. Introduction`.
+    .replace(/[{}]/g, "")
     .trim()
     // A leading italic work title names the work, not the place: `*Iliad* bk. XXIV`.
     .replace(/^(\*{1,2}|_{1,2})(?=\S)[^*_]*?\S\1\s*,?\s+(?=\S)/, "");
@@ -271,15 +273,25 @@ function normLocator(loc: string): string {
     .replace(/\bpages?\b\.?/g, (w) => (w.startsWith("pages") ? "pp." : "p."))
     .replace(/\bchapters?\b\.?|\bchap\b\.?|\bch\b\.?/g, "chap.")
     .replace(/\bsections?\b\.?|\bsec\b\.?|§/g, "sec.")
+    .replace(/\bparagraphs\b|\bparas\b\.?|¶¶/g, "paras.")
+    .replace(/\bparagraph\b|\bpara\b\.?|¶/g, "para.")
+    .replace(/\bparts\b|\bpts\b\.?/g, "pts.")
+    .replace(/\bpart\b|\bpt\b\.?/g, "pt.")
     .replace(/\.\s+/g, ".")
     .replace(/[–—]/g, "-")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+/**
+ * Whether a draft's locator names the same place as the saved one. `chap. X` and `sec. X` name the
+ * same outline entry, numbered or not: quote-mcp used to label EPUB places `chap.` and now labels
+ * them `sec.`, and may relabel an old quote when its anchor changes.
+ */
 export function locatorsAgree(cited: string, saved: string): boolean {
-  const a = normLocator(cited);
-  const b = normLocator(saved);
+  const outline = (l: string) => l.replace(/^chap\./, "sec.");
+  const a = outline(normLocator(cited));
+  const b = outline(normLocator(saved));
   return a === b || a.startsWith(`${b},`) || a.startsWith(`${b} `);
 }
 
