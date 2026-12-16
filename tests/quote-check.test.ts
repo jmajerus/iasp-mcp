@@ -159,6 +159,57 @@ describe("quote text checks", () => {
     expect(locatorsAgree("chap. 7", "chap. What Prevents Us from Being Happy?")).toBe(false);
   });
 
+  it("agrees on sections, paragraphs, and parts however they are written", () => {
+    // An outline place is the same whether labelled chap. (older EPUB quotes) or sec. (newer ones).
+    expect(locatorsAgree("chap. Introduction", "sec. Introduction")).toBe(true);
+    expect(locatorsAgree("sec. Introduction", "chap. Introduction")).toBe(true);
+    expect(locatorsAgree("chapter 7.2", "sec. 7.2")).toBe(true);
+    expect(locatorsAgree("“Introduction”", "sec. Introduction")).toBe(true);
+    expect(locatorsAgree("chap. 3", "sec. 4")).toBe(false);
+    expect(locatorsAgree("chap. Introduction", "sec. Conclusion")).toBe(false);
+    // Pandoc's braces mark where a locator ends; they are not part of it.
+    expect(locatorsAgree("{sec. Introduction}", "sec. Introduction")).toBe(true);
+    expect(locatorsAgree("sec. Introduction", "{sec. Introduction}")).toBe(true);
+    expect(locatorsAgree("{sec. Introduction}, emphasis added", "sec. Introduction")).toBe(true);
+    expect(locatorsAgree("{chap. Introduction}", "{sec. Introduction}")).toBe(true);
+    expect(locatorsAgree("§ 7.2", "sec. 7.2")).toBe(true);
+    expect(locatorsAgree("section 7.2", "sec. 7.2")).toBe(true);
+    expect(locatorsAgree("¶ 12", "para. 12")).toBe(true);
+    expect(locatorsAgree("¶12", "para. 12")).toBe(true);
+    expect(locatorsAgree("paragraph 12", "para. 12")).toBe(true);
+    expect(locatorsAgree("para 12", "para. 12")).toBe(true);
+    expect(locatorsAgree("para. 13", "para. 12")).toBe(false);
+    expect(locatorsAgree("part III", "pt. III")).toBe(true);
+    expect(locatorsAgree("pt III", "pt. III")).toBe(true);
+    expect(locatorsAgree("pt. III", "sec. III")).toBe(false);
+    // A full word may carry a period of its own.
+    expect(locatorsAgree("paragraph. 12", "para. 12")).toBe(true);
+    expect(locatorsAgree("paragraphs. 12-14", "paras. 12-14")).toBe(true);
+    expect(locatorsAgree("paragraphs 12-14", "¶¶ 12-14")).toBe(true);
+    expect(locatorsAgree("part. III", "pt. III")).toBe(true);
+    expect(locatorsAgree("parts. III-IV", "pts. III-IV")).toBe(true);
+  });
+
+  it("checks a draft's section locators against the saved ones end to end", async () => {
+    const intro: FetchedQuote = { ...russell, locatorText: "sec. Introduction" };
+    for (const loc of ["chap. Introduction", "{sec. Introduction}", "sec. Introduction"]) {
+      const r = await checkQuotes(`<!-- quote 900 -->\nHe wrote "${RUSSELL}" [@russell2019human, ${loc}].`, { lookup: lookupOf(intro) });
+      expect(r.checks[0]).toMatchObject({ citekey: "matches", locator: "matches" });
+      expect(r.issues.some((i) => i.code === "quote-locator-differs")).toBe(false);
+    }
+    const r = await checkQuotes(`<!-- quote 900 -->\nHe wrote "${RUSSELL}" [@russell2019human, chap. 3].`, {
+      lookup: lookupOf({ ...russell, locatorText: "sec. 4" }),
+    });
+    expect(r.checks[0].locator).toBe("differs");
+  });
+
+  it("stays clean when a work with no printed pages has no locator and the draft cites none", async () => {
+    const unpaginated: FetchedQuote = { ...russell, locatorText: undefined };
+    const r = await checkQuotes(`<!-- quote 900 -->\nHe wrote "${RUSSELL}" [@russell2019human].`, { lookup: lookupOf(unpaginated) });
+    expect(r.checks[0]).toMatchObject({ text: "matches", citekey: "matches", locator: "absent" });
+    expect(r.issues.filter((i) => i.code.startsWith("quote-"))).toEqual([]);
+  });
+
   it("warns on block quotes without a marker and on citation-less or orphan markers", async () => {
     const md = ["> An unmarked quotation.", "", "<!-- quote 829 -->", `> ${HANH}`, "", "<!-- quote 829 -->", "", "```", "> code, not a quote", "```"].join("\n");
     const { unmarked } = scanQuotePassages(md);
