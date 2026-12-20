@@ -21,15 +21,23 @@ import { type RenderDocumentOptions, renderDocument } from "./render.js";
 export const GHOST_EXCERPT_MAX = 300;
 
 export interface GhostConfig {
-  /** Admin URL without a trailing slash, e.g. https://lesson.example.org */
+  /** The site's public address without a trailing slash, e.g. https://lesson.example.org; post and editor links are built from it. */
   adminUrl: string;
+  /** Where Admin API calls go: GHOST_API_URL, else adminUrl. */
+  apiUrl: string;
+  /** Headers every Admin API call needs at apiUrl. */
+  apiHeaders: Record<string, string>;
   /** Admin API key from a Custom Integration: `<id>:<hex secret>`. */
   key: string;
 }
 
-/** GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY, or a ToolError naming what is missing. */
+/**
+ * GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY, or a ToolError naming what is missing. GHOST_API_URL (blank is
+ * unset) sends the API calls straight to Ghost when a login such as Cloudflare Access covers the public address.
+ */
 export function ghostConfigFromEnv(env: NodeJS.ProcessEnv): GhostConfig {
   const adminUrl = env.GHOST_ADMIN_URL?.trim().replace(/\/+$/, "");
+  const directUrl = env.GHOST_API_URL?.trim().replace(/\/+$/, "");
   const key = env.GHOST_ADMIN_API_KEY?.trim();
   const missing = [!adminUrl && "GHOST_ADMIN_URL", !key && "GHOST_ADMIN_API_KEY"].filter(Boolean);
   if (missing.length) {
@@ -38,7 +46,13 @@ export function ghostConfigFromEnv(env: NodeJS.ProcessEnv): GhostConfig {
   if (!/^[0-9a-f]+:[0-9a-f]+$/i.test(key!)) {
     throw new ToolError("GHOST_ADMIN_API_KEY must be the Admin API key in the form <id>:<secret> (hex), not the Content API key.");
   }
-  return { adminUrl: adminUrl!, key: key! };
+  return {
+    adminUrl: adminUrl!,
+    apiUrl: directUrl || adminUrl!,
+    // Reached without its HTTPS proxy, Ghost redirects to its public address unless told the request was HTTPS.
+    apiHeaders: directUrl ? { "X-Forwarded-Proto": "https" } : {},
+    key: key!,
+  };
 }
 
 export type GhostStylesheetStatus = "linked" | "not linked" | `unchecked: ${string}`;
@@ -50,9 +64,9 @@ export type GhostStylesheetStatus = "linked" | "not linked" | `unchecked: ${stri
  */
 export async function checkGhostStylesheet(config: GhostConfig, fetchImpl: typeof fetch = fetch): Promise<GhostStylesheetStatus> {
   try {
-    const res = await fetchImpl(`${config.adminUrl}/ghost/api/admin/settings/`, {
+    const res = await fetchImpl(`${config.apiUrl}/ghost/api/admin/settings/`, {
       redirect: "manual",
-      headers: { Authorization: `Ghost ${ghostAdminToken(config.key)}`, "Accept-Version": "v6.0" },
+      headers: { ...config.apiHeaders, Authorization: `Ghost ${ghostAdminToken(config.key)}`, "Accept-Version": "v6.0" },
     });
     if (res.status !== 200) return `unchecked: reading Ghost settings answered HTTP ${res.status}`;
     const json = (await res.json()) as { settings?: { key: string; value: unknown }[] };
@@ -165,10 +179,11 @@ export type GhostApiResult = { status: number; body: GhostApiBody; text: string 
 /** Admin API calls with a fresh token each time, and a ToolError that says what failed and why. */
 export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch) {
   async function api(path: string, init: { method?: string; body?: unknown } = {}) {
-    const res = await doFetch(`${config.adminUrl}/ghost/api/admin${path}`, {
+    const res = await doFetch(`${config.apiUrl}/ghost/api/admin${path}`, {
       method: init.method ?? "GET",
       redirect: "manual",
       headers: {
+        ...config.apiHeaders,
         Authorization: `Ghost ${ghostAdminToken(config.key)}`,
         "Accept-Version": "v6.0",
         ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -189,7 +204,7 @@ export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch) {
     const reason = e ? [e.message, e.context].filter(Boolean).join(": ") : r.text.slice(0, 200).trim() || "no response body";
     const hint =
       r.status >= 300 && r.status < 400
-        ? " (a redirect: is something such as Cloudflare Access in front of /ghost/api/admin?)"
+        ? " (a redirect: is something such as Cloudflare Access in front of /ghost/api/admin? GHOST_API_URL can name an address that reaches Ghost directly)"
         : r.status === 401 || r.status === 403
           ? " (check GHOST_ADMIN_API_KEY)"
           : "";
