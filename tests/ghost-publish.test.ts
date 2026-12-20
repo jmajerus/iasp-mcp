@@ -21,7 +21,8 @@ import {
 import { NOTE_VARIANT_SPECS } from "../src/rendering-profile.js";
 
 const KEY = `abc123:${"0f".repeat(32)}`;
-const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
+// GHOST_API_URL is blanked because npm run deploy runs these tests with .env loaded.
+const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY, GHOST_API_URL: "" };
 
 const ARTICLE = `---
 title: Reading Images
@@ -108,6 +109,37 @@ describe("publish_to_ghost", () => {
     expect(() => ghostConfigFromEnv({})).toThrow(/GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY/);
     expect(() => ghostConfigFromEnv({ GHOST_ADMIN_URL: "https://x", GHOST_ADMIN_API_KEY: "contentkey" })).toThrow(/<id>:<secret>/);
     expect(ghostConfigFromEnv(ENV).adminUrl).toBe("https://lesson.example.org");
+  });
+
+  it("calls the API at GHOST_API_URL when it is set, as a forwarded HTTPS request", () => {
+    const direct = ghostConfigFromEnv({ ...ENV, GHOST_API_URL: " http://ghost.example.org:2368/ " });
+    expect(direct).toMatchObject({
+      adminUrl: "https://lesson.example.org",
+      apiUrl: "http://ghost.example.org:2368",
+      apiHeaders: { "X-Forwarded-Proto": "https" },
+    });
+    for (const GHOST_API_URL of [undefined, "", "  "]) {
+      expect(ghostConfigFromEnv({ ...ENV, GHOST_API_URL })).toMatchObject({ apiUrl: "https://lesson.example.org", apiHeaders: {} });
+    }
+  });
+
+  it("sends every call to GHOST_API_URL and keeps the links public", async () => {
+    const { fetchImpl } = stubGhost();
+    const seen: { url: string; proto?: string }[] = [];
+    const recording = ((url: string, init: RequestInit) => {
+      seen.push({ url, proto: (init.headers as Record<string, string>)["X-Forwarded-Proto"] });
+      return fetchImpl(url, init);
+    }) as unknown as typeof fetch;
+    const env = { ...ENV, GHOST_API_URL: "http://ghost.example.org:2368" };
+    const result = await publishToGhost({ markdown: ARTICLE, env, fetchImpl: recording });
+    expect(seen.some((c) => c.url.endsWith("/settings/"))).toBe(true);
+    expect(seen.some((c) => c.url.includes("/posts/"))).toBe(true);
+    for (const call of seen) {
+      expect(call.url.startsWith("http://ghost.example.org:2368/ghost/api/admin/")).toBe(true);
+      expect(call.proto).toBe("https");
+    }
+    expect(result.url_when_published).toBe("https://lesson.example.org/reading-images/");
+    expect(result.editor_url).toContain("https://lesson.example.org/ghost/#/editor/post/");
   });
 
   it("wraps the render in a single Markdown card", () => {

@@ -195,7 +195,7 @@ Ghost essays cite in footnotes. When `csl` is not given, `publish_to_ghost` and 
 
 The result has `preview_url` (the draft, for review), `url_when_published` and `editor_url`, `stylesheet`, `rendered_sha256` (the fingerprint of the body sent, for whoever keeps the source; see `rerender_ghost_post`), `iasp` (which IASP rendered it: `vocabulary` is the IASP vocabulary's place in terminology-mcp's change log, `{log, through}`, and `renderer` is this server's deployed commit; whoever keeps the source records it, so a later renderer knows what dialect the source was written in), plus `for` with the tag when one was given.
 
-Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (see [operations](operations.md#settings)).
+Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY`, and `GHOST_API_URL` when a login covers the site's admin address (see [operations](operations.md#settings)).
 
 ### `get_ghost_post`
 

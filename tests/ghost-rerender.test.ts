@@ -6,7 +6,8 @@ import { detectToolchain } from "../src/render.js";
 const hasPandoc = detectToolchain().pandoc.available;
 
 const KEY = `abc123:${"0f".repeat(32)}`;
-const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY };
+// GHOST_API_URL is blanked because npm run deploy runs these tests with .env loaded.
+const ENV = { ...process.env, GHOST_ADMIN_URL: "https://lesson.example.org/", GHOST_ADMIN_API_KEY: KEY, GHOST_API_URL: "" };
 
 const ARTICLE = `---
 title: Reading Images
