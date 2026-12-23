@@ -51,18 +51,22 @@ describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
     expect(demoGhost).toContain("An End-to-End Demonstration");
     expect(demoGhost).not.toMatch(/^# Naming What Prose Is Doing/m); // Ghost carries the title in its own field
 
-    // Verify public tunnel requests (with Cloudflare headers and no Access token) can read /demo/* and /interop/*
+    // Through the tunnel without an Access token, nothing is served here: visitors have a port of their own.
     const proxiedDemoRes = await fetch(`${baseUrl}/demo/html`, {
       headers: { "cf-ray": "test-ray-id", "cf-connecting-ip": "203.0.113.5" },
     });
-    expect(proxiedDemoRes.status).toBe(200);
+    expect(proxiedDemoRes.status).toBe(401);
 
     const proxiedInteropRes = await fetch(`${baseUrl}/interop/md`, {
       headers: { "cf-ray": "test-ray-id", "cf-connecting-ip": "203.0.113.5" },
     });
-    expect(proxiedInteropRes.status).toBe(200);
+    expect(proxiedInteropRes.status).toBe(401);
 
-    // While /mcp and /admin remain protected behind Cloudflare Access (401 without token)
+    for (const route of ["/", "/favicon.svg"]) {
+      const proxied = await fetch(`${baseUrl}${route}`, { headers: { "cf-ray": "test-ray-id", "cf-connecting-ip": "203.0.113.5" } });
+      expect(proxied.status, route).toBe(401);
+    }
+
     const proxiedMcpRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
       headers: { "cf-ray": "test-ray-id", "cf-connecting-ip": "203.0.113.5" },

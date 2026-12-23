@@ -57,8 +57,8 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 - **Files**: The SQLite store (`iasp.db`), rendered demo/output files (`renders/`), backups (`backups/`), and deployment metadata (`deployed.json`) live in `/var/lib/iasp-mcp`. Releases live in `/opt/iasp-mcp/releases/<id>`, with `/opt/iasp-mcp/current` linked to the active release.
 - **Access**:
   - Direct LAN requests to `http://iasp-mcp.localdomain:8000` have full access to `/`, `/admin`, `/demo/*`, `/interop/*`, `/renders/*`, `/health`, and `/mcp`.
-  - Requests through the Cloudflare tunnel allow anonymous read-only browsing on `/`, `/favicon.svg`, `/demo/{html,md,ghost,pdf}`, and `/interop/{html,md,ghost,pdf}`.
-  - `/mcp`, `/admin`, and `/renders/*` (rendered files, see [render_document](tools.md#renders-by-url)) through Cloudflare require a verified `Cf-Access-Jwt-Assertion` JWT.
+  - Visitors browse `/`, `/favicon.svg`, `/demo/{html,md,ghost,pdf}`, and `/interop/{html,md,ghost,pdf}` on port `8001`, without sign-in.
+  - Every request to port `8000` through Cloudflare, including `/renders/*` (rendered files, see [render_document](tools.md#renders-by-url)), requires a verified `Cf-Access-Jwt-Assertion` JWT.
   - The public hostname, `iasp.majerus.us`, goes to `http://iasp-mcp.localdomain:8001` with no Access application; `iasp-mcp.majerus.us` goes to port `8000`, behind Access. Let the public tunnel's connector reach port 8001 and block it from port 8000, which trusts direct LAN requests.
 - **CLI on the server**: Log in as `authoring` and run `iasp-mcp <command>` (e.g. `iasp-mcp status`, `iasp-mcp terms`, `iasp-mcp demo`); it runs `/opt/iasp-mcp/current/dist/cli.js` as the `iasp` user with `/etc/iasp-mcp/env`.
 
