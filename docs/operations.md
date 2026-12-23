@@ -28,6 +28,7 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 | `IASP_DB` | `data/iasp.db` | Path to the SQLite database (`/var/lib/iasp-mcp/iasp.db` on the server). |
 | `IASP_RENDER_DIR` | `build/renders` | Directory where rendered artifacts are written (`/var/lib/iasp-mcp/renders` on the server). |
 | `IASP_HOST`, `IASP_PORT` | `0.0.0.0`, `8000` | Address and port for the HTTP listener. |
+| `IASP_PUBLIC_PORT` | `8001` | Port for visitors: `/`, `/favicon.svg`, `/demo/*`, and `/interop/*`, and a 404 for everything else, whatever headers a request carries. `off` closes it. |
 | `TERMINOLOGY_BASE` | `http://terminology-mcp.localdomain:8000` | `terminology-mcp` endpoint used to follow the `iasp` changelog and resolve external concept URNs; `off` disables network calls and uses the bundled seed. |
 | `TERMINOLOGY_PUBLIC_URL` | none | Public base of `terminology-mcp`'s term pages (e.g. `https://vocabulary.example.org`), for **external** concepts only (such as `human-work:curiosity`): rendered output links each one to `<base>/api/schemes/<scheme>/slugs/<slug>` (`data-concept-terms`), and leaves those links out when this is unset or `off`. It does not affect IASP terms, which are always written as their permanent `https://id.linkcite.org/iasp/<slug>` IRIs (the `dct:type` links). |
 | `QUOTE_BASE` | `http://quote-mcp.localdomain:8000` | `quote-mcp` endpoint used by `render_document` and `validate_markdown` to enrich `<!-- quote <id> -->` markers with `citekey`, `workKey`, `locator`, and `human-work` concepts, and to check the quoted words and citations against the saved quote; `off` disables live lookup (each marked quote is then reported `unchecked`). |
@@ -58,6 +59,7 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
   - Direct LAN requests to `http://iasp-mcp.localdomain:8000` have full access to `/`, `/admin`, `/demo/*`, `/interop/*`, `/renders/*`, `/health`, and `/mcp`.
   - Requests through the Cloudflare tunnel allow anonymous read-only browsing on `/`, `/favicon.svg`, `/demo/{html,md,ghost,pdf}`, and `/interop/{html,md,ghost,pdf}`.
   - `/mcp`, `/admin`, and `/renders/*` (rendered files, see [render_document](tools.md#renders-by-url)) through Cloudflare require a verified `Cf-Access-Jwt-Assertion` JWT.
+  - The public hostname, `iasp.majerus.us`, goes to `http://iasp-mcp.localdomain:8001` with no Access application; `iasp-mcp.majerus.us` goes to port `8000`, behind Access. Let the public tunnel's connector reach port 8001 and block it from port 8000, which trusts direct LAN requests.
 - **CLI on the server**: Log in as `authoring` and run `iasp-mcp <command>` (e.g. `iasp-mcp status`, `iasp-mcp terms`, `iasp-mcp demo`); it runs `/opt/iasp-mcp/current/dist/cli.js` as the `iasp` user with `/etc/iasp-mcp/env`.
 
 ## Deploying
@@ -68,7 +70,7 @@ The **Deploy IASP** button in VS Code's status bar (or `npm run deploy` from the
 |---|---|---|
 | Deploy this checkout | `npm run deploy` | Builds, runs `npm test`, uploads a release tarball, installs production dependencies, migrates the store (with pre-migration backup), syncs `iasp` terms, restarts `iasp-mcp.service`, verifies `/health`, and rolls back on failure. |
 | Deploy this checkout without tests | `npm run deploy -- --skip-tests` | Same as above, skipping the local test run. |
-| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `TERMINOLOGY_PUBLIC_URL`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, `IASP_PORT`, `GHOST_ADMIN_URL`, `GHOST_API_URL`, `GHOST_ADMIN_API_KEY`, and `IASP_GHOST_CSL` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
+| Push the server's settings | `npm run deploy -- --env` | Copies `TERMINOLOGY_BASE`, `TERMINOLOGY_PUBLIC_URL`, `QUOTE_BASE`, `HOLDINGS_BASE`, `CORPUS_BASE`, `PROVENANCE_BASE`, `IASP_URL`, `IASP_PUBLIC_URL`, `IASP_TERMS_SYNC`, `ACCESS_TEAM_DOMAIN`, `IASP_PORT`, `IASP_PUBLIC_PORT`, `GHOST_ADMIN_URL`, `GHOST_API_URL`, `GHOST_ADMIN_API_KEY`, and `IASP_GHOST_CSL` (those set in `.env`) to `/etc/iasp-mcp/env` and restarts. |
 | Copy only the Ghost stylesheet | `npm run deploy -- --ghost-css` | Builds and copies `ghost.css` to `GHOST_DEPLOY_HOST` (every deploy also does this). |
 | Provision LXC (one-time) | `npm run deploy -- --provision` | Installs Node 22, Pandoc, XeLaTeX (`texlive-xetex`, `texlive-latex-extra`, Pagella/DejaVu/Noto fonts), `qpdf`, `epubcheck`, creates the `iasp` system user, and sets up directories. |
 

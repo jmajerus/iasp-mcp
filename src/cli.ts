@@ -6,7 +6,8 @@ import { SCHEMA_VERSION, openDb } from "./db.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import { composeIntent, iaspStatus } from "./queries.js";
 import { type RenderFormat, RENDER_FORMATS, renderDocument } from "./render.js";
-import { serveHttp, serveStdio } from "./server.js";
+import { publicPort } from "./public-port.js";
+import { serveHttp, servePublic, serveStdio } from "./server.js";
 import { reportProgress, runTermSync, startTermSync, terminologyClient, terminologyConfig } from "./terminology.js";
 
 /**
@@ -52,11 +53,11 @@ async function serveCommand() {
   const file = process.env.IASP_DB ?? "data/iasp.db";
   const db = openDb(file);
   const termSync = startTermSync({ file });
-  await serveHttp(db, {
-    host: process.env.IASP_HOST ?? "0.0.0.0",
-    port: Number(process.env.IASP_PORT ?? 8000),
-    termSync,
-  });
+  const host = process.env.IASP_HOST ?? "0.0.0.0";
+  const port = Number(process.env.IASP_PORT ?? 8000);
+  const visitors = publicPort(process.env.IASP_PUBLIC_PORT, port);
+  await serveHttp(db, { host, port, termSync });
+  if (visitors !== null) await servePublic(db, { host, port: visitors });
 }
 
 function parseFormats(raw: string | undefined, fallback: RenderFormat[]): RenderFormat[] {

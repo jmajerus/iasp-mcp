@@ -99,6 +99,88 @@ export function requestUrlBases(req: http.IncomingMessage, via: string, port: nu
   return lanName ? { lan: `http://${host}` } : { lan: lanDefault, public: `https://${host}` };
 }
 
+const DEMO_PATH = /^\/(demo|interop)\/(html|md|ghost|pdf)$/;
+
+function sendFavicon(req: http.IncomingMessage, res: http.ServerResponse): void {
+  if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405, { allow: "GET, HEAD" }).end();
+  res
+    .writeHead(200, {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "cache-control": "public, max-age=86400",
+      "x-content-type-options": "nosniff",
+    })
+    .end(req.method === "HEAD" ? undefined : FAVICON);
+}
+
+/** One of the two demonstration essays, rendered now; `pathname` matches DEMO_PATH. */
+async function sendDemo(req: http.IncomingMessage, res: http.ServerResponse, pathname: string): Promise<void> {
+  const demoMatch = DEMO_PATH.exec(pathname)!;
+  if (req.method !== "GET") return void res.writeHead(405, { allow: "GET" }).end();
+  const source = demoMatch[1] === "interop" ? "interop" : "demo";
+  const fmt = demoMatch[2] as "html" | "md" | "ghost" | "pdf";
+  const rendered = await renderDocument({
+    source,
+    formats: [fmt],
+    returnContent: fmt !== "pdf",
+  });
+  const artifact = rendered.artifacts[0];
+  if (fmt === "html") {
+    return void res
+      .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+      .end(artifact.content);
+  }
+  if (fmt === "md" || fmt === "ghost") {
+    return void res
+      .writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" })
+      .end(artifact.content);
+  }
+  const pdfPath = resolve(PROJECT_ROOT, artifact.output_path);
+  const pdfBytes = readFileSync(pdfPath);
+  return void res
+    .writeHead(200, {
+      "content-type": "application/pdf",
+      "content-disposition": `inline; filename="${source === "interop" ? "interoperability-essay.pdf" : "essay-on-attentive-reading.pdf"}"`,
+      "cache-control": "no-store",
+    })
+    .end(pdfBytes);
+}
+
+/**
+ * A listener for visitors only, on a port of its own, so a firewall can let the public tunnel reach it and nothing
+ * else here. It never reads an Access token and has no LAN exception: whoever asks, and whatever headers they send,
+ * they get the reference page, the demonstrations, and the icon, and a 404 for the rest.
+ */
+export function servePublic(db: DB, options: { host: string; port: number }): Promise<http.Server | null> {
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      if (url.pathname === "/favicon.svg") return sendFavicon(req, res);
+      if (DEMO_PATH.test(url.pathname)) return await sendDemo(req, res, url.pathname);
+      if (url.pathname === "/") {
+        if (req.method !== "GET") return void res.writeHead(405, { allow: "GET" }).end();
+        return void res
+          .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+          .end(homePage(db, url.searchParams, false));
+      }
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("Not found.");
+    } catch (error) {
+      console.error(error);
+      if (!res.headersSent) res.writeHead(500).end();
+    }
+  });
+  return new Promise((resolve) => {
+    // The main server keeps running without it: a busy public port shouldn't stop the owner from working.
+    server.on("error", (error) => {
+      console.error(`iasp-mcp's public port is unavailable: ${error.message}`);
+      resolve(null);
+    });
+    server.listen(options.port, options.host, () => {
+      console.error(`iasp-mcp public pages on ${options.host}:${options.port}`);
+      resolve(server);
+    });
+  });
+}
+
 export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const access = options.access ?? requestAccessConfig(process.env, ["iasp-mcp", "iasp-mcp.localdomain"]);
   const server = http.createServer(async (req, res) => {
@@ -112,18 +194,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
           req.method === "OPTIONS" ||
           (req.method === "GET" && (req.headers.accept ?? "").includes("text/event-stream")));
 
-      if (url.pathname === "/favicon.svg") {
-        if (req.method !== "GET" && req.method !== "HEAD") {
-          return void res.writeHead(405, { allow: "GET, HEAD" }).end();
-        }
-        return void res
-          .writeHead(200, {
-            "content-type": "image/svg+xml; charset=utf-8",
-            "cache-control": "public, max-age=86400",
-            "x-content-type-options": "nosniff",
-          })
-          .end(req.method === "HEAD" ? undefined : FAVICON);
-      }
+      if (url.pathname === "/favicon.svg") return sendFavicon(req, res);
 
       if (url.pathname === "/health") {
         res
@@ -143,37 +214,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
           .end(html);
       }
 
-      const demoMatch = /^\/(demo|interop)\/(html|md|ghost|pdf)$/.exec(url.pathname);
-      if (demoMatch) {
-        if (req.method !== "GET") return void res.writeHead(405, { allow: "GET" }).end();
-        const source = demoMatch[1] === "interop" ? "interop" : "demo";
-        const fmt = demoMatch[2] as "html" | "md" | "ghost" | "pdf";
-        const rendered = await renderDocument({
-          source,
-          formats: [fmt],
-          returnContent: fmt !== "pdf",
-        });
-        const artifact = rendered.artifacts[0];
-        if (fmt === "html") {
-          return void res
-            .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
-            .end(artifact.content);
-        }
-        if (fmt === "md" || fmt === "ghost") {
-          return void res
-            .writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" })
-            .end(artifact.content);
-        }
-        const pdfPath = resolve(PROJECT_ROOT, artifact.output_path);
-        const pdfBytes = readFileSync(pdfPath);
-        return void res
-          .writeHead(200, {
-            "content-type": "application/pdf",
-            "content-disposition": `inline; filename="${source === "interop" ? "interoperability-essay.pdf" : "essay-on-attentive-reading.pdf"}"`,
-            "cache-control": "no-store",
-          })
-          .end(pdfBytes);
-      }
+      if (DEMO_PATH.test(url.pathname)) return await sendDemo(req, res, url.pathname);
 
       if (url.pathname.startsWith("/renders/")) {
         // LAN, or through the tunnel with a verified Access token (authorizeRequest refuses anything else).

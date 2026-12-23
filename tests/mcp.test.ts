@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
-import { renderFileFor, requestUrlBases, serveHttp } from "../src/server.js";
+import { publicPort } from "../src/public-port.js";
+import { renderFileFor, requestUrlBases, serveHttp, servePublic } from "../src/server.js";
 
 describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
   const db = openDb(":memory:");
@@ -180,6 +181,44 @@ describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
       if (previous.pub === undefined) delete process.env.IASP_PUBLIC_URL;
       else process.env.IASP_PUBLIC_URL = previous.pub;
       rmSync(renderDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the public port", () => {
+  it("defaults to 8001, can be turned off, and never shares the main port", () => {
+    for (const value of [undefined, "", " "]) expect(publicPort(value, 8000)).toBe(8001);
+    expect(publicPort(undefined, 8001)).toBeNull();
+    for (const value of ["off", "OFF"]) expect(publicPort(value, 8000)).toBeNull();
+    expect(publicPort("9001", 8000)).toBe(9001);
+    for (const value of ["8000", "0", "65536", "80.5", "on"]) expect(() => publicPort(value, 8000)).toThrow(/IASP_PUBLIC_PORT/);
+  });
+
+  it("serves the reference page and demonstrations and nothing else, whoever asks", async () => {
+    const db = openDb(":memory:");
+    const server = (await servePublic(db, { host: "127.0.0.1", port: 0 }))!;
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      // A direct request from a private address, which the main port would treat as the LAN; and one with a token.
+      for (const headers of [{}, { "cf-ray": "x" }, { "cf-ray": "x", "cf-access-jwt-assertion": "anything" }] as Record<string, string>[]) {
+        const page = await fetch(`${base}/`, { headers });
+        expect(page.status).toBe(200);
+        const html = await page.text();
+        expect(html).toContain("Informative Authoring Semantics Profile");
+        expect(html).not.toContain('href="/admin"');
+        for (const route of ["/favicon.svg", "/demo/md", "/interop/md"]) expect((await fetch(`${base}${route}`, { headers })).status, route).toBe(200);
+        for (const route of ["/admin", "/health", "/mcp", "/renders/page.pdf"]) expect((await fetch(`${base}${route}`, { headers })).status, route).toBe(404);
+        expect((await fetch(`${base}/mcp`, { method: "POST", headers })).status).toBe(404);
+        // The main port takes MCP at / with a token; this one never does.
+        for (const route of ["/", "/demo/md"]) expect((await fetch(`${base}${route}`, { method: "POST", headers })).status, route).toBe(405);
+      }
+      // A taken port is reported, and leaves the main server running.
+      expect(await servePublic(db, { host: "127.0.0.1", port })).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      db.close();
     }
   });
 });
