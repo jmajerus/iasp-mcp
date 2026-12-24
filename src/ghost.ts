@@ -390,9 +390,12 @@ function externalConcepts(extras: BlockProvenanceExtras): { parts: string[]; iri
   return { parts, iris: resolved.map((r) => r.uri) };
 }
 
-/** The IASP terms a block's classes compose: its delivery role and modifiers, as slugs. */
-function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifierSlugs: string[] } {
-  let deliverySlug: string | null = null;
+/**
+ * The IASP terms a block's classes compose: its delivery role and modifiers, as slugs. A block has one delivery role.
+ * If it names two, both are returned, sorted, since class order carries no meaning.
+ */
+function iaspTermSlugs(classes: string[]): { deliverySlugs: string[]; modifierSlugs: string[] } {
+  const deliverySlugs: string[] = [];
   const modifierSlugs: string[] = [];
   const hasInsight = classes.includes("insight");
   const hasMajor = classes.includes("major");
@@ -401,7 +404,7 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
     const cls = raw.toLowerCase();
     const dSlug = GHOST_DELIVERY_SLUGS[cls];
     if (dSlug) {
-      deliverySlug ??= dSlug;
+      if (!deliverySlugs.includes(dSlug)) deliverySlugs.push(dSlug);
     } else if (cls === "insight" && hasInsight && hasMajor) {
       if (!modifierSlugs.includes("insight-major")) modifierSlugs.push("insight-major");
     } else if (cls === "major" && hasInsight) {
@@ -413,7 +416,7 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
       }
     }
   }
-  return { deliverySlug, modifierSlugs };
+  return { deliverySlugs: deliverySlugs.sort(), modifierSlugs };
 }
 
 /**
@@ -423,12 +426,12 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
  */
 export function buildBlockSemantics(classes: string[] = [], extras: BlockProvenanceExtras = {}): BlockSemantics {
   const external = externalConcepts(extras);
-  const { deliverySlug, modifierSlugs } = iaspTermSlugs(classes);
-  const typeIris = [...(deliverySlug ? [deliverySlug] : []), ...modifierSlugs].map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
+  const { deliverySlugs, modifierSlugs } = iaspTermSlugs(classes);
+  const typeIris = [...deliverySlugs, ...modifierSlugs].map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
 
   const parts: string[] = [];
   if (classes.length) parts.push(`class="${classes.join(" ")}"`);
-  if (deliverySlug) parts.push(`data-iasp-delivery="${deliverySlug}"`);
+  if (deliverySlugs.length) parts.push(`data-iasp-delivery="${deliverySlugs.join(" ")}"`);
   if (modifierSlugs.length) parts.push(`data-iasp-modifiers="${modifierSlugs.join(" ")}"`);
   parts.push(...external.parts);
 

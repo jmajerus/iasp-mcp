@@ -129,6 +129,29 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
     }
   });
 
+  it("records both delivery roles of a block that names two, whatever the class order", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-two-roles-"));
+    try {
+      for (const classes of [".note .bridge", ".bridge .note"]) {
+        const { artifacts } = await renderDocument({
+          markdown: `::: {${classes}}\nText.\n:::\n`,
+          formats: ["ghost", "html"],
+          outputDir: tmp,
+          returnContent: true,
+        });
+        for (const a of artifacts) {
+          expect(a.content, `${a.format} ${classes}`).toContain('data-iasp-delivery="bridge note"');
+          expect(a.content, `${a.format} ${classes}`).toContain(
+            '<span property="dct:type" resource="https://id.linkcite.org/iasp/bridge"></span>\n' +
+              '<span property="dct:type" resource="https://id.linkcite.org/iasp/note"></span>',
+          );
+        }
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("puts a heading's RDFa in a block after it, so the table of contents doesn't copy it", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-heading-rdfa-"));
     try {

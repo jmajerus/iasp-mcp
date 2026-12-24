@@ -43,7 +43,7 @@ _:passage a dct:Text ;
 |---|---|
 | `typeof="dct:Text"` | The block is a passage. With an `id` it is `<page>#<id>` (`resource="#<id>"`); otherwise it is anonymous. |
 | `<span property="dct:type" resource="…">` | One per IASP term the block composes: its delivery role and each modifier. |
-| `data-iasp-delivery` | The Axis A delivery role slug (`note`, `sidebar`, `bridge`, `callout`, `epigraph`, etc.), for styling and scripts. |
+| `data-iasp-delivery` | The Axis A delivery role slug (`note`, `sidebar`, `bridge`, `callout`, `epigraph`, etc.), for styling and scripts. A block that names two, which the validator warns about, carries both, in alphabetical order. |
 | `data-iasp-modifiers` | Space-separated Axis B modifier slugs (`insight-major`, `methodology`, `contrast`, `warning`, etc.), for styling and scripts. |
 
 A heading's links go in a `<div typeof="dct:Text" resource="#<heading id>">` right after the heading rather than inside it, because Pandoc copies heading content into the table of contents and running headers. EPUB output carries the `data-` attributes but no RDFa, which collides with the EPUB 3 XHTML schema.

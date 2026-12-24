@@ -1429,7 +1429,7 @@ local function assign_skos_annotations(el)
     return false
   end
 
-  local delivery_slug = nil
+  local delivery_slugs = {}
   local modifier_slugs = {}
   local has_insight = has_class(el, "insight")
   local has_major = has_class(el, "major")
@@ -1438,9 +1438,7 @@ local function assign_skos_annotations(el)
     local lowered = cls:lower()
     local d_slug = IASP_DELIVERY_SLUG_MAP[lowered]
     if d_slug then
-      if not delivery_slug then
-        delivery_slug = d_slug
-      end
+      add_unique(delivery_slugs, d_slug)
     elseif lowered == "insight" and has_insight and has_major then
       add_unique(modifier_slugs, "insight-major")
     elseif lowered == "major" and has_insight then
@@ -1453,13 +1451,16 @@ local function assign_skos_annotations(el)
     end
   end
 
-  if not delivery_slug and #modifier_slugs == 0 then
+  if #delivery_slugs == 0 and #modifier_slugs == 0 then
     return false
   end
 
+  -- A block has one delivery role. If it names two, both are recorded, sorted, since class order carries no meaning.
+  table.sort(delivery_slugs)
+
   local concept_slugs = {}
-  if delivery_slug then
-    add_unique(concept_slugs, delivery_slug)
+  for _, d_slug in ipairs(delivery_slugs) do
+    add_unique(concept_slugs, d_slug)
   end
   for _, m_slug in ipairs(modifier_slugs) do
     add_unique(concept_slugs, m_slug)
@@ -1471,8 +1472,8 @@ local function assign_skos_annotations(el)
   end
 
   el.attributes = el.attributes or {}
-  if delivery_slug and not el.attributes["data-iasp-delivery"] then
-    el.attributes["data-iasp-delivery"] = delivery_slug
+  if #delivery_slugs > 0 and not el.attributes["data-iasp-delivery"] then
+    el.attributes["data-iasp-delivery"] = table.concat(delivery_slugs, " ")
   end
   if #modifier_slugs > 0 and not el.attributes["data-iasp-modifiers"] then
     el.attributes["data-iasp-modifiers"] = table.concat(modifier_slugs, " ")
