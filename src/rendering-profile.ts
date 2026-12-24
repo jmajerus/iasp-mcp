@@ -220,24 +220,6 @@ export const NOTE_VARIANT_SPECS: Record<string, NoteVariantRenderSpec> = {
     headerTreatment: "badge-strip",
     ghost: { bg: "#e0f2f1", border: "#00796b", badgeBg: "#00796b", badgeFg: "#ffffff", glyph: "⇢", label: "NAVIGATION" },
   },
-  orientation: {
-    slug: "navigation",
-    notation: "orientation",
-    latexEnv: "noteboxnavigation",
-    latexHeaderMacro: "\\notevariant{orientation}",
-    epubCssClass: ".note.orientation",
-    headerTreatment: "badge-strip",
-    ghost: { bg: "#e0f2f1", border: "#00796b", badgeBg: "#00796b", badgeFg: "#ffffff", glyph: "⇢", label: "ORIENTATION" },
-  },
-  bridge: {
-    slug: "bridge",
-    notation: "bridge",
-    latexEnv: "noteboxbridge",
-    latexHeaderMacro: "\\notevariant{bridge}",
-    epubCssClass: ".note.bridge",
-    headerTreatment: "badge-strip",
-    ghost: { bg: "#ede7f6", border: "#673ab7", badgeBg: "#673ab7", badgeFg: "#ffffff", glyph: "—", label: "BRIDGE" },
-  },
   contrast: {
     slug: "contrast",
     notation: "contrast",
@@ -321,15 +303,15 @@ export const NOTE_VARIANT_SPECS: Record<string, NoteVariantRenderSpec> = {
   },
 };
 
-/** Count of styled `note-variants` (excludes the `orientation` alias and the `ai` disclosure style). */
-export const NOTE_VARIANT_COUNT = Object.keys(NOTE_VARIANT_SPECS).filter((k) => k !== "orientation" && k !== "ai").length;
+/** Count of styled `note-variants` (excludes the `ai` disclosure style). */
+export const NOTE_VARIANT_COUNT = Object.keys(NOTE_VARIANT_SPECS).filter((k) => k !== "ai").length;
 
 export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
   "front-matter": {
     slug: "front-matter",
     notations: ["front-matter", "frontmatter"],
     shorthandSupported: false,
-    braceExample: "::: {.frontmatter}\n...\n:::",
+    braceExample: "::: {.front-matter}\n...\n:::",
     epubType: "frontmatter",
     ghostBehavior: "Suppressed in standalone article builds; passed through otherwise.",
   },
@@ -376,7 +358,7 @@ export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
   },
   bridge: {
     slug: "bridge",
-    notations: ["bridge", "bridgehead"],
+    notations: ["bridge"],
     shorthandSupported: true,
     braceExample: "::: {.bridge}\n...\n:::",
     shorthandExample: "::: bridge\n...\n:::",
@@ -483,9 +465,9 @@ export const DELIVERY_ROLE_SPECS: Record<string, DeliveryRoleRenderSpec> = {
   },
   "back-matter": {
     slug: "back-matter",
-    notations: ["backmatter", "back-matter"],
+    notations: ["back-matter", "backmatter"],
     shorthandSupported: false,
-    braceExample: "::: {.backmatter}\n...\n:::",
+    braceExample: "::: {.back-matter}\n...\n:::",
     epubType: "backmatter",
     ghostBehavior: "Suppressed in standalone article builds; passed through otherwise.",
   },
@@ -583,12 +565,6 @@ export const BUILD_MODIFIER_SPECS: Record<string, BuildModifierSpec> = {
     category: "marker",
     appliesTo: "sidebar / note",
     description: "Alias for .noglyph.",
-  },
-  major: {
-    token: "major",
-    category: "marker",
-    appliesTo: "note.insight",
-    description: "Composes with note.insight (note.insight.major) to promote the asterism row to a full badge strip.",
   },
   "layout-fullpage": {
     token: "layout-fullpage",

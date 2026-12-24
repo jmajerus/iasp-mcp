@@ -114,19 +114,19 @@
     },
     {
       "id": "note-bridge",
-      "title": "In note.bridge, bridge is a modifier",
-      "spec": "../review.md#notebridge-a-delivery-role-used-as-a-modifier",
-      "status": "under-review",
+      "title": "note and bridge on one block are two delivery roles",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
       "markdown": "::: {.note .bridge}\nText.\n:::\n",
       "expect": [
-        { "element": "div", "delivery_roles": ["note"], "modifiers": ["bridge"], "other_classes": [] }
+        { "element": "div", "delivery_roles": ["note", "bridge"], "modifiers": [], "other_classes": [] }
       ]
     },
     {
       "id": "bridge-note",
-      "title": "In bridge.note, both are delivery roles",
-      "spec": "../review.md#notebridge-a-delivery-role-used-as-a-modifier",
-      "status": "under-review",
+      "title": "bridge and note in the other order mean the same",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
       "markdown": "::: {.bridge .note}\nText.\n:::\n",
       "expect": [
         { "element": "div", "delivery_roles": ["bridge", "note"], "modifiers": [], "other_classes": [] }
@@ -135,8 +135,8 @@
     {
       "id": "insight-major",
       "title": "insight and major together are the term insight-major",
-      "spec": "../review.md#insight-major-a-precoordinated-compound",
-      "status": "under-review",
+      "spec": "../authoring.md#class-names",
+      "status": "settled",
       "markdown": "::: {.note .insight .major}\nText.\n:::\n",
       "expect": [
         { "element": "div", "delivery_roles": ["note"], "modifiers": ["insight-major"], "other_classes": [] }
@@ -145,8 +145,8 @@
     {
       "id": "standalone-modifier",
       "title": "example used on its own is a modifier with no delivery role",
-      "spec": "../review.md#modifiers-that-stand-as-blocks",
-      "status": "under-review",
+      "spec": "../authoring.md#combining-terms",
+      "status": "settled",
       "markdown": "::: {.example}\nText.\n:::\n",
       "expect": [
         { "element": "div", "delivery_roles": [], "modifiers": ["example"], "other_classes": [] }
@@ -155,8 +155,8 @@
     {
       "id": "label-as-class",
       "title": "A term's alternative label is not one of its class names",
-      "spec": "../review.md#labels-used-as-class-names",
-      "status": "under-review",
+      "spec": "../authoring.md#class-names",
+      "status": "settled",
       "markdown": "::: {.note .orientation}\nText.\n:::\n",
       "expect": [
         { "element": "div", "delivery_roles": ["note"], "modifiers": [], "other_classes": ["orientation"] }

@@ -14,14 +14,13 @@ import {
 } from "./ghost.js";
 import { Document as YamlDocument, isMap as isYamlMap } from "yaml";
 import { type AiPlacement, frontMatterBlock, frontMatterDocument, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
-import { ToolError, findTermRow, parseNotations } from "./queries.js";
+import { ToolError, preferredClass, readClasses } from "./queries.js";
 import { parseQuoteMarkerComment, splitConceptList } from "./provenance.js";
 import {
   BUILD_MODIFIER_SPECS,
   DIR_WRAPPER_MAP,
   NOTE_VARIANT_COUNT,
   NOTE_VARIANT_SPECS,
-  STANDALONE_MODIFIER_BLOCKS,
 } from "./rendering-profile.js";
 
 export interface InspectedBlock {
@@ -51,6 +50,7 @@ export interface ValidationIssue {
     | "retired-term"
     | "multiple-delivery-roles"
     | "alt-label-class"
+    | "preferred-class"
     | "nested-shorthand"
     | "missing-include"
     | "unstyled-note-modifier"
@@ -76,63 +76,87 @@ export interface ValidationIssue {
   suggestion?: string;
 }
 
+/**
+ * The IASP terms, build modifiers and unknown classes on one element. Only the class names the vocabulary lists count
+ * as terms, and class order carries no meaning, except that the first of several delivery roles is `deliveryRole`.
+ */
 export function classifyClasses(db: DB, classes: string[]) {
-  let deliveryRole: string | null = null;
   const deliveryRoles: string[] = [];
   const modifiers: string[] = [];
   const buildModifiers: string[] = [];
   const unknownClasses: string[] = [];
   const retiredTerms: { token: string; slug: string; replacedBy: string[] }[] = [];
-  const altLabelTerms: { token: string; canonical: string }[] = [];
+  /** Unknown classes that are a term's label or slug: the term, and the class to write. */
+  const altLabelTerms: { token: string; slug: string; canonical: string }[] = [];
+  /** Class names that work, where the term has another that matches its slug. */
+  const nonPreferred: { token: string; slug: string; canonical: string }[] = [];
 
-  const hasInsight = classes.includes("insight");
-  for (const cls of classes) {
-    if (cls === "major" && hasInsight) {
-      buildModifiers.push(cls);
+  for (const { token, term, labelOf } of readClasses(db, classes)) {
+    const buildSpec = BUILD_MODIFIER_SPECS[token];
+    if (buildSpec && (buildSpec.category !== "structural-alias" || !term)) {
+      buildModifiers.push(token);
       continue;
     }
-    const buildSpec = BUILD_MODIFIER_SPECS[cls];
-    if (buildSpec && buildSpec.category !== "structural-alias") {
-      buildModifiers.push(cls);
+    if (!term) {
+      unknownClasses.push(token);
+      const canonical = labelOf && preferredClass(labelOf);
+      if (canonical) altLabelTerms.push({ token, slug: labelOf.slug, canonical });
       continue;
     }
-    const row = findTermRow(db, cls);
-    if (row) {
-      const notations = parseNotations(row.notations).map((n) => n.toLowerCase());
-      if (!notations.includes(cls.toLowerCase()) && row.slug.toLowerCase() !== cls.toLowerCase()) {
-        altLabelTerms.push({ token: cls, canonical: notations[0] ?? row.slug });
-      }
-      if (row.status === "retired") {
-        retiredTerms.push({
-          token: cls,
-          slug: row.slug,
-          replacedBy: JSON.parse(row.replaced_by) as string[],
-        });
-      }
-      if (row.axis === "delivery-role") {
-        if (row.slug === "bridge" && deliveryRole === "note") {
-          // note.bridge is a note variant: the renderers treat bridge as a modifier after note.
-          if (!modifiers.includes(row.slug)) modifiers.push(row.slug);
-          continue;
-        }
-        deliveryRole = deliveryRole ?? row.slug;
-        if (!deliveryRoles.includes(row.slug)) deliveryRoles.push(row.slug);
-      } else {
-        modifiers.push(row.slug);
-        if (!deliveryRole && STANDALONE_MODIFIER_BLOCKS[row.slug]) {
-          deliveryRole = row.slug;
-        }
-      }
-      continue;
+    const canonical = preferredClass(term);
+    if (canonical === `.${term.slug}` && token !== term.slug.toLowerCase()) nonPreferred.push({ token, slug: term.slug, canonical });
+    if (term.status === "retired") {
+      retiredTerms.push({ token, slug: term.slug, replacedBy: JSON.parse(term.replaced_by) as string[] });
     }
-    if (BUILD_MODIFIER_SPECS[cls]) {
-      buildModifiers.push(cls);
-      continue;
-    }
-    unknownClasses.push(cls);
+    const list = term.axis === "delivery-role" ? deliveryRoles : modifiers;
+    if (!list.includes(term.slug)) list.push(term.slug);
   }
 
-  return { deliveryRole, deliveryRoles, modifiers, buildModifiers, unknownClasses, retiredTerms, altLabelTerms };
+  return {
+    deliveryRole: deliveryRoles[0] ?? null,
+    deliveryRoles,
+    modifiers,
+    buildModifiers,
+    unknownClasses,
+    retiredTerms,
+    altLabelTerms,
+    nonPreferred,
+  };
+}
+
+/** The issues with how classes are written: unknown ones, labels used as class names, and class names with a preferred form. */
+function classNameIssues(c: ReturnType<typeof classifyClasses>, line: number, what: "Block" | "Heading"): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  for (const token of c.unknownClasses) {
+    const alt = c.altLabelTerms.find((a) => a.token === token);
+    issues.push(
+      alt
+        ? {
+            severity: "warning",
+            code: "alt-label-class",
+            line,
+            message: `${what} on line ${line} uses '.${token}', which is another name for the IASP term '${alt.slug}' but not one of its class names, so it marks nothing.`,
+            suggestion: `Write '${alt.canonical}'.`,
+          }
+        : {
+            severity: "warning",
+            code: "unknown-class",
+            line,
+            message: `${what} on line ${line} uses unknown class '.${token}'.`,
+            suggestion: "Check list_terms or compose_intent for valid IASP delivery roles, modifiers, and build classes.",
+          },
+    );
+  }
+  for (const { token, slug, canonical } of c.nonPreferred) {
+    issues.push({
+      severity: "info",
+      code: "preferred-class",
+      line,
+      message: `'.${token.split(".").join(" .")}' on line ${line} is a class name of '${slug}' and keeps working; '${canonical}' is preferred, because it matches the term's address.`,
+      suggestion: `Prefer '${canonical}' in new writing.`,
+    });
+  }
+  return issues;
 }
 
 /** One warning when a block or heading names more than one delivery role: only the first is used. */
@@ -325,15 +349,7 @@ export function validateMarkdown(
             const c = classifyClasses(db, h.classes);
             const multi = multipleDeliveryRolesIssue(c.deliveryRoles, node.line, "Heading");
             if (multi) issues.push(multi);
-            for (const unk of c.unknownClasses) {
-              issues.push({
-                severity: "warning",
-                code: "unknown-class",
-                line: node.line,
-                message: `Heading on line ${node.line} uses unknown class '.${unk}'.`,
-                suggestion: "Check list_terms for valid IASP delivery roles, modifiers, and build classes.",
-              });
-            }
+            issues.push(...classNameIssues(c, node.line, "Heading"));
           }
         }
         continue;
@@ -362,15 +378,7 @@ export function validateMarkdown(
       const classified = classifyClasses(db, node.classes);
       const multiRoles = multipleDeliveryRolesIssue(classified.deliveryRoles, node.startLine, "Block");
       if (multiRoles) issues.push(multiRoles);
-      for (const unk of classified.unknownClasses) {
-        issues.push({
-          severity: "warning",
-          code: "unknown-class",
-          line: node.startLine,
-          message: `Unknown class '.${unk}' on line ${node.startLine}.`,
-          suggestion: "Use list_terms or compose_intent to check valid IASP classes.",
-        });
-      }
+      issues.push(...classNameIssues(classified, node.startLine, "Block"));
       for (const ret of classified.retiredTerms) {
         issues.push({
           severity: "warning",
@@ -380,20 +388,9 @@ export function validateMarkdown(
           suggestion: ret.replacedBy.length ? `Replace with ${ret.replacedBy.join(", ")}.` : "Choose an active term from list_terms.",
         });
       }
-      for (const alt of classified.altLabelTerms) {
-        issues.push({
-          severity: "info",
-          code: "alt-label-class",
-          line: node.startLine,
-          message: `Class '.${alt.token}' is an alternative label; canonical IASP notation is '.${alt.canonical}'.`,
-          suggestion: `Prefer '.${alt.canonical}' for consistency with the iasp concept scheme.`,
-        });
-      }
 
       if (node.classes.includes("note") && classified.modifiers.length > 0) {
-        const hasStyledVariant =
-          (node.classes.includes("insight") && node.classes.includes("major")) ||
-          node.classes.some((c) => Boolean(NOTE_VARIANT_SPECS[c]));
+        const hasStyledVariant = [...classified.modifiers, ...node.classes].some((c) => Boolean(NOTE_VARIANT_SPECS[c]));
         if (!hasStyledVariant) {
           issues.push({
             severity: "info",

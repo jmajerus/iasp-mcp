@@ -264,7 +264,6 @@ const GHOST_DELIVERY_SLUGS: Record<string, string> = {
   section: "section",
   interlude: "interlude",
   bridge: "bridge",
-  bridgehead: "bridge",
   sidebar: "sidebar",
   aside: "sidebar",
   "sidebar-inline": "sidebar-inline",
@@ -319,7 +318,6 @@ const GHOST_MODIFIER_SLUGS: Record<string, string> = {
   reflexive: "reflexive",
   breadcrumb: "breadcrumb",
   navigation: "navigation",
-  orientation: "navigation",
   transition: "transition",
   prelude: "prelude",
   closing: "closing",
@@ -403,11 +401,7 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
     const cls = raw.toLowerCase();
     const dSlug = GHOST_DELIVERY_SLUGS[cls];
     if (dSlug) {
-      if (!deliverySlug) {
-        deliverySlug = dSlug;
-      } else if (dSlug === "bridge" && deliverySlug === "note" && !modifierSlugs.includes("bridge")) {
-        modifierSlugs.push("bridge");
-      }
+      deliverySlug ??= dSlug;
     } else if (cls === "insight" && hasInsight && hasMajor) {
       if (!modifierSlugs.includes("insight-major")) modifierSlugs.push("insight-major");
     } else if (cls === "major" && hasInsight) {
@@ -903,6 +897,11 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     const inner = renderNodes(fence.children, currentBaseDir);
     const extras: BlockProvenanceExtras = { attrs, quoteInfo, manifest, termBase };
 
+    // Before note: a block that names both is a bridge block, as in the PDF.
+    if (classes.includes("bridge") || classes.includes("bridgehead")) {
+      return wrapBlock(inner, BRIDGE_GHOST_STYLE, noBadge, classes, extras);
+    }
+
     if (classes.includes("note")) {
       const variant = detectNoteVariantKey(classes);
       const style = NOTE_VARIANT_SPECS[variant]?.ghost ?? NOTE_VARIANT_SPECS.insight.ghost;
@@ -915,10 +914,6 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
 
     if (classes.includes("callout")) {
       return wrapBlock(inner, CALLOUT_GHOST_STYLE, noBadge, classes, extras);
-    }
-
-    if (classes.includes("bridge") || classes.includes("bridgehead")) {
-      return wrapBlock(inner, BRIDGE_GHOST_STYLE, noBadge, classes, extras);
     }
 
     if (classes.includes("example")) {

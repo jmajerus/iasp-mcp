@@ -65,17 +65,70 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     const db = openDb(":memory:");
     const codesFor = (markdown: string) =>
       validateMarkdown(db, { markdown }).issues.filter((i) => i.code === "multiple-delivery-roles");
-    for (const fence of ["::: note.sidebar", "::: sidebar.note", "::: {.insight .note .sidebar}"]) {
+    for (const fence of ["::: note.sidebar", "::: sidebar.note", "::: {.insight .note .sidebar}", "::: note.bridge", "::: bridge.note"]) {
       const found = codesFor([fence, "Text.", ":::"].join("\n"));
       expect(found, fence).toHaveLength(1);
       expect(found[0]).toMatchObject({ severity: "warning", line: 1 });
     }
     expect(codesFor("## Heading {.chapter .appendix}")).toHaveLength(1);
     // One role, modifiers in any order, or the same role under two of its tokens: no warning.
-    // note.bridge is the bridge note variant (bridge as a modifier after note), as the renderers treat it.
-    for (const fence of ["::: note.insight", "::: insight.note", "::: {.sidebar .aside .example}", "::: note.bridge"]) {
+    for (const fence of ["::: note.insight", "::: insight.note", "::: {.sidebar .aside .example}"]) {
       expect(codesFor([fence, "Text.", ":::"].join("\n")), fence).toHaveLength(0);
     }
+  });
+
+  it("reads only listed class names as terms, and names the class to write instead of a label", () => {
+    const db = openDb(":memory:");
+    for (const markdown of ["::: {.note .orientation}\nText.\n:::", "## Heading {.note .orientation}"]) {
+      const { issues } = validateMarkdown(db, { markdown });
+      const alt = issues.find((i) => i.code === "alt-label-class");
+      expect(alt, markdown).toMatchObject({ severity: "warning", line: 1, suggestion: "Write '.navigation'." });
+      expect(issues.some((i) => i.code === "unknown-class"), markdown).toBe(false);
+    }
+    const [block] = inspectMarkdown(db, { markdown: "::: {.note .orientation}\nText.\n:::" }).blocks;
+    expect(block.modifiers).toEqual([]);
+    expect(block.unknown_classes).toEqual(["orientation"]);
+  });
+
+  it("notes a class name whose term has one matching its slug", () => {
+    const db = openDb(":memory:");
+    const preferred = (classes: string) =>
+      validateMarkdown(db, { markdown: `::: {${classes}}\nText.\n:::` })
+        .issues.filter((i) => i.code === "preferred-class")
+        .map((i) => [i.severity, i.suggestion]);
+    expect(preferred(".aside")).toEqual([["info", "Prefer '.sidebar' in new writing."]]);
+    expect(preferred(".frontmatter")).toEqual([["info", "Prefer '.front-matter' in new writing."]]);
+    expect(preferred(".sidebar")).toEqual([]);
+    // Until the vocabulary lists insight-major as a class name, the two-class form is the only one.
+    expect(preferred(".note .insight .major")).toEqual([]);
+  });
+
+  it("reads insight-major as one term, as two classes and as its own class once the vocabulary lists it", () => {
+    const db = openDb(":memory:");
+    const read = (classes: string) => {
+      const [block] = inspectMarkdown(db, { markdown: `::: {${classes}}\nText.\n:::` }).blocks;
+      return [block.modifiers, block.build_modifiers, block.unknown_classes];
+    };
+    expect(read(".note .insight .major")).toEqual([["insight-major"], [], []]);
+    expect(read(".note .major .insight")).toEqual([["insight-major"], [], []]);
+    // major means something only next to insight.
+    expect(read(".note .warning .major")).toEqual([["warning"], [], ["major"]]);
+    expect(read(".note .insight-major")).toEqual([[], [], ["insight-major"]]);
+
+    db.prepare("UPDATE terms SET notations = ? WHERE slug = 'insight-major'").run(
+      JSON.stringify([{ value: "insight.major" }, { value: "insight-major" }]),
+    );
+    expect(read(".note .insight-major")).toEqual([["insight-major"], [], []]);
+    expect(read(".note .insight .major")).toEqual([["insight-major"], [], []]);
+    const { issues } = validateMarkdown(db, { markdown: "::: {.note .insight .major}\nText.\n:::" });
+    expect(issues.map((i) => [i.code, i.suggestion])).toEqual([["preferred-class", "Prefer '.insight-major' in new writing."]]);
+  });
+
+  it("reports no delivery role for a modifier that stands alone", () => {
+    const db = openDb(":memory:");
+    const [block] = inspectMarkdown(db, { markdown: "::: {.example}\nText.\n:::" }).blocks;
+    expect(block.delivery_role).toBeNull();
+    expect(block.modifiers).toEqual(["example"]);
   });
 
   it("wraps files by directory and manages front-matter AI disclosures", async () => {

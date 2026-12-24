@@ -6,6 +6,8 @@ What the terms mean, how to write and combine them, and how to choose between cl
 
 iasp-mcp accepts both the brace form (`::: {.note .insight}`) and the dotted shorthand (`::: note.insight`), which it splits into separate classes.
 
+Only the class names the vocabulary lists for a term count as that term. A term's label, such as `orientation` for `navigation`, is not a class name: `validate_markdown` says which class to write instead, and the block renders without it. Where a term has more than one class name, the one matching its slug is preferred (`front-matter`, `back-matter`, `endnotes`, `sidebar`, `insight-major`); the others mean the same.
+
 ## Delivery roles
 
 Listed in `delivery-order` listing order (a convention for listing the roles, not where they occur in a book), followed by build extensions:
@@ -18,19 +20,21 @@ Listed in `delivery-order` listing order (a convention for listing the roles, no
 | `chapter` | Primary unit of argument | `epub:type="chapter"`, `role="doc-chapter"` |
 | `section` | Subdivision within a chapter | `epub:type="section"` |
 | `interlude` | Intentional pause or tonal shift | Structural wrapper; Ghost: a centred ⁂ break above an indented italic passage; clean Markdown: between `* * *` scene breaks |
-| `bridge`, `bridgehead` | Transitional connective text | `epub:type="bridge"`, `role="complementary"`, LaTeX `bridgeheadblock`, lavender box |
+| `bridge` | Transitional connective text | `epub:type="bridge"`, `role="complementary"`, LaTeX `bridgeheadblock`, lavender box |
 | `sidebar`, `aside` | Optional digression or parallel track | `epub:type="aside"`, `role="complementary"`, LaTeX `sidebar` (add `.sidebar-block` for full-width badge box) |
 | `sidebar-inline` | Compact sidebar sitting inside prose | `epub:type="sidebar-inline"`, LaTeX `sidebartight`, inline `🗒` glyph |
 | `callout` | Short aside with light left border | `epub:type="callout"`, LaTeX `calloutbox` |
-| `note` | Ancillary content tied to a point | `epub:type="note"`, LaTeX `noteboxplain` or one of 23 `note.<variant>` styles |
+| `note` | Ancillary content tied to a point | `epub:type="note"`, LaTeX `noteboxplain` or one of 22 `note.<variant>` styles |
 | `footnote` | Localized ancillary content | `epub:type="footnote"`, `role="doc-footnote"` |
 | `endnotes`, `footnotes` | Deferred ancillary content | `epub:type="footnotes"`, `role="doc-endnotes"` |
 | `epigraph` | Quotation at the head of a part/chapter/section | `epub:type="epigraph"`, `role="doc-epigraph"`, LaTeX `epigraph`; Ghost: a narrower, right-aligned italic block (not a blockquote, which a Ghost theme styles as a body quote); clean Markdown: blockquote |
 | `epigraph-inline` | Tighter epigraph within running text | `epub:type="epigraph-inline"`, LaTeX `epigraphtight`; Ghost: as `epigraph`; clean Markdown: blockquote |
 | `appendix` | Material outside the main narrative flow | `epub:type="appendix"`, `role="doc-appendix"`, switches LaTeX to `\appendix` |
-| `backmatter` | Material closing the work (bibliography, index, colophon) | `epub:type="backmatter"`; suppressed in standalone article builds |
+| `back-matter`, `backmatter` | Material closing the work (bibliography, index, colophon) | `epub:type="backmatter"`; suppressed in standalone article builds |
 
-Two Axis B modifiers can also stand alone as block wrappers without a preceding delivery role:
+A block takes one delivery role. When a block names two, `validate_markdown` warns and the first is taken as its role; `{.note .bridge}` renders as a bridge block in either order. Nest the blocks when a passage needs both.
+
+Any Axis B modifier may stand alone, with the delivery role left unstated. Two have a box of their own when they do:
 - `::: {.example}` (`::: example`) — Blue-accented illustration box (`examplebox`, `role="doc-example"`).
 - `::: {.definition}` (`::: definition`) — Green-accented term definition box (`definitionbox`).
 
@@ -42,14 +46,13 @@ The `note-variants` profile set in `terminology-mcp` defines the modifiers that 
 |---|---|---|
 | `note.idea` | Inline 💡 | Generative thought or suggestion offered in passing |
 | `note.insight` | Ornamental ⁂ row | Moment of realization or reframing |
-| `note.insight.major` | Badge strip ⁂ | Major insight given stronger visual weight |
+| `note.insight.major`, `note.insight-major` | Badge strip ⁂ | One term, `insight-major`: an insight the whole work turns on |
 | `note.warning` | Badge ※ / ⚠ | Risk, harm, or moral alert |
 | `note.misuse` | Red badge ✕ | Flags common misreadings or warns against weaponizing a framework |
 | `note.contrast` | Inline ⇆ | Short compare/contrast clarification between frameworks |
 | `note.transition` | Inline ⇥ | Handoff moment, scene shift, or narrative pivot |
 | `note.breadcrumb` | Badge ↗ / › | Pointer back to where an idea was introduced or forward to where it continues |
-| `note.navigation` | Teal badge ⇢ | Reader navigation and orientation guide (alias: `note.orientation`) |
-| `note.bridge` | Lavender badge ⟷ / — | Stitches concepts together inside a chapter or appendix |
+| `note.navigation` | Teal badge ⇢ | Reader navigation: where the reader is and where they're going |
 | `note.usage` | Steel-blue badge ⚙ | Practical guidance on how to apply a framework or idea |
 | `note.integration` | Teal badge ∞ | Guidance on synthesizing or integrating across frameworks |
 | `note.synthesis` | Green badge ⊕ | Integrates multiple strands into a single takeaway |

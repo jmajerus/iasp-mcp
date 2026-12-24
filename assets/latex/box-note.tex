@@ -21,7 +21,6 @@
 \newcommand{\glyphcontrast}{{\noteglyphfont ⇆}}  % note.contrast
 \newcommand{\glyphtransition}{{\noteglyphfont ⇥}}  % note.transition
 \newcommand{\glyphnavigation}{{\noteglyphfont ⇢}} % note.navigation
-\newcommand{\glyphbridge}{{\noteglyphfont ⟷}}   % note.bridge
 \newcommand{\glyphusage}{{\noteglyphfont ⚙}}    % note.usage
 \newcommand{\glyphintegration}{{\noteglyphfont ∞}} % note.integration
 \newcommand{\glyphresponsibility}{{\noteglyphfont ⚖}} % note.responsibility
@@ -98,20 +97,6 @@
   \vspace{-0.25em}
   \noindent
   \expandafter\colorbox\expandafter{\notebadgebgnavigation}{%
-    \rule{0pt}{.10\baselineskip}%
-    \hspace{0.35em}\raisebox{0.5ex}{\large #1}\hspace{0.35em}%
-  }%
-  \par\nointerlineskip
-  \endgroup
-}
-
-% 3e. Badge strip header with bridge accent color.
-\newcommand{\noteheaderbadgebridge}[1]{%
-  \begingroup
-  \par\nointerlineskip
-  \vspace{-0.25em}
-  \noindent
-  \expandafter\colorbox\expandafter{\notebadgebgbridge}{%
     \rule{0pt}{.10\baselineskip}%
     \hspace{0.35em}\raisebox{0.5ex}{\large #1}\hspace{0.35em}%
   }%
@@ -363,11 +348,6 @@
   \noteheaderbadgenavigation{\glyphnavigation}%
 }
 
-% note.bridge → lavender badge emphasizing linkage
-\newcommand{\headernotebridge}{%
-  \noteheaderbadgebridge{\glyphbridge}%
-}
-
 % note.usage → steel-blue usage badge
 \newcommand{\headernoteusage}{%
   \noteheaderbadgeusage{\glyphusage}%
@@ -466,7 +446,6 @@
     {contrast}  {\headernotecontrast}
     {transition}{\headernotetransition}
     {navigation}{\headernotenavigation}
-    {bridge}    {\headernotebridge}
     {usage}     {\headernoteusage}
     {integration}{\headernoteintegration}
     {responsibility}{\headernoteresponsibility}
@@ -481,7 +460,6 @@
     {scope}     {\headernotescope}
     {checklist} {\headernotechecklist}
     {prelude}   {\headernoteprelude}
-    {orientation}{\headernotenavigation}
     {ai}        {\headernotedisclosure}
   }{\headernotenote}%
 }
@@ -582,19 +560,6 @@
   innerleftmargin=0.95em,
   innerrightmargin=0.95em,
 ]{noteboxnavigation}
-
-\newmdenv[
-  skipabove=0.8\baselineskip,
-  skipbelow=0.8\baselineskip,
-  linewidth=0.8pt,
-  linecolor=noteboxbridgeline,
-  roundcorner=4pt,
-  backgroundcolor=noteboxbridgebg,
-  innertopmargin=0.7em,
-  innerbottommargin=0.7em,
-  innerleftmargin=0.95em,
-  innerrightmargin=0.95em,
-]{noteboxbridge}
 
 \newmdenv[
   skipabove=0.8\baselineskip,
