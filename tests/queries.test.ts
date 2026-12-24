@@ -3,13 +3,13 @@ import { openDb } from "../src/db.js";
 import { composeIntent, getAuthoringGuide, getTerm, iaspStatus, listSets, listTerms } from "../src/queries.js";
 
 describe("iasp vocabulary and composition queries", () => {
-  it("loads all 63 terms and 3 profile sets from the iasp scheme", () => {
+  it("loads all 66 terms and 3 profile sets from the iasp scheme", () => {
     const db = openDb(":memory:");
     const status = iaspStatus(db);
-    expect(status.counts.total_terms).toBe(63);
-    expect(status.counts.active_terms).toBe(63);
+    expect(status.counts.total_terms).toBe(66);
+    expect(status.counts.active_terms).toBe(66);
     expect(status.counts.delivery_roles).toBe(17);
-    expect(status.counts.modifiers).toBe(40);
+    expect(status.counts.modifiers).toBe(43);
     expect(status.counts.note_variants).toBe(22);
     expect(status.counts.sets).toBe(3);
 

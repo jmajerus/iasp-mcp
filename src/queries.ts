@@ -649,7 +649,7 @@ Unsure between other close terms? Call this tool with topic \`choosing\`.`,
 |---|---|---|
 | \`note.idea\` | Inline 💡 | Generative thought or suggestion offered in passing |
 | \`note.insight\` | Ornamental ⁂ row | Moment of realization or reframing |
-| \`note.insight.major\` | Badge strip ⁂ | Major insight given more visual weight |
+| \`note.insight.major\` | Badge strip ⁂ | An insight the whole work turns on, not only the passage it sits in |
 | \`note.warning\` | Badge ※ / ⚠ | Risk, harm, or moral alert |
 | \`note.misuse\` | Red badge ✕ | Flags common misreadings or "do not weaponize this" cautions |
 | \`note.contrast\` | Inline ⇆ | Short compare/contrast clarification between frameworks |

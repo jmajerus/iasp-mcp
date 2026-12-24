@@ -45,7 +45,7 @@ Pandoc + Lua + XeLaTeX + EPUB + Ghost build pipeline (`iasp_tooling/`):
   margin prediction.
 - **SKOS import into `terminology-mcp` (`vocab/iasp.ttl`)** consolidated IASP
   Core and the build extensions into the `iasp` concept scheme on
-  `terminology-mcp.localdomain` (63 terms and 3 `profile` concept sets:
+  `terminology-mcp.localdomain` (66 terms and 3 `profile` concept sets:
   `core`, `delivery-order`, and `note-variants`).
 
 ## Audit of `iasp_tooling/` against the `iasp` scheme (2026-11-09)
@@ -145,7 +145,7 @@ repository includes `demo/`:
 - Front-matter `ai-disclosure` in both demo essays: a qualitative statement and technical note,
   printed as a `note.ai` box in every format.
 - Interactive web preview at `GET /` (`http://127.0.0.1:8000/`):
-  - Browse the 63 IASP concepts synced from `terminology-mcp`, grouped by Axis A
+  - Browse the 66 IASP concepts synced from `terminology-mcp`, grouped by Axis A
     (in `delivery-order`) and Axis B (by modifier group), plus the 22
     `note-variants` with live rendered badge/glyph cards.
   - Render and inspect the end-to-end demo in Ghost Markdown, HTML, EPUB, and

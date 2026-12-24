@@ -109,7 +109,7 @@ describe("IASP authoring guide", () => {
     expect(overview.markdown).toContain("topic `choosing`");
     // Term lists come from the store: the class token authors write, not the slug.
     expect(overview.markdown).toContain("`front-matter`");
-    expect(overview.markdown).toContain("`insight.major`");
+    expect(overview.markdown).toContain("`insight-major`");
     expect(overview.markdown).toContain("reader navigation (`breadcrumb`");
     const choosing = getAuthoringGuide(db, "choosing");
     expect(choosing.markdown).toContain("## Choosing a modifier");

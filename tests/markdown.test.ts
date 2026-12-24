@@ -99,11 +99,12 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     expect(preferred(".aside")).toEqual([["info", "Prefer '.sidebar' in new writing."]]);
     expect(preferred(".frontmatter")).toEqual([["info", "Prefer '.front-matter' in new writing."]]);
     expect(preferred(".sidebar")).toEqual([]);
-    // Until the vocabulary lists insight-major as a class name, the two-class form is the only one.
-    expect(preferred(".note .insight .major")).toEqual([]);
+    expect(preferred(".backmatter")).toEqual([["info", "Prefer '.back-matter' in new writing."]]);
+    expect(preferred(".note .insight .major")).toEqual([["info", "Prefer '.insight-major' in new writing."]]);
+    expect(preferred(".note .insight-major")).toEqual([]);
   });
 
-  it("reads insight-major as one term, as two classes and as its own class once the vocabulary lists it", () => {
+  it("reads insight-major as one term, as its own class and as two classes", () => {
     const db = openDb(":memory:");
     const read = (classes: string) => {
       const [block] = inspectMarkdown(db, { markdown: `::: {${classes}}\nText.\n:::` }).blocks;
@@ -113,15 +114,12 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     expect(read(".note .major .insight")).toEqual([["insight-major"], [], []]);
     // major means something only next to insight.
     expect(read(".note .warning .major")).toEqual([["warning"], [], ["major"]]);
-    expect(read(".note .insight-major")).toEqual([[], [], ["insight-major"]]);
-
-    db.prepare("UPDATE terms SET notations = ? WHERE slug = 'insight-major'").run(
-      JSON.stringify([{ value: "insight.major" }, { value: "insight-major" }]),
-    );
     expect(read(".note .insight-major")).toEqual([["insight-major"], [], []]);
+
+    // Only the class names the vocabulary lists count, even where one matches the term's slug.
+    db.prepare("UPDATE terms SET notations = ? WHERE slug = 'insight-major'").run(JSON.stringify([{ value: "insight.major" }]));
+    expect(read(".note .insight-major")).toEqual([[], [], ["insight-major"]]);
     expect(read(".note .insight .major")).toEqual([["insight-major"], [], []]);
-    const { issues } = validateMarkdown(db, { markdown: "::: {.note .insight .major}\nText.\n:::" });
-    expect(issues.map((i) => [i.code, i.suggestion])).toEqual([["preferred-class", "Prefer '.insight-major' in new writing."]]);
   });
 
   it("reports no delivery role for a modifier that stands alone", () => {
