@@ -97,6 +97,61 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
     }
   });
 
+  it("renders a block that names note and bridge as a bridge, and insight-major alike in both spellings", async () => {
+    const styleOf = (fence: string) =>
+      /data-iasp-style="([^"]+)"/.exec(renderGhostMarkdown(`${fence}\nText.\n:::\n`, { termBase: null }))?.[1];
+    expect(styleOf("::: {.note .bridge}")).toBe("bridge");
+    expect(styleOf("::: {.bridge .note}")).toBe("bridge");
+    expect(styleOf("::: {.note .insight .major}")).toBe("insight-major");
+    expect(styleOf("::: {.note .insight-major}")).toBe("insight-major");
+
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-class-names-"));
+    try {
+      const html = (
+        await renderDocument({
+          markdown: [
+            "::: {.note .insight-major}\nOne term.\n:::",
+            "::: {.front-matter}\nFraming.\n:::",
+            "::: {.back-matter}\nClosing.\n:::",
+            "::: {.endnotes}\nNotes.\n:::",
+            "::: {.note .orientation}\nNot a term.\n:::",
+          ].join("\n\n"),
+          formats: ["html"],
+          outputDir: tmp,
+          returnContent: true,
+        })
+      ).artifacts[0].content!;
+      expect(html).toContain('data-iasp-modifiers="insight-major"');
+      for (const type of ["frontmatter", "backmatter", "footnotes"]) expect(html, type).toContain(`epub:type="${type}"`);
+      expect(html).not.toContain("iasp/navigation");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("records both delivery roles of a block that names two, whatever the class order", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-two-roles-"));
+    try {
+      for (const classes of [".note .bridge", ".bridge .note"]) {
+        const { artifacts } = await renderDocument({
+          markdown: `::: {${classes}}\nText.\n:::\n`,
+          formats: ["ghost", "html"],
+          outputDir: tmp,
+          returnContent: true,
+        });
+        for (const a of artifacts) {
+          expect(a.content, `${a.format} ${classes}`).toContain('data-iasp-delivery="bridge note"');
+          expect(a.content, `${a.format} ${classes}`).toContain(
+            '<span property="dct:type" resource="https://id.linkcite.org/iasp/bridge"></span>\n' +
+              '<span property="dct:type" resource="https://id.linkcite.org/iasp/note"></span>',
+          );
+        }
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("puts a heading's RDFa in a block after it, so the table of contents doesn't copy it", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-heading-rdfa-"));
     try {

@@ -264,7 +264,6 @@ const GHOST_DELIVERY_SLUGS: Record<string, string> = {
   section: "section",
   interlude: "interlude",
   bridge: "bridge",
-  bridgehead: "bridge",
   sidebar: "sidebar",
   aside: "sidebar",
   "sidebar-inline": "sidebar-inline",
@@ -319,7 +318,6 @@ const GHOST_MODIFIER_SLUGS: Record<string, string> = {
   reflexive: "reflexive",
   breadcrumb: "breadcrumb",
   navigation: "navigation",
-  orientation: "navigation",
   transition: "transition",
   prelude: "prelude",
   closing: "closing",
@@ -392,9 +390,12 @@ function externalConcepts(extras: BlockProvenanceExtras): { parts: string[]; iri
   return { parts, iris: resolved.map((r) => r.uri) };
 }
 
-/** The IASP terms a block's classes compose: its delivery role and modifiers, as slugs. */
-function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifierSlugs: string[] } {
-  let deliverySlug: string | null = null;
+/**
+ * The IASP terms a block's classes compose: its delivery role and modifiers, as slugs. A block has one delivery role.
+ * If it names two, both are returned, sorted, since class order carries no meaning.
+ */
+function iaspTermSlugs(classes: string[]): { deliverySlugs: string[]; modifierSlugs: string[] } {
+  const deliverySlugs: string[] = [];
   const modifierSlugs: string[] = [];
   const hasInsight = classes.includes("insight");
   const hasMajor = classes.includes("major");
@@ -403,11 +404,7 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
     const cls = raw.toLowerCase();
     const dSlug = GHOST_DELIVERY_SLUGS[cls];
     if (dSlug) {
-      if (!deliverySlug) {
-        deliverySlug = dSlug;
-      } else if (dSlug === "bridge" && deliverySlug === "note" && !modifierSlugs.includes("bridge")) {
-        modifierSlugs.push("bridge");
-      }
+      if (!deliverySlugs.includes(dSlug)) deliverySlugs.push(dSlug);
     } else if (cls === "insight" && hasInsight && hasMajor) {
       if (!modifierSlugs.includes("insight-major")) modifierSlugs.push("insight-major");
     } else if (cls === "major" && hasInsight) {
@@ -419,7 +416,7 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
       }
     }
   }
-  return { deliverySlug, modifierSlugs };
+  return { deliverySlugs: deliverySlugs.sort(), modifierSlugs };
 }
 
 /**
@@ -429,12 +426,12 @@ function iaspTermSlugs(classes: string[]): { deliverySlug: string | null; modifi
  */
 export function buildBlockSemantics(classes: string[] = [], extras: BlockProvenanceExtras = {}): BlockSemantics {
   const external = externalConcepts(extras);
-  const { deliverySlug, modifierSlugs } = iaspTermSlugs(classes);
-  const typeIris = [...(deliverySlug ? [deliverySlug] : []), ...modifierSlugs].map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
+  const { deliverySlugs, modifierSlugs } = iaspTermSlugs(classes);
+  const typeIris = [...deliverySlugs, ...modifierSlugs].map((s) => `${IASP_TERM_IRI_PREFIX}${s}`);
 
   const parts: string[] = [];
   if (classes.length) parts.push(`class="${classes.join(" ")}"`);
-  if (deliverySlug) parts.push(`data-iasp-delivery="${deliverySlug}"`);
+  if (deliverySlugs.length) parts.push(`data-iasp-delivery="${deliverySlugs.join(" ")}"`);
   if (modifierSlugs.length) parts.push(`data-iasp-modifiers="${modifierSlugs.join(" ")}"`);
   parts.push(...external.parts);
 
@@ -903,6 +900,11 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     const inner = renderNodes(fence.children, currentBaseDir);
     const extras: BlockProvenanceExtras = { attrs, quoteInfo, manifest, termBase };
 
+    // Before note: a block that names both is a bridge block, as in the PDF.
+    if (classes.includes("bridge") || classes.includes("bridgehead")) {
+      return wrapBlock(inner, BRIDGE_GHOST_STYLE, noBadge, classes, extras);
+    }
+
     if (classes.includes("note")) {
       const variant = detectNoteVariantKey(classes);
       const style = NOTE_VARIANT_SPECS[variant]?.ghost ?? NOTE_VARIANT_SPECS.insight.ghost;
@@ -915,10 +917,6 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
 
     if (classes.includes("callout")) {
       return wrapBlock(inner, CALLOUT_GHOST_STYLE, noBadge, classes, extras);
-    }
-
-    if (classes.includes("bridge") || classes.includes("bridgehead")) {
-      return wrapBlock(inner, BRIDGE_GHOST_STYLE, noBadge, classes, extras);
     }
 
     if (classes.includes("example")) {

@@ -3,14 +3,14 @@ import { openDb } from "../src/db.js";
 import { composeIntent, getAuthoringGuide, getTerm, iaspStatus, listSets, listTerms } from "../src/queries.js";
 
 describe("iasp vocabulary and composition queries", () => {
-  it("loads all 63 terms and 3 profile sets from the iasp scheme", () => {
+  it("loads all 66 terms and 3 profile sets from the iasp scheme", () => {
     const db = openDb(":memory:");
     const status = iaspStatus(db);
-    expect(status.counts.total_terms).toBe(63);
-    expect(status.counts.active_terms).toBe(63);
+    expect(status.counts.total_terms).toBe(66);
+    expect(status.counts.active_terms).toBe(66);
     expect(status.counts.delivery_roles).toBe(17);
-    expect(status.counts.modifiers).toBe(40);
-    expect(status.counts.note_variants).toBe(23);
+    expect(status.counts.modifiers).toBe(43);
+    expect(status.counts.note_variants).toBe(22);
     expect(status.counts.sets).toBe(3);
 
     const sets = listSets(db).sets;
@@ -46,12 +46,14 @@ describe("iasp vocabulary and composition queries", () => {
     });
   });
 
-  it("composes layered intent and warns on non-styled note modifiers or altLabels", () => {
+  it("composes layered intent and warns on non-styled note modifiers, labels, and two delivery roles", () => {
     const db = openDb(":memory:");
 
     const major = composeIntent(db, { composition: "note.insight.major" });
     expect(major.valid).toBe(true);
     expect(major.delivery_role?.slug).toBe("note");
+    expect(major.modifiers.map((m) => m.slug)).toEqual(["insight-major"]);
+    expect(major.build_modifiers).toEqual([]);
     expect(major.rendering.kind).toBe("note-variant");
     expect(major.syntax.brace_fence).toContain(".note .insight .major");
     expect(major.syntax.shorthand_fence).toContain("::: note.insight.major");
@@ -67,8 +69,12 @@ describe("iasp vocabulary and composition queries", () => {
     expect(unstyledNote.warnings.some((w) => w.includes("note-variants"))).toBe(true);
 
     const orientationNote = composeIntent(db, { composition: "note.orientation" });
-    expect(orientationNote.valid).toBe(true);
-    expect(orientationNote.warnings.some((w) => w.includes("navigation"))).toBe(true);
+    expect(orientationNote.valid).toBe(false);
+    expect(orientationNote.unknown_tokens).toEqual(["orientation"]);
+    expect(orientationNote.warnings.some((w) => w.includes("`.navigation`"))).toBe(true);
+
+    const noteBridge = composeIntent(db, { composition: "note.bridge" });
+    expect(noteBridge.warnings.some((w) => w.startsWith("Multiple delivery roles (note, bridge)"))).toBe(true);
   });
 
   it("serves topic-scoped authoring guides", () => {

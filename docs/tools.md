@@ -45,7 +45,7 @@ The response includes `sets` (the `core`, `delivery-order`, and `note-variants` 
 
 Pass either `composition` (a single term/build modifier such as `"sidebar"` or `"layout-fullpage"`, or a multi-token expression such as `"note.insight.major"`, `"sidebar.example"`, `"{.bridge .reflection .pre-pagebreak}"`) or `delivery` + `modifiers`. Returns:
 - `valid`: whether every token is a recognized IASP term or build modifier.
-- `delivery_role`, `modifiers`, `build_modifiers`, `unknown_tokens`, and `warnings` (such as retired terms, alternative labels like `orientation`, or modifiers composed with `note` that are outside the 23 styled `note-variants`).
+- `delivery_role`, `modifiers`, `build_modifiers`, `unknown_tokens`, and `warnings` (such as retired terms, labels like `orientation` that are not class names, or modifiers composed with `note` that are outside the styled `note-variants`).
 - `intent_summary`: plain-English explanation of what each layer contributes.
 - `syntax`: ready-to-paste `brace_fence`, `shorthand_fence`, and `heading_attribute` snippets.
 - `rendering`: how EPUB/HTML, XeLaTeX PDF, and Ghost Markdown render the composition.
@@ -57,7 +57,7 @@ Pass either `composition` (a single term/build modifier such as `"sidebar"` or `
 Takes `path` or inline `markdown`. Returns:
 - `frontmatter`: parsed YAML front matter keys.
 - `top_headings`: headings outside fenced blocks.
-- `blocks`: recursive tree of fenced divs with line numbers, `delivery_role`, `modifiers`, `build_modifiers`, `external_concepts` (`concepts="..."`), `unknown_classes`, and inner headings.
+- `blocks`: recursive tree of fenced divs with line numbers, `delivery_role` (null when none is named, as in `::: {.example}`), `modifiers`, `build_modifiers`, `external_concepts` (`concepts="..."`), `unknown_classes`, and inner headings.
 - `includes`: every `.include` directive with its target path, mode, and whether the target exists on disk.
 - `quote_markers`: every `<!-- quote <id> ... -->` marker with its line number and any inline `concepts`, `citekey`, or `workKey`.
 - `meta_placeholders`: all `{{meta:...}}` keys referenced in the document.
@@ -68,7 +68,7 @@ Takes `path` or inline `markdown` and checks seven authoring rules before Pandoc
 1. **Fence balance (`unclosed-fence`, `extra-closer`)**: Every opening `:::` fence must have a matching closing `:::` on its own line.
 2. **Sidebar heading levels (`sidebar-h1`)**: Warns if a level-1 heading (`# Title`) is used inside `.sidebar` or `.aside` (which breaks XeLaTeX `mdframed` badge placement; use `##` or deeper).
 3. **Nested shorthand with attributes (`nested-shorthand`)**: Warns when a shorthand fence with attributes is nested inside an outer div without curly braces `{.class}`.
-4. **Vocabulary check (`unknown-class`, `retired-term`, `alt-label-class`, `unstyled-note-modifier`, `multiple-delivery-roles`)**: Checks every class token against the live `iasp` scheme from `terminology-mcp`, and warns when one block or heading names more than one delivery role (order doesn't matter, except that `note.bridge` with `note` first is the bridge note variant, as the renderers treat it).
+4. **Vocabulary check (`unknown-class`, `retired-term`, `alt-label-class`, `preferred-class`, `unstyled-note-modifier`, `multiple-delivery-roles`)**: Checks every class token against the live `iasp` scheme from `terminology-mcp`, and warns when one block or heading names more than one delivery role, in any order. Only the class names the scheme lists count: a term's label used as a class is a warning that names the class to write (`alt-label-class`), and a class name that works but isn't the term's preferred one is a note (`preferred-class`).
 5. **Include existence (`missing-include`)**: Verifies that every `.include` block specifies a `path` or `dir` that exists.
 6. **Epigraph blockquotes (`epigraph-blockquote`)**: Warns when lines inside a `::: {.epigraph}` fence start with `> `. The epigraph is already a quotation, so the `>` nests a second blockquote in HTML, PDF, and EPUB. The Ghost and md exporters drop that one `>` level.
 7. **Quotes (`quote-text-differs`, `quote-text-excerpt`, `quote-text-unchecked`, `quote-citekey-differs`, `quote-citekey-former`, `quote-citation-missing`, `quote-locator-differs`, `quote-marker-orphan`, `unmarked-block-quote`)**: Each `<!-- quote <id> -->` marker is looked up in `quote-mcp` (`get_quote`, `cite_quote`), and the passage after it is compared with the saved quote:

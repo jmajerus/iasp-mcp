@@ -220,6 +220,47 @@ export function findTermRow(db: DB, ref: string): TermRow | undefined {
   return undefined;
 }
 
+/** The class name to write for a term, in brace form: the one matching its slug if the vocabulary lists it, else the first. */
+export function preferredClass(row: TermRow): string | undefined {
+  const names = parseNotations(row.notations);
+  const name = names.find((n) => n.toLowerCase() === row.slug.toLowerCase()) ?? names[0];
+  return name === undefined ? undefined : `.${name.split(".").join(" .")}`;
+}
+
+export interface ClassReading {
+  /** The class as written; for a term written as two classes, both, joined by a dot (`insight.major`). */
+  token: string;
+  /** The term it is a class name of. */
+  term?: TermRow;
+  /** When it is no class name, the term that has it as a label or slug, for a suggestion. */
+  labelOf?: TermRow;
+}
+
+/**
+ * Reads classes as IASP terms. Only the class names the vocabulary lists (a term's notations) count, not its labels.
+ * A dotted notation (`insight.major`) is one term, written as a class for each part, in any order.
+ */
+export function readClasses(db: DB, classes: string[]): ClassReading[] {
+  const tokens = [...new Set(classes.map((c) => c.toLowerCase()))];
+  const named = new Map<string, TermRow>();
+  for (const row of db.prepare("SELECT * FROM terms WHERE notations != '[]'").all() as TermRow[]) {
+    for (const notation of parseNotations(row.notations)) named.set(notation.toLowerCase(), row);
+  }
+  const compounds = [...named.keys()].filter((n) => n.includes(".") && n.split(".").every((part) => tokens.includes(part)));
+
+  const readings: ClassReading[] = [];
+  for (const token of tokens) {
+    const compound = compounds.find((n) => n.split(".").includes(token));
+    if (compound) {
+      if (compound.startsWith(`${token}.`)) readings.push({ token: compound, term: named.get(compound) });
+      continue;
+    }
+    const term = named.get(token);
+    readings.push(term ? { token, term } : { token, labelOf: findTermRow(db, token) });
+  }
+  return readings;
+}
+
 export function getTerm(db: DB, termRef: string) {
   const row = findTermRow(db, termRef);
   if (!row) {
@@ -355,27 +396,13 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
   const unknownTokens: string[] = [];
   const warnings: string[] = [];
 
-  // Check if insight + major are both present
-  const hasInsight = tokens.includes("insight");
-  const hasMajor = tokens.includes("major");
-
-  for (const tok of tokens) {
-    if (tok === "major" && hasInsight) {
-      const majorRow = findTermRow(db, "insight.major");
-      if (majorRow && !modifierTerms.some((m) => m.id === majorRow.id)) {
-        modifierTerms.push(majorRow);
-      }
-      buildModifiers.push(BUILD_MODIFIER_SPECS.major);
-      continue;
-    }
-
+  for (const { token: tok, term: row, labelOf } of readClasses(db, tokens)) {
     const buildMod = BUILD_MODIFIER_SPECS[tok];
     if (buildMod && buildMod.category !== "structural-alias") {
       buildModifiers.push(buildMod);
       continue;
     }
 
-    const row = findTermRow(db, tok);
     if (row) {
       if (row.status === "retired") {
         const replacements = JSON.parse(row.replaced_by) as string[];
@@ -383,16 +410,8 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
           `Term "${row.slug}" is retired in terminology-mcp${replacements.length ? `; replaced by ${replacements.join(", ")}` : ""}.`,
         );
       }
-      if (tok === "orientation" && row.slug === "navigation") {
-        warnings.push(
-          `"orientation" is an alternative label for "navigation" in the iasp scheme; prefer \`note.navigation\` for canonical notation.`,
-        );
-      }
-      if (row.axis === "delivery-role") {
-        deliveryRoles.push(row);
-      } else {
-        modifierTerms.push(row);
-      }
+      const list = row.axis === "delivery-role" ? deliveryRoles : modifierTerms;
+      if (!list.some((t) => t.id === row.id)) list.push(row);
       continue;
     }
 
@@ -401,12 +420,16 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
       continue;
     }
 
+    const suggested = labelOf && preferredClass(labelOf);
+    if (suggested) {
+      warnings.push(`"${tok}" is another name for "${labelOf.slug}", not one of its class names. Write \`${suggested}\`.`);
+    }
     unknownTokens.push(tok);
   }
 
   if (deliveryRoles.length > 1) {
     warnings.push(
-      `Multiple delivery roles (${deliveryRoles.map((d) => d.slug).join(", ")}) were combined. IASP recommends one delivery role per block, with Axis B modifiers qualifying it.`,
+      `Multiple delivery roles (${deliveryRoles.map((d) => d.slug).join(", ")}) were combined. A block takes one delivery role, with Axis B modifiers qualifying it. Nest the blocks when a passage needs both.`,
     );
   }
 
@@ -418,16 +441,9 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
   // Determine how it renders
   let resolvedNoteVariant = undefined;
   if (primaryDelivery?.slug === "note") {
-    if (hasInsight && hasMajor) {
-      resolvedNoteVariant = NOTE_VARIANT_SPECS["insight-major"];
-    } else {
-      for (const tok of tokens) {
-        if (NOTE_VARIANT_SPECS[tok]) {
-          resolvedNoteVariant = NOTE_VARIANT_SPECS[tok];
-          break;
-        }
-      }
-    }
+    // A term's style is keyed by its slug; `ai` is a style with no term of its own.
+    const styled = [...modifierTerms.map((m) => m.slug), ...tokens].find((key) => NOTE_VARIANT_SPECS[key]);
+    if (styled) resolvedNoteVariant = NOTE_VARIANT_SPECS[styled];
     if (!resolvedNoteVariant && modifierTerms.length > 0) {
       warnings.push(
         `Modifier(s) ${modifierTerms.map((m) => `\`${m.slug}\``).join(", ")} are valid IASP modifiers, but not in the ${NOTE_VARIANT_COUNT} styled \`note-variants\` set; this block will render as a plain note box unless paired with a styled note variant or \`.badge\`.`,
@@ -461,7 +477,7 @@ export function composeIntent(db: DB, args: ComposeIntentArgs) {
       `Standalone expository block \`${standaloneBlock.slug}\`: ${standaloneBlock.scope_note ?? standaloneBlock.label}`,
     );
   } else if (!buildModifiers.some((b) => b.token === "include")) {
-    warnings.push("No Axis A delivery role was specified; consider starting with a delivery role such as `note`, `sidebar`, `callout`, or `bridge`.");
+    warnings.push("No delivery role is named, so how the passage sits in the flow is left unstated. That is valid; add one, such as `note`, `sidebar`, `callout` or `bridge`, to state it.");
   }
 
   for (const mod of modifierTerms) {
@@ -589,13 +605,13 @@ IASP names **what a passage of nonfiction is doing**, not how it is formatted. N
 - **Brace form** (portable; works in plain Pandoc): \`::: {.note .insight}\` … \`:::\`
 - **Dotted shorthand** (IASP tools only): \`::: note.insight\`. Plain Pandoc reads this as one class named \`note.insight\`; iasp-mcp splits it.
 - **Heading**: \`## Section Title {.sidebar .background}\`
-- One delivery role, written first; one or two modifiers. More usually means the label is doing the prose's work.
+- One delivery role per block, written first; one or two modifiers. A modifier may also stand alone. More usually means the label is doing the prose's work.
 
 ## Common mix-ups
 
 - \`qualification\` nuances a claim; \`limitation\` admits a constraint on the work; \`scope\` bounds where the argument applies.
 - \`counterpoint\` gives an opposing view; \`contrast\` is a short compare-and-contrast that clarifies two frameworks.
-- \`background\` is what the reader needs to follow; \`context\` sets the scene the passage is read in.
+- \`background\` is what the reader needs to follow; \`context\` is the frame the passage should be read in.
 - \`example\` illustrates; \`case-study\` is an extended real-world instance.
 
 Unsure between other close terms? Call this tool with topic \`choosing\`.`,
@@ -633,14 +649,13 @@ Unsure between other close terms? Call this tool with topic \`choosing\`.`,
 |---|---|---|
 | \`note.idea\` | Inline 💡 | Generative thought or suggestion offered in passing |
 | \`note.insight\` | Ornamental ⁂ row | Moment of realization or reframing |
-| \`note.insight.major\` | Badge strip ⁂ | Major insight given more visual weight |
+| \`note.insight.major\` | Badge strip ⁂ | An insight the whole work turns on, not only the passage it sits in |
 | \`note.warning\` | Badge ※ / ⚠ | Risk, harm, or moral alert |
 | \`note.misuse\` | Red badge ✕ | Flags common misreadings or "do not weaponize this" cautions |
 | \`note.contrast\` | Inline ⇆ | Short compare/contrast clarification between frameworks |
 | \`note.transition\` | Inline ⇥ | Handoff moment, scene shift, or narrative pivot |
 | \`note.breadcrumb\` | Badge ↗ / › | Pointer back to where an idea started or forward to where it continues |
-| \`note.navigation\` | Teal badge ⇢ | Reader navigation and orientation guide (alias: \`note.orientation\`) |
-| \`note.bridge\` | Lavender badge ⟷ | Stitches concepts together inside a chapter or appendix |
+| \`note.navigation\` | Teal badge ⇢ | Reader navigation: where the reader is and where they're going |
 | \`note.usage\` | Steel-blue badge ⚙ | Practical "how to apply this" guidance |
 | \`note.integration\` | Teal badge ∞ | Synthesizing or integrating across frameworks |
 | \`note.synthesis\` | Green badge ⊕ | Integrates multiple strands into a single takeaway |
@@ -828,7 +843,7 @@ export function iaspStatus(db: DB) {
       active_terms: activeTerms,
       delivery_roles: deliveryRoles,
       modifiers,
-      note_variants: Object.keys(NOTE_VARIANT_SPECS).filter((k) => k !== "orientation" && k !== "ai").length,
+      note_variants: NOTE_VARIANT_COUNT,
       sets: sets.length,
     },
     sets: sets.map((s) => ({ ...s, ordered: Boolean(s.ordered) })),

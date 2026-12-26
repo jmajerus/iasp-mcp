@@ -21,7 +21,23 @@ Leave it unmarked when the prose already makes its job plain, or when the label 
 
 ## Writing the markup
 
-IASP terms are written as Pandoc classes. A term's class name is usually its slug: `note`, `insight`, `case-study`. The exception is `insight-major`, which is written as two classes, `.insight .major` (see [Explaining and supporting](#explaining-and-supporting)).
+IASP terms are written as Pandoc classes. A term's class name is usually its slug: `note`, `insight`, `case-study`.
+
+### Class names
+
+A term's class names are the ones the vocabulary lists for it (its `skos:notation` values). Nothing else counts. Alternative labels are other names for a term in prose, not class names: `navigation` is also called "orientation", but `.orientation` isn't IASP markup.
+
+Five terms have more than one class name. The one that matches the term's slug, and so its address at id.linkcite.org, is preferred. The other means the same and keeps working:
+
+| Term | Preferred | Also works |
+|---|---|---|
+| `front-matter` | `.front-matter` | `.frontmatter` |
+| `back-matter` | `.back-matter` | `.backmatter` |
+| `endnotes` | `.endnotes` | `.footnotes` |
+| `sidebar` | `.sidebar` | `.aside` |
+| `insight-major` | `.insight-major` | `.insight .major`, two classes read together as this one term |
+
+`major` means something only next to `insight`. On any other term it isn't IASP markup.
 
 ### Blocks
 
@@ -68,20 +84,28 @@ A long attribute list can be split across lines in the brace form.
 
 A block may carry classes that aren't IASP terms, such as a tool's layout hints (`.badge`, `.layout-fullpage`) or build controls (`.draft`, `.final`). These are instructions to a tool, not statements of intent. IASP ignores them, and tools that don't know them ignore them too.
 
-The same goes for what a passage is *about*. IASP terms name what a passage **does**. Its topic is a different kind of statement, and some tools take it separately, e.g. iasp-mcp's `concepts="…"` attribute (see [Proposing new terms](proposing-terms.md#functions-and-topics)).
+The same goes for classes from a specialization, IASP's name for one field's own vocabulary (see [Domains](proposing-terms.md#domains)). They start with the field's name, as in `.clinical-safety-net`, and are written next to an IASP term, so a tool that doesn't know them still reads the block:
+
+```markdown
+::: {.note .warning .clinical-safety-net}
+Come back the same day if breathing gets harder.
+:::
+```
+
+What a passage is *about* isn't an IASP class either. IASP terms name what a passage **does**. Its topic is a different kind of statement, and some tools take it separately, e.g. iasp-mcp's `concepts="…"` attribute (see [Proposing new terms](proposing-terms.md#functions-and-topics)).
 
 ## Combining terms
 
 A block takes one **delivery role** (how it sits in the flow: `note`, `sidebar`, `bridge`…) and any **modifiers** (what it does: `insight`, `example`, `warning`…).
 
-- **One delivery role** is nearly always enough. Two structural roles on one block (`{.chapter .appendix}`) usually mean the blocks should be nested instead.
+- **One delivery role per block.** There are no exceptions. A block that names two (`{.chapter .appendix}`, `{.note .bridge}`) says two things about where the passage sits, and tools warn about it. When a passage needs both, nest one block inside the other.
 - **One or two modifiers** are usually enough. A third is a sign the passage is doing too many jobs, or that the label is doing the prose's work.
 - **A delivery role alone is fine.** `::: {.sidebar}` says "optional digression" and nothing more.
-- **Write the delivery role first.** This is a convention; class order otherwise carries no meaning. The exception is a note whose modifier is a delivery role's name, `note.bridge`, where order decides which term is the role. It is listed in [the review](review.md#notebridge-a-delivery-role-used-as-a-modifier).
+- **Write the delivery role first.** This is a convention. Class order carries no meaning.
 
 A composition reads as "this *role* functions as a *modifier* here". `note.insight` is a note that offers an insight; it doesn't make insight a kind of note.
 
-Two modifiers, `example` and `definition`, are also used on their own as blocks (`::: {.example}`), with no delivery role. Whether that should stay is also [under review](review.md#modifiers-that-stand-as-blocks).
+Any modifier may also stand alone, with no delivery role (`::: {.example}`). It's still a modifier: the block says what the passage does and leaves how it sits in the flow unstated. `example` and `definition` are used this way most often, and tools may give them a box of their own.
 
 ## Choosing a delivery role
 
@@ -106,7 +130,7 @@ These are the distinctions that most often cause hesitation. Each follows the te
 
 | Terms | The difference |
 |---|---|
-| `thesis` · `claim` | A thesis is the central claim of the piece or section. A claim supports it. |
+| `thesis` · `claim` | A claim is any assertion the passage asks the reader to accept. A thesis is the claim the whole piece or section rests on. What supports a claim is evidence, not another claim. |
 | `counterpoint` · `qualification` · `contrast` | A counterpoint gives a view that opposes or differs from yours. A qualification limits or adds nuance to your own claim. A contrast is a short compare-and-contrast that clarifies two frameworks. |
 | `synthesis` · `integration` | A synthesis draws several strands into one takeaway for the reader. An integration tells the reader *how* to combine frameworks themselves. |
 | `implication` · `reflection` · `provocation` | An implication follows from the argument. A reflection pauses to interpret or contemplate it. A provocation is meant to unsettle. |
@@ -116,9 +140,9 @@ These are the distinctions that most often cause hesitation. Each follows the te
 | Terms | The difference |
 |---|---|
 | `example` · `case-study` · `analogy` | An example illustrates concretely. A case study is an extended real-world instance. An analogy explains by comparison with something else. |
-| `background` · `context` | Background is what the reader needs to know to follow the passage. Context sets the scene the passage should be read in. The two are close; see [the alignment draft](alignment.md#exposition-and-support) for a sharper line. |
+| `background` · `context` | Background is what the reader needs to know to understand the passage. Context is the frame the passage should be read in, such as its place in a series. |
 | `definition` · `gloss` | A definition says what a term means. A gloss is a brief explanatory note. |
-| `insight` · `insight-major` · `idea` | An insight is a moment of realization or reframing; `insight-major` (written `.insight .major`) gives one more weight. An idea is a suggestion offered in passing. |
+| `insight` · `insight-major` · `idea` | An insight is a moment of realization or reframing; `insight-major` is one the whole work turns on, not only the passage it sits in. An idea is a suggestion offered in passing. |
 | `methodology` · `usage` · `diagnostic` · `checklist` | Methodology explains how the analysis was done. Usage tells the reader how to apply an idea. A diagnostic helps the reader recognize a pattern. A checklist lists criteria to check against. |
 
 ### Alerting the reader, and declaring a stance
@@ -135,7 +159,7 @@ These are the distinctions that most often cause hesitation. Each follows the te
 | Terms | The difference |
 |---|---|
 | `prelude` · `closing` | A prelude prepares the reader for what follows. A closing ends a section or piece with a reflection. |
-| `transition` · `bridge` | A transition marks a hand-off, a shift of scene or a pivot, as a modifier. A bridge is a whole passage of connective text, as a delivery role. |
+| `transition` · `bridge` | A transition marks a hand-off, a shift of scene or a pivot, as a modifier. A bridge is a whole passage of connective text, as a delivery role. For a short hand-off inside a note, use `note.transition`. |
 | `navigation` · `breadcrumb` | Navigation orients the reader: where they are and where they're going. A breadcrumb points back to where an idea was introduced, or forward to where it continues. Whether it should also point to outside reading is [under review](review.md#what-breadcrumb-points-to). |
 
 If no term fits, write the passage unmarked. If the same gap keeps recurring, it may be a missing term: see [Proposing new terms](proposing-terms.md).

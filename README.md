@@ -7,7 +7,7 @@ IASP gives authors and agents names for *what a passage of long-form nonfiction 
 - **Axis A — Delivery Roles** (`front-matter`, `series`, `part`, `chapter`, `section`, `interlude`, `bridge`, `sidebar`, `sidebar-inline`, `callout`, `note`, `footnote`, `endnotes`, `epigraph`, `epigraph-inline`, `appendix`, `back-matter`): how a passage sits relative to the main narrative flow.
 - **Axis B — Modifiers**: the rhetorical move (`thesis`, `claim`, `counterpoint`, `qualification`, `implication`, `synthesis`, `integration`, `contrast`, `reflection`, `provocation`), expository support (`example`, `case-study`, `background`, `context`, `definition`, `gloss`, `analogy`, `insight`, `insight.major`, `idea`, `usage`, `methodology`, `diagnostic`, `checklist`), reader stance (`warning`, `notice`, `caution`, `misuse`, `assumption`, `limitation`, `scope`, `uncertainty`, `disclosure`, `responsibility`, `reflexive`), or reader navigation cue (`breadcrumb`, `navigation`, `transition`, `prelude`, `closing`).
 
-[terminology-mcp](https://github.com/jmajerus/terminology-mcp) holds the master `iasp` concept scheme (63 terms and 3 profile concept sets: `core`, `delivery-order`, and `note-variants`). `iasp-mcp` follows its numbered changelog and joins each concept with authoring guidance, static Markdown validation, multi-format rendering, and machine-readable SKOS / quote provenance retention.
+[terminology-mcp](https://github.com/jmajerus/terminology-mcp) holds the master `iasp` concept scheme (66 terms and 3 profile concept sets: `core`, `delivery-order`, and `note-variants`). `iasp-mcp` follows its numbered changelog and joins each concept with authoring guidance, static Markdown validation, multi-format rendering, and machine-readable SKOS / quote provenance retention.
 
 ## What it does
 
@@ -24,7 +24,7 @@ The profile itself (IASP Core, the review of open questions, how to propose term
 | Document | For |
 |---|---|
 | [MCP tools](docs/tools.md) | Every tool, its arguments, and what it returns |
-| [Rendering IASP](docs/authoring.md) | How delivery roles and the 23 styled `note.<variant>` options render, `.include` directives, stages, and layout hints. For writing IASP itself, see [Authoring with IASP](https://github.com/jmajerus/iasp/blob/main/authoring.md) |
+| [Rendering IASP](docs/authoring.md) | How delivery roles and the 22 styled `note.<variant>` options render, `.include` directives, stages, and layout hints. For writing IASP itself, see [Authoring with IASP](https://github.com/jmajerus/iasp/blob/main/authoring.md) |
 | [SKOS & multi-server provenance](docs/semantic-output.md) | Retaining SKOS RDFa, `data-iasp-*` attributes, external `concepts="..."` tags, and `quote-mcp` provenance in HTML, EPUB, and Ghost |
 | [Six-server interoperability](docs/interoperability.md) | How `terminology-mcp`, `holdings-mcp`, `corpus-mcp`, `quote-mcp`, `zotero-mcp`, and `iasp-mcp` work together in `demo/interoperability-essay.md` |
 | [Operations](docs/operations.md) | Commands, settings, `iasp-mcp.localdomain`, deploying, and the VS Code status-bar widgets |

@@ -18,16 +18,7 @@ const { cases } = JSON.parse(readFileSync(new URL("conformance/blocks.json", imp
  * Under-review cases iasp-mcp knowingly reads differently: why, and the result it gives now. A listed case must give
  * exactly that result, so a fix (or any other change) means updating its entry, and a settled case can't be listed.
  */
-const KNOWN_DIFFERENCES: Record<string, { reason: string; result: Element[] }> = {
-  "insight-major": {
-    reason: "`major` is read as a build modifier next to `insight`, not as part of the term insight-major.",
-    result: [{ element: "div", delivery_roles: ["note"], modifiers: ["insight"], other_classes: ["major"] }],
-  },
-  "label-as-class": {
-    reason: "Alternative labels are accepted as class names, so `.orientation` reads as navigation.",
-    result: [{ element: "div", delivery_roles: ["note"], modifiers: ["navigation"], other_classes: [] }],
-  },
-};
+const KNOWN_DIFFERENCES: Record<string, { reason: string; result: Element[] }> = {};
 
 type Block = { start_line: number; classes: string[]; headings: Heading[]; children: Block[] };
 type Heading = { line: number; classes: string[] };

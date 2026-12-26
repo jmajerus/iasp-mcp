@@ -242,7 +242,8 @@ h2[epub|type~="subchapter"] {
 }
 
 [epub|type~="note"].idea,
-[epub|type~="note"].insight {
+[epub|type~="note"].insight,
+[epub|type~="note"].insight-major {
   --note-border-color: #d9a300;
   --note-background-color: #fff6d5;
 }
@@ -273,13 +274,6 @@ h2[epub|type~="subchapter"] {
   --note-background-color: #e6f6f7;
   --note-marker-color: #084a52;
   --note-marker-bg: rgba(15, 107, 117, 0.16);
-}
-
-[epub|type~="note"].bridge {
-  --note-border-color: #6f58b9;
-  --note-background-color: #f4f0ff;
-  --note-marker-color: #4a3792;
-  --note-marker-bg: rgba(111, 88, 185, 0.17);
 }
 
 [epub|type~="note"].usage {
@@ -387,13 +381,6 @@ h2[epub|type~="subchapter"] {
   --note-marker-bg: rgba(156, 163, 175, 0.16);
 }
 
-[epub|type~="note"].orientation {
-  --note-border-color: #0f6b75;
-  --note-background-color: #e6f6f7;
-  --note-marker-color: #084a52;
-  --note-marker-bg: rgba(15, 107, 117, 0.16);
-}
-
 [epub|type~="note"].ai {
   --note-border-color: #2563eb;
   --note-background-color: #eef6ff;
@@ -465,7 +452,8 @@ h2[epub|type~="subchapter"] {
   margin-right: 0.4em;
 }
 
-[epub|type~="note"].insight::before {
+[epub|type~="note"].insight::before,
+[epub|type~="note"].insight-major::before {
   content: "⁂";
   display: inline-flex;
   align-items: center;
@@ -479,7 +467,8 @@ h2[epub|type~="subchapter"] {
   vertical-align: baseline;
 }
 
-[epub|type~="note"].insight.major::before {
+[epub|type~="note"].insight.major::before,
+[epub|type~="note"].insight-major::before {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -550,10 +539,6 @@ h2[epub|type~="subchapter"] {
   content: "⇢";
 }
 
-[epub|type~="note"].bridge::before {
-  content: "⟷";
-}
-
 [epub|type~="note"].usage::before {
   content: "⚙";
 }
@@ -612,10 +597,6 @@ h2[epub|type~="subchapter"] {
 
 [epub|type~="note"].prelude::before {
   content: "◈";
-}
-
-[epub|type~="note"].orientation::before {
-  content: "⇢";
 }
 
 [epub|type~="note"].ai::before {

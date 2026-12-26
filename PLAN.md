@@ -45,7 +45,7 @@ Pandoc + Lua + XeLaTeX + EPUB + Ghost build pipeline (`iasp_tooling/`):
   margin prediction.
 - **SKOS import into `terminology-mcp` (`vocab/iasp.ttl`)** consolidated IASP
   Core and the build extensions into the `iasp` concept scheme on
-  `terminology-mcp.localdomain` (63 terms and 3 `profile` concept sets:
+  `terminology-mcp.localdomain` (66 terms and 3 `profile` concept sets:
   `core`, `delivery-order`, and `note-variants`).
 
 ## Audit of `iasp_tooling/` against the `iasp` scheme (2026-11-09)
@@ -57,7 +57,7 @@ CSS, and Ghost export that `iasp-mcp` resolves cleanly:
 
 | Finding | In `terminology-mcp` (`iasp`) | In `iasp_tooling/` | Resolution in `iasp-mcp` |
 |---|---|---|---|
-| `note.orientation` vs `note.navigation` | `navigation` is the term (`iasp:navigation`), with `orientation` as `altLabel` and a scope note explaining that `iasp-semantics.lua` lacked `orientation` | Listed as separate bullets in `Authoring Quick Start.md` and `ghost_export.py`; absent from `iasp-semantics.lua` and `box-note.tex` | Treat `orientation` as an alias of `navigation` in the Lua filter and validator (guided by `altLabels` from `terminology-mcp`), while flagging `note.orientation` with a gentle hint to prefer `note.navigation`. |
+| `note.orientation` vs `note.navigation` | `navigation` is the term (`iasp:navigation`), with `orientation` as `altLabel` and a scope note explaining that `iasp-semantics.lua` lacked `orientation` | Listed as separate bullets in `Authoring Quick Start.md` and `ghost_export.py`; absent from `iasp-semantics.lua` and `box-note.tex` | Treat `orientation` as an alias of `navigation` in the Lua filter and validator (guided by `altLabels` from `terminology-mcp`), while flagging `note.orientation` with a gentle hint to prefer `note.navigation`. Reversed in December 2026: a label is not a class name, so the validator suggests `navigation` instead. |
 | `note.checklist` in PDF | Active term in `note-variants` (`iasp:checklist`, teal `☐` badge) | Present in `iasp-semantics.lua`, `styles-shared.css`, and `ghost_export.py`; `\headernotechecklist` and `noteboxchecklist` exist in `box-note.tex`, but `{checklist}{\headernotechecklist}` was omitted from `\NewDocumentCommand{\notevariant}{m}` | Add `{checklist}{\headernotechecklist}` to `box-note.tex` so PDF builds render the checklist header instead of falling back to the plain note glyph. |
 | Newer note variants in `styles.css` | `methodology`, `context`, `scope`, `checklist`, and `prelude` are in `note-variants` | Styled in `styles-shared.css`, `box-note.tex`, and `ghost_export.py`, but omitted from `styles/styles.css` | Align `styles-shared.css` and `styles-epub.css` so all 22 `note-variants` members have consistent CSS variables and `::before` glyphs across HTML and EPUB. |
 | `note.ai` in Ghost disclosures | Not a term in `iasp` (uses `iasp:disclosure` conceptually) | `ghost_export.py` defines an `"ai"` style (`AI DISCLOSURE`, `◇`) for `.ai.json` sidecars | Support `disclosure` (and `ai` as a built-in disclosure style alias) in both Ghost export and HTML/PDF rendering. |
@@ -145,7 +145,7 @@ repository includes `demo/`:
 - Front-matter `ai-disclosure` in both demo essays: a qualitative statement and technical note,
   printed as a `note.ai` box in every format.
 - Interactive web preview at `GET /` (`http://127.0.0.1:8000/`):
-  - Browse the 63 IASP concepts synced from `terminology-mcp`, grouped by Axis A
+  - Browse the 66 IASP concepts synced from `terminology-mcp`, grouped by Axis A
     (in `delivery-order`) and Axis B (by modifier group), plus the 22
     `note-variants` with live rendered badge/glyph cards.
   - Render and inspect the end-to-end demo in Ghost Markdown, HTML, EPUB, and

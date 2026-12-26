@@ -1,7 +1,7 @@
 {
   "log": "b8e1db33-25fc-49ce-93dd-80d332647002",
-  "version": 879,
-  "head": 879,
+  "version": 969,
+  "head": 969,
   "demo": false,
   "schemes": [
     {
@@ -9,7 +9,7 @@
       "slugUniqueDepths": [],
       "id": "iasp",
       "label": "IASP (Informative Authoring Semantics Profile)",
-      "description": "IASP: names for what a passage of long-form nonfiction is doing — its delivery role relative to the main flow (Axis A) and the rhetorical, expository or stance-signalling work it does (Axis B). Terms compose as delivery.modifier (e.g. note.insight, sidebar.example). Informative, not normative: nothing is required and untagged text is valid.",
+      "description": "IASP: names for what a passage of long-form nonfiction is doing — its delivery role relative to the main flow (Axis A) and the rhetorical, expository or stance-signalling work it does (Axis B). Terms compose as delivery.modifier (e.g. note.insight, sidebar.example). Informative, not normative: nothing is required and untagged text is valid. Provisional (version 0.1): terms, class names and addresses may change until the review is complete.",
       "hierarchy": "tree",
       "admissionTest": "",
       "slugScope": "scheme",
@@ -79,6 +79,10 @@
         {
           "uri": "https://www.w3.org/TR/dpub-aria-1.1/#doc-appendix",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/Appendix",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -94,7 +98,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/appendix",
       "created": 342,
-      "changed": 819,
+      "changed": 960,
       "path": "delivery-role/appendix",
       "depth": 1,
       "narrower": []
@@ -182,6 +186,10 @@
         {
           "value": "backmatter",
           "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
+        },
+        {
+          "value": "back-matter",
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -195,6 +203,10 @@
       "links": [
         {
           "uri": "http://idpf.org/epub/vocab/structure/#backmatter",
+          "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/BackMatter",
           "match": "closeMatch"
         }
       ],
@@ -211,7 +223,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/back-matter",
       "created": 342,
-      "changed": 821,
+      "changed": 945,
       "path": "delivery-role/back-matter",
       "depth": 1,
       "narrower": []
@@ -227,7 +239,7 @@
       "formerSlugs": [],
       "label": "background",
       "altLabels": [],
-      "scopeNote": "Contextual grounding. Example composition: sidebar.background.",
+      "scopeNote": "What the reader needs to know to understand the passage. For the frame the passage should be read in, use context.",
       "status": "active",
       "relations": [
         {
@@ -235,7 +247,12 @@
           "target": "t_d3054f2c6e564f6fb351059b297b0403"
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/deo/Background",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_28fd414ff59c4c66a4bd560b54b6afcf"
       ],
@@ -249,7 +266,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/background",
       "created": 342,
-      "changed": 822,
+      "changed": 948,
       "path": "modifier/exposition-and-support/background",
       "depth": 2,
       "narrower": []
@@ -305,7 +322,7 @@
       "altLabels": [
         "bridgehead"
       ],
-      "scopeNote": "Transitional connective text. Also used as a note variant (note.bridge, lavender badge) to stitch concepts together inside a chapter or appendix. In builds a bridge maps to ARIA role complementary and accepts .pre-pagebreak / .post-pagebreak.",
+      "scopeNote": "Transitional connective text: a whole passage that carries the reader from one part of the argument to the next. For a short hand-off inside a note, use note.transition. In builds a bridge maps to ARIA role complementary and accepts .pre-pagebreak / .post-pagebreak.",
       "status": "active",
       "relations": [
         {
@@ -331,7 +348,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/bridge",
       "created": 342,
-      "changed": 824,
+      "changed": 950,
       "path": "delivery-role/bridge",
       "depth": 1,
       "narrower": []
@@ -361,7 +378,12 @@
           "target": "t_2e1568675fd44e38ae2354175c8047e8"
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/doco/TextBox",
+          "match": "broadMatch"
+        }
+      ],
       "broader": [
         "t_f94e125cef604756a5cbc8b6e7775444"
       ],
@@ -375,7 +397,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/callout",
       "created": 342,
-      "changed": 825,
+      "changed": 965,
       "path": "delivery-role/callout",
       "depth": 1,
       "narrower": []
@@ -484,6 +506,10 @@
         {
           "uri": "https://www.w3.org/TR/dpub-aria-1.1/#doc-chapter",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/Chapter",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -499,7 +525,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/chapter",
       "created": 342,
-      "changed": 828,
+      "changed": 958,
       "path": "delivery-role/chapter",
       "depth": 1,
       "narrower": []
@@ -553,7 +579,7 @@
       "formerSlugs": [],
       "label": "claim",
       "altLabels": [],
-      "scopeNote": "Supporting assertion.",
+      "scopeNote": "An assertion the passage asks the reader to accept. The thesis is the claim the whole piece rests on. What supports a claim is evidence, not another claim.",
       "status": "active",
       "relations": [
         {
@@ -561,7 +587,12 @@
           "target": "t_09b29504327e42c1be88f167af855f86"
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/amo/Claim",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_f735e6f9abf949f0bfd0cf4b7d124004"
       ],
@@ -575,7 +606,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/claim",
       "created": 342,
-      "changed": 830,
+      "changed": 947,
       "path": "modifier/argument-and-reasoning/claim",
       "depth": 2,
       "narrower": []
@@ -632,7 +663,7 @@
       "formerSlugs": [],
       "label": "context",
       "altLabels": [],
-      "scopeNote": "Build extension (note.context, warm slate ◉ badge). Contextual framing that sets the scene or establishes background.",
+      "scopeNote": "The frame the passage should be read in, such as its place in a series. For facts the reader needs in order to follow, use background. Build extension (note.context, warm slate ◉ badge).",
       "status": "active",
       "relations": [
         {
@@ -654,7 +685,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/context",
       "created": 342,
-      "changed": 832,
+      "changed": 949,
       "path": "modifier/exposition-and-support/context",
       "depth": 2,
       "narrower": []
@@ -978,6 +1009,10 @@
         {
           "uri": "https://www.w3.org/TR/dpub-aria-1.1/#doc-epigraph",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/BlockQuotation",
+          "match": "broadMatch"
         }
       ],
       "broader": [
@@ -993,7 +1028,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/epigraph",
       "created": 342,
-      "changed": 839,
+      "changed": 966,
       "path": "delivery-role/epigraph",
       "depth": 1,
       "narrower": [
@@ -1033,6 +1068,38 @@
       "changed": 840,
       "path": "delivery-role/epigraph/epigraph-inline",
       "depth": 2,
+      "narrower": []
+    },
+    {
+      "replacedBy": [],
+      "notations": [
+        {
+          "value": "essential-reading",
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
+        }
+      ],
+      "formerSlugs": [],
+      "scheme": "iasp",
+      "label": "essential-reading",
+      "altLabels": [
+        "essential reading"
+      ],
+      "scopeNote": "Recommended reading the reader needs in order to understand the subject properly. A stronger claim than recommended-reading, so use it sparingly: if the passage stands without the source, use recommended-reading.",
+      "broader": [
+        "t_1326354f7b1249bd8182242128790119"
+      ],
+      "relations": [],
+      "links": [],
+      "aliases": [
+        "iasp:modifier/reader-navigation/recommended-reading/essential-reading"
+      ],
+      "status": "active",
+      "slug": "essential-reading",
+      "id": "t_b762b6762d214590808fc8b997596350",
+      "created": 941,
+      "changed": 969,
+      "path": "modifier/reader-navigation/recommended-reading/essential-reading",
+      "depth": 3,
       "narrower": []
     },
     {
@@ -1151,6 +1218,10 @@
         {
           "uri": "https://www.w3.org/TR/dpub-aria-1.1/#doc-footnote",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/Footnote",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -1166,7 +1237,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/footnote",
       "created": 342,
-      "changed": 842,
+      "changed": 961,
       "path": "delivery-role/footnote",
       "depth": 1,
       "narrower": []
@@ -1195,6 +1266,10 @@
         {
           "uri": "http://idpf.org/epub/vocab/structure/#frontmatter",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/FrontMatter",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -1210,7 +1285,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/front-matter",
       "created": 342,
-      "changed": 843,
+      "changed": 962,
       "path": "delivery-role/front-matter",
       "depth": 1,
       "narrower": []
@@ -1496,6 +1571,10 @@
         {
           "value": "insight.major",
           "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
+        },
+        {
+          "value": "insight-major",
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
         }
       ],
       "formerSlugs": [],
@@ -1503,7 +1582,7 @@
       "altLabels": [
         "insight.major"
       ],
-      "scopeNote": "Build extension (note.insight.major, badge strip). An insight given more weight than the asterism form.",
+      "scopeNote": "An insight the whole work turns on, not only the passage it sits in. Build extension (badge strip).",
       "status": "active",
       "relations": [],
       "links": [],
@@ -1520,7 +1599,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/insight-major",
       "created": 342,
-      "changed": 851,
+      "changed": 946,
       "path": "modifier/exposition-and-support/insight/major-insight",
       "depth": 3,
       "narrower": []
@@ -1539,7 +1618,12 @@
       "scopeNote": "Build extension (note.methodology, indigo ⊢ badge). Explains how the analysis is conducted.",
       "status": "active",
       "relations": [],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/deo/Methods",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_28fd414ff59c4c66a4bd560b54b6afcf"
       ],
@@ -1553,7 +1637,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/methodology",
       "created": 342,
-      "changed": 852,
+      "changed": 956,
       "path": "modifier/exposition-and-support/methodology",
       "depth": 2,
       "narrower": []
@@ -1649,7 +1733,7 @@
         "orientation",
         "reader navigation note"
       ],
-      "scopeNote": "Build extension (note.navigation, teal ⇢ badge). Reader-navigation breadcrumbs and orientation guides (also supports note.orientation as an alias).",
+      "scopeNote": "Build extension (note.navigation, teal ⇢ badge). Reader-navigation breadcrumbs and orientation guides.",
       "status": "active",
       "relations": [
         {
@@ -1671,7 +1755,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/navigation",
       "created": 342,
-      "changed": 854,
+      "changed": 951,
       "path": "modifier/reader-navigation/navigation",
       "depth": 2,
       "narrower": []
@@ -1778,6 +1862,10 @@
         {
           "uri": "https://www.w3.org/TR/dpub-aria-1.1/#doc-part",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/Part",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -1793,7 +1881,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/part",
       "created": 342,
-      "changed": 857,
+      "changed": 957,
       "path": "delivery-role/part",
       "depth": 1,
       "narrower": []
@@ -1888,7 +1976,12 @@
           "target": "t_1d8f2d9b271f4a96b73ccd63e18497e4"
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/amo/Rebuttal",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_f735e6f9abf949f0bfd0cf4b7d124004"
       ],
@@ -1902,7 +1995,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/qualification",
       "created": 342,
-      "changed": 860,
+      "changed": 954,
       "path": "modifier/argument-and-reasoning/qualification",
       "depth": 2,
       "narrower": []
@@ -1935,9 +2028,11 @@
       "depth": 1,
       "narrower": [
         "t_08edc39ed64149dd90d8ca4f3929271d",
+        "t_1326354f7b1249bd8182242128790119",
         "t_1f93faa2fd15444bac6e97d59439fd90",
         "t_543eb257ebc74f5db8db810a27656e71",
         "t_7b0ce19f57f445a7ba17d422ed95e75f",
+        "t_b4e446784f454c249c2de0879a59dabb",
         "t_fa69f04676564077823301b357ff438d"
       ]
     },
@@ -1979,6 +2074,40 @@
         "t_ea5f2b7ef8294af2ac1cbeca34dbc40b",
         "t_f06cc76f70654e67994f218f0dac857a",
         "t_fde7aac8a87c4018b541b0758735e518"
+      ]
+    },
+    {
+      "replacedBy": [],
+      "notations": [
+        {
+          "value": "recommended-reading",
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
+        }
+      ],
+      "formerSlugs": [],
+      "scheme": "iasp",
+      "label": "recommended-reading",
+      "altLabels": [
+        "recommended reading"
+      ],
+      "scopeNote": "Points the reader to authoritative sources the author has chosen because they lead to a genuine understanding of the subject. The author stands behind the choice; where a source comes with reservations, say so in the passage. It is a selection, not a full bibliography. For sources the reader needs, use essential-reading. For work that runs parallel to the argument, or that the author disputes, use related-work. For another place in the same work, use navigation.",
+      "broader": [
+        "t_97f29471b95f46a5a477ad88f323fdfc"
+      ],
+      "relations": [],
+      "links": [],
+      "aliases": [
+        "iasp:modifier/reader-navigation/recommended-reading"
+      ],
+      "status": "active",
+      "slug": "recommended-reading",
+      "id": "t_1326354f7b1249bd8182242128790119",
+      "created": 939,
+      "changed": 967,
+      "path": "modifier/reader-navigation/recommended-reading",
+      "depth": 2,
+      "narrower": [
+        "t_b762b6762d214590808fc8b997596350"
       ]
     },
     {
@@ -2060,6 +2189,38 @@
       "created": 342,
       "changed": 862,
       "path": "modifier/reader-signals-and-stance/reflexive",
+      "depth": 2,
+      "narrower": []
+    },
+    {
+      "replacedBy": [],
+      "notations": [
+        {
+          "value": "related-work",
+          "datatype": "https://id.linkcite.org/iasp/datatypes/class-token"
+        }
+      ],
+      "formerSlugs": [],
+      "scheme": "iasp",
+      "label": "related-work",
+      "altLabels": [
+        "related work"
+      ],
+      "scopeNote": "Points to outside work that runs parallel to the argument, echoes it, or takes a different view, without recommending it as a guide. Works cited critically belong here. For sources chosen to lead the reader to understanding, use recommended-reading.",
+      "broader": [
+        "t_97f29471b95f46a5a477ad88f323fdfc"
+      ],
+      "relations": [],
+      "links": [],
+      "aliases": [
+        "iasp:modifier/reader-navigation/related-work"
+      ],
+      "status": "active",
+      "slug": "related-work",
+      "id": "t_b4e446784f454c249c2de0879a59dabb",
+      "created": 940,
+      "changed": 968,
+      "path": "modifier/reader-navigation/related-work",
       "depth": 2,
       "narrower": []
     },
@@ -2152,7 +2313,12 @@
       "scopeNote": "Subdivision within a chapter.",
       "status": "active",
       "relations": [],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/doco/Section",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_f94e125cef604756a5cbc8b6e7775444"
       ],
@@ -2166,7 +2332,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/section",
       "created": 342,
-      "changed": 865,
+      "changed": 959,
       "path": "delivery-role/section",
       "depth": 1,
       "narrower": []
@@ -2234,6 +2400,10 @@
         {
           "uri": "https://www.w3.org/TR/wai-aria-1.2/#complementary",
           "match": "closeMatch"
+        },
+        {
+          "uri": "http://purl.org/spar/doco/TextBox",
+          "match": "closeMatch"
         }
       ],
       "broader": [
@@ -2249,7 +2419,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/sidebar",
       "created": 342,
-      "changed": 867,
+      "changed": 963,
       "path": "delivery-role/sidebar",
       "depth": 1,
       "narrower": [
@@ -2348,7 +2518,12 @@
           "target": "t_11363627d0d546139891f5b3288f9e86"
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/amo/Claim",
+          "match": "broadMatch"
+        }
+      ],
       "broader": [
         "t_f735e6f9abf949f0bfd0cf4b7d124004"
       ],
@@ -2362,7 +2537,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/thesis",
       "created": 342,
-      "changed": 870,
+      "changed": 964,
       "path": "modifier/argument-and-reasoning/thesis",
       "depth": 2,
       "narrower": []
@@ -2419,7 +2594,12 @@
       "scopeNote": "Epistemic humility.",
       "status": "active",
       "relations": [],
-      "links": [],
+      "links": [
+        {
+          "uri": "http://purl.org/spar/amo/Qualifier",
+          "match": "closeMatch"
+        }
+      ],
       "broader": [
         "t_74a4d702169c4e4a9a1a253418507316"
       ],
@@ -2433,7 +2613,7 @@
       "scheme": "iasp",
       "sourceUri": "https://id.linkcite.org/iasp/uncertainty",
       "created": 342,
-      "changed": 872,
+      "changed": 955,
       "path": "modifier/reader-signals-and-stance/uncertainty",
       "depth": 2,
       "narrower": []
@@ -2601,7 +2781,6 @@
       "kind": "profile",
       "ordered": false,
       "members": [
-        "t_13facc56e9fe47099a6c2fa086caf7d7",
         "t_543eb257ebc74f5db8db810a27656e71",
         "t_6adfd89ae7da4cd194bcdeecdfd0a49c",
         "t_74ff3c695025423ea5665af81b0b2347",
@@ -2628,7 +2807,7 @@
       "sourceUri": "https://id.linkcite.org/iasp/collections/note-variants",
       "id": "s_5f3ff364cb3a4caa8874ee5905f9ac43",
       "created": 343,
-      "changed": 879
+      "changed": 952
     }
   ]
 }

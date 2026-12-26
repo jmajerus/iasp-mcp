@@ -31,7 +31,7 @@ describe("iasp-mcp Streamable HTTP MCP server and LAN pages", () => {
     const health = (await healthRes.json()) as { ok: boolean; scheme: string; counts: { total_terms: number } };
     expect(health.ok).toBe(true);
     expect(health.scheme).toBe("iasp");
-    expect(health.counts.total_terms).toBe(63);
+    expect(health.counts.total_terms).toBe(66);
 
     const homeRes = await fetch(`${baseUrl}/`);
     expect(homeRes.status).toBe(200);
