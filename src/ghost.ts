@@ -147,7 +147,23 @@ export function parseFenceHeader(line: string): {
   };
 }
 
-/** Give fences that share a line with their content lines of their own. In `::: {.class} :::` the last colons are decoration, as in Pandoc. */
+/** Whether a closing `:::` is left for a fence opened on line `start`, once the fences after it have theirs. */
+function hasCloser(lines: string[], isCode: boolean[], start: number): boolean {
+  let depth = 1;
+  for (let j = start + 1; j < lines.length; j++) {
+    if (isCode[j]) continue;
+    const stripped = lines[j].trim();
+    if (FENCE_CLOSER_RE.test(stripped)) {
+      if (--depth === 0) return true;
+    } else if (!SINGLE_LINE_FENCE_RE.exec(stripped)?.[2] && parseFenceHeader(stripped)) depth++;
+  }
+  return false;
+}
+
+/**
+ * Give fences that share a line with their content lines of their own. `::: {.class} :::` opens a block, as in Pandoc,
+ * when a closing `:::` follows for it; otherwise it is an empty block.
+ */
 export function normalizeFenceLines(lines: string[]): string[] {
   const result: string[] = [];
   const isCode = fencedCodeLines(lines);
@@ -160,7 +176,8 @@ export function normalizeFenceLines(lines: string[]): string[] {
     const mSingle = SINGLE_LINE_FENCE_RE.exec(stripped);
     if (mSingle) {
       const content = mSingle[2].trim();
-      result.push(mSingle[1], ...(content ? [content, ":::"] : []));
+      if (content) result.push(mSingle[1], content, ":::");
+      else result.push(mSingle[1], ...(hasCloser(lines, isCode, i) ? [] : [":::"]));
       continue;
     }
     const mInline = INLINE_CONTENT_FENCE_RE.exec(stripped);
@@ -725,19 +742,13 @@ const HEADING_ATTRS_RE = /^(#{1,6})[ \t]+(.*?)[ \t]*\{([^{}]*)\}[ \t]*$/;
 export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", extras: BlockProvenanceExtras = {}): string {
   const out: string[] = [];
   const used = new Map<string, number>();
-  let fence: string | null = null;
-  for (const line of body.split("\n")) {
-    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (fenceMatch) {
-      if (!fence) fence = fenceMatch[1][0];
-      else if (fenceMatch[1][0] === fence) fence = null;
-      out.push(line);
-      continue;
-    }
-    const m = fence ? null : HEADING_ATTRS_RE.exec(line);
+  const lines = body.split("\n");
+  const isCode = fencedCodeLines(lines);
+  for (const [i, line] of lines.entries()) {
+    const m = isCode[i] ? null : HEADING_ATTRS_RE.exec(line);
     if (!m) {
       // A plain heading still takes its auto id, as Pandoc numbers repeats across all headings.
-      const plain = fence ? null : /^#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      const plain = isCode[i] ? null : /^#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
       if (plain) {
         const base = pandocAutoId(plain[1]);
         used.set(base, (used.get(base) ?? 0) + 1);

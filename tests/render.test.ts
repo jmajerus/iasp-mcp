@@ -525,6 +525,14 @@ describe("draft and final content in the Ghost and clean Markdown exporters", ()
   it("leaves out a draft block after a code fence that never closes", () => {
     // Pandoc reads such a fence as text and the block after it as a div; CommonMark would call it all code.
     expect(md("```\ncode\n\n::: {.draft}\nSECRET\n:::\n\nAfter.")).toBe("```\ncode\n\nAfter.");
+    expect(md("```\ncode\n\n## Title {.bridge}\n\nKept[ SECRET]{.draft}.")).toBe("```\ncode\n\n## Title\n\nKept.");
+    expect(md("````\n```\n````\n\n## Title {.bridge}")).toBe("````\n```\n````\n\n## Title");
+  });
+
+  it("reads `::: {.class} :::` as an empty block when nothing closes it", () => {
+    expect(md("::: {.draft} :::\n\nAfter.")).toBe("After.");
+    expect(md("::: {.draft} :::\n\nAfter.\n\n::: {.draft} :::\nSECRET\n:::")).toBe("After.");
+    expect(md("::: {.draft} :::\n\n::: {.final}\nOne.\n:::\n\n::: {.final} Two. :::")).toBe("One.\n\nTwo.");
   });
 
   it("nests fences of more than three colons", () => {

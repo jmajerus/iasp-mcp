@@ -13,7 +13,37 @@ export interface MarkdownChunk {
   blocks: string[][];
 }
 
-const CODE_FENCE_RE = /^(?:\s*>)*\s*(`{3,}|~{3,})/;
+const CODE_OPENER_RE = /^((?:\s*>)*)\s*(?:(`{3,})[^`]*|(~{3,}).*)$/;
+const quoteDepth = (line: string) => /^(?:\s*>)*/.exec(line)![0].replace(/[^>]/g, "").length;
+
+/**
+ * The last line of the fenced code block that starts at line `i`, or -1 when none does. As in Pandoc, a fence that
+ * never closes, or not within its block quote, starts none and is ordinary text.
+ */
+function codeBlockEnd(lines: string[], i: number): number {
+  const m = CODE_OPENER_RE.exec(lines[i]);
+  if (!m) return -1;
+  const depth = quoteDepth(m[1]);
+  const marker = m[2] ?? m[3];
+  const closer = new RegExp(`^(?:\\s*>){${depth}}\\s*${marker[0]}{${marker.length},}\\s*$`);
+  for (let j = i + 1; j < lines.length && quoteDepth(lines[j]) >= depth; j++) {
+    if (closer.test(lines[j])) return j;
+  }
+  return -1;
+}
+
+/** Which lines belong to a fenced code block, where headings and `:::` are only text. */
+export function fencedCodeLines(lines: string[]): boolean[] {
+  const inCode = lines.map(() => false);
+  for (let i = 0; i < lines.length; i++) {
+    const end = codeBlockEnd(lines, i);
+    if (end === -1) continue;
+    inCode.fill(true, i, end + 1);
+    i = end;
+  }
+  return inCode;
+}
+
 const RAW_BLOCK_RE = /^\s{0,3}<(pre|script|style|textarea)(?:\s|>|$)/i;
 /** A list item or footnote definition: indented lines after it continue it, and are not code. */
 const CONTAINER_RE = /^\s*(?:[-*+]|\(?(?:\d+|[A-Za-z]|#)[.)]|\[\^[^\]\s]+\]:)\s/;
@@ -55,14 +85,14 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     const line = lines[i];
     // A block that runs to its own closing line, blank lines included.
     let closes: ((l: string) => boolean) | null = null;
-    const fence = CODE_FENCE_RE.exec(line)?.[1];
+    const codeEnd = codeBlockEnd(lines, i);
     const raw = RAW_BLOCK_RE.exec(line)?.[1];
-    if (fence) {
-      closes = (l) => {
-        const c = /^(?:\s*>)*\s*(`{3,}|~{3,})\s*$/.exec(l)?.[1];
-        return c !== undefined && c[0] === fence[0] && c.length >= fence.length;
-      };
-    } else if (raw && !new RegExp(`</${raw}>`, "i").test(line)) {
+    if (codeEnd !== -1) {
+      while (i <= codeEnd) add("verbatim", i++);
+      previousBlank = false;
+      continue;
+    }
+    if (raw && !new RegExp(`</${raw}>`, "i").test(line)) {
       closes = (l) => new RegExp(`</${raw}>`, "i").test(l);
     } else if (/^\s*<!--/.test(line) && !line.includes("-->")) {
       closes = (l) => l.includes("-->");
@@ -104,22 +134,6 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     add(indentedCode || raw ? "verbatim" : "prose", i++, startsBlock);
   }
   return chunks;
-}
-
-/** Which lines belong to a fenced code block, where `:::` is only text. As in Pandoc, one that never closes isn't a block. */
-export function fencedCodeLines(lines: string[]): boolean[] {
-  const inCode = lines.map(() => false);
-  for (let i = 0; i < lines.length; i++) {
-    const m = /^\s*(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(lines[i]);
-    if (!m) continue;
-    const marker = m[1] ?? m[2];
-    const closer = new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`);
-    const end = lines.findIndex((line, j) => j > i && closer.test(line));
-    if (end === -1) continue;
-    inCode.fill(true, i, end + 1);
-    i = end;
-  }
-  return inCode;
 }
 
 /**
