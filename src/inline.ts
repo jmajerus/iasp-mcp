@@ -106,6 +106,22 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
   return chunks;
 }
 
+/** Which lines belong to a fenced code block, where `:::` is only text. As in Pandoc, one that never closes isn't a block. */
+export function fencedCodeLines(lines: string[]): boolean[] {
+  const inCode = lines.map(() => false);
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^\s*(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(lines[i]);
+    if (!m) continue;
+    const marker = m[1] ?? m[2];
+    const closer = new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`);
+    const end = lines.findIndex((line, j) => j > i && closer.test(line));
+    if (end === -1) continue;
+    inCode.fill(true, i, end + 1);
+    i = end;
+  }
+  return inCode;
+}
+
 /**
  * The end of the code span, math, HTML tag or comment, raw TeX command or backslash escape that starts at `i`,
  * or `i` when none does.

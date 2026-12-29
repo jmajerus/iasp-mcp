@@ -53,6 +53,15 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     expect(codes).toContain("unclosed-fence");
   });
 
+  it("reads fences of more than three colons, and leaves those in code alone", () => {
+    const db = openDb(":memory:");
+    const markdown = ":::: {.sidebar .sidebar-block}\nOne.\n\n::: {.note .insight}\nTwo.\n:::\n::::\n\n````\n```\n::: {.nonsense}\n````";
+    expect(validateMarkdown(db, { markdown }).issues).toEqual([]);
+    expect(inspectMarkdown(db, { markdown }).blocks).toMatchObject([
+      { classes: ["sidebar", "sidebar-block"], start_line: 1, end_line: 7, children: [{ classes: ["note", "insight"] }] },
+    ]);
+  });
+
   it("warns when an epigraph fence contains '>' blockquote lines", () => {
     const db = openDb(":memory:");
     const res = validateMarkdown(db, {

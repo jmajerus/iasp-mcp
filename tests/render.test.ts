@@ -481,6 +481,73 @@ describe("epigraph and interlude in the Ghost exporter", () => {
   });
 });
 
+describe("draft and final content in the Ghost and clean Markdown exporters", () => {
+  const md = (markdown: string, stage: "final" | "draft" = "final") =>
+    renderCleanMarkdown(markdown, { stage, termBase: null }).trim();
+  const ghost = (markdown: string) => renderGhostMarkdown(markdown, { termBase: null });
+
+  it("leaves out draft blocks and headings, however they are written", () => {
+    for (const block of [
+      "::: {.draft}\nSECRET\n:::",
+      "::: draft\nSECRET\n:::",
+      "::: {.note .insight .Draft}\nSECRET\n:::",
+      "::: {.final .draft}\nSECRET\n:::",
+      "::: {.draft} SECRET :::",
+      "::: {.draft} :::\nSECRET\n:::",
+      ":::: {.draft}\nSECRET\n\n::: {.note}\nSECRET\n:::\n\nSECRET\n::::",
+      '::: {.include .draft path="demo/fragments/lexical-precision-sidebar.md"}\n:::',
+      "## SECRET {#id .draft}",
+    ]) {
+      const source = `Before.\n\n${block}\n\nAfter.`;
+      expect(md(source), block).toBe("Before.\n\nAfter.");
+      expect(ghost(source).replace(/\s+/g, " ").trim(), block).toBe("Before. After.");
+      expect(ghost(`:::: {.sidebar}\n${source}\n::::`), block).not.toMatch(/SECRET|Lexical/i);
+    }
+  });
+
+  it("swaps the two in a draft build", () => {
+    const source = "## Plan {.draft}\n\n:::: {.draft}\nTo do.\n::::\n\n## Results {.final}\n\n:::: {.final}\nDone.\n::::";
+    expect(md(source)).toBe("## Results\n\nDone.");
+    expect(md(source, "draft")).toBe("## Plan\n\nTo do.");
+  });
+
+  it("keeps what is not draft content", () => {
+    for (const source of [
+      "```\n::: {.draft}\nAn example.\n:::\n## Notes {.draft}\n```",
+      "~~~~\n```\n::: {.draft}\n~~~~\n\nAfter.",
+      "One.\n\n:::\n\nAfter a stray closer.",
+    ]) {
+      expect(md(source), source).toBe(source);
+    }
+    expect(md("::: {#notes.draft .example}\nKept.\n:::")).toContain("Kept.");
+  });
+
+  it("nests fences of more than three colons", () => {
+    const rendered = ghost(":::: {.sidebar}\nOne.\n\n::: {.note}\nTwo.\n:::\n\nThree.\n::::\n\nFour.");
+    expect(rendered.replace(/<div[^>]*>(?:[^<]+<\/div>)?|<span[^>]*><\/span>/g, "").replace(/\s+/g, " ").trim()).toBe(
+      "One. Two. </div> Three. </div> Four.",
+    );
+  });
+
+  it("does not carry a quote marker past a draft heading", () => {
+    expect(ghost("<!-- quote 7 -->\n## SECRET {.draft}\n\nNot the quoted passage.")).not.toContain("<div");
+  });
+
+  it("warns when a draft block never closes", async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), "iasp-draft-"));
+    try {
+      const markdown = "Before.\n\n::: {.draft}\nSECRET\n\nAfter.";
+      const { artifacts } = await renderDocument({ markdown, formats: ["md", "ghost"], outputDir, returnContent: true });
+      expect(artifacts.map((a) => a.content?.trim())).toEqual(["Before.", "Before."]);
+      for (const { warnings } of artifacts) {
+        expect(warnings).toEqual(["A .draft block has no closing ':::', so everything after it was left out."]);
+      }
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
   const ghost = (markdown: string, stage: "final" | "draft" = "final") =>
     renderGhostMarkdown(markdown, { stage, termBase: null }).trim();
