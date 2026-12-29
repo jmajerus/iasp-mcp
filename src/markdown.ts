@@ -15,6 +15,7 @@ import {
 import { Document as YamlDocument, isMap as isYamlMap } from "yaml";
 import { type AiPlacement, frontMatterBlock, frontMatterDocument, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
 import { firstPersonIssues } from "./first-person.js";
+import { findMistypedSpans, mistypedSpanMessage } from "./spans.js";
 import { ToolError, preferredClass, readClasses } from "./queries.js";
 import { parseQuoteMarkerComment, splitConceptList } from "./provenance.js";
 import {
@@ -57,6 +58,7 @@ export interface ValidationIssue {
     | "unstyled-note-modifier"
     | "epigraph-blockquote"
     | "first-person"
+    | "mistyped-span"
     | "quote-text-differs"
     | "quote-text-excerpt"
     | "quote-text-unchecked"
@@ -450,6 +452,12 @@ export function validateMarkdown(
   };
 
   walk(nodes, 0, null);
+  issues.push(
+    ...findMistypedSpans(bodyLines.join("\n")).map((m): ValidationIssue => {
+      const line = bodyStartLine + m.line - 1;
+      return { severity: "warning", code: "mistyped-span", line, message: `Line ${line}: ${mistypedSpanMessage(m)}`, suggestion: m.fix };
+    }),
+  );
   issues.push(...firstPersonIssues(text));
 
   const errorCount = issues.filter((i) => i.severity === "error").length;

@@ -8,7 +8,7 @@
 | `compose_intent` | Compose or inspect IASP intent | Validate and explain a single IASP term/build modifier or a composed class expression (`note.insight.major`, `sidebar.example`, `bridge.reflection.pre-pagebreak`, `layout-fullpage`) and return ready-to-paste Pandoc syntax and rendering details |
 | `get_authoring_guide` | Get IASP authoring guide | Topic-scoped reference guide. `overview` is short: the two axes (term lists read from the vocabulary), syntax, and the most common mix-ups. `choosing` is fuller: how to choose a delivery role and a modifier, with a worked example, served from the bundled copy of iasp's [Authoring with IASP](https://github.com/jmajerus/iasp/blob/main/authoring.md). Build topics: `wrappers`, `note-variants`, `sidebars`, `includes`, `tables`, `pagination`, `stages`, `ai-disclosure`, `ghost`. |
 | `inspect_markdown` | Inspect IASP Markdown | Parse a Markdown file or string into an outline of fenced divs, headings, `.include` targets, quote markers, external concepts, and `{{meta:...}}` placeholders |
-| `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, quoted words and citations against `quote-mcp`, and first-person sentences outside quotations |
+| `validate_markdown` | Validate IASP Markdown | Check for unbalanced `:::` fences, level-1 headings inside sidebars, nested shorthand fences with attributes, missing `.include` files, unknown/retired classes, quoted words and citations against `quote-mcp`, first-person sentences outside quotations, and mistyped spans |
 | `render_document` | Render IASP Markdown | Render a Markdown file, inline Markdown, `"demo"`, or `"interop"` to `md`, `ghost`, `html`, `pdf`, `pdf-print`, `epub`, `docx`, or `rtf`, with automatic SKOS & quote provenance binding |
 | `publish_to_ghost` | Save an article to Ghost as a draft | Render an article with the `ghost` format and save it as a Ghost draft (one Markdown card) through the Admin API; a person publishes it. Revises a draft by `post_id`, by its `for` tag, or by its title; the slug comes from the title. `for` names the Concept Clusters catalogue or puzzle it is linked to on publication |
 | `get_ghost_post` | Read one Ghost post's state | Status, title, slug, URL, excerpt, reading time, tags, and `body_sha256` (comparable with `rendered_sha256`) of one post, for whoever keeps its source. Read-only |
@@ -64,7 +64,7 @@ Takes `path` or inline `markdown`. Returns:
 
 ### `validate_markdown`
 
-Takes `path` or inline `markdown` and checks eight authoring rules before Pandoc runs:
+Takes `path` or inline `markdown` and checks nine authoring rules before Pandoc runs:
 1. **Fence balance (`unclosed-fence`, `extra-closer`)**: Every opening `:::` fence must have a matching closing `:::` on its own line.
 2. **Sidebar heading levels (`sidebar-h1`)**: Warns if a level-1 heading (`# Title`) is used inside `.sidebar` or `.aside` (which breaks XeLaTeX `mdframed` badge placement; use `##` or deeper).
 3. **Nested shorthand with attributes (`nested-shorthand`)**: Warns when a shorthand fence with attributes is nested inside an outer div without curly braces `{.class}`.
@@ -82,6 +82,7 @@ Takes `path` or inline `markdown` and checks eight authoring rules before Pandoc
 
    Per-marker results are in `quotes.checks`: `{ id, line, kind: "block" | "run-in" | "none", text: "matches" | "excerpt" | "differs" | "unchecked" | "note", reason?, excerpt?: "contiguous" | "elided", pieces? (for elided), saved_at_difference?, draft_at_difference?, citekey: "matches" | "former" | "differs" | "missing" | "unchecked", locator: "matches" | "differs" | "absent" | "unchecked", cited?: { key, locator? }, saved?: { citekey?, locator? } }`. The `*_at_difference` snippets hold about 30 characters either side of the first difference. `quotes.unmarked_block_quotes` lists block quotes with no marker.
 8. **First person (`first-person`)**: Warns once for each sentence that uses "I", "me", "my" or "myself" outside quotations. Under a person's byline those words speak for that person, so an agent never uses them for its own inference, and a sentence that keeps them needs that person's approval. The warning can't tell an approved sentence from one that isn't, so it repeats until there is a way to record approval. It skips quotations, block quotes, epigraphs, italic titles and utterances, questions after a label ("**Thoreau:** What is this law asking me to do?"), citations, code and the reference list, and numerals such as *Protocol I*. Nothing is reported when front-matter `provenance.collaboration` is `human`.
+9. **Mistyped spans (`mistyped-span`)**: Warns about markup that was meant as a span (`[text]{.class key="value"}`) but isn't one: attributes that can't be read (`{voice: conveyed}`, `{draft}`, an unquoted value with a space), a space between `]` and `{`, parentheses in place of braces, or a `[` in another paragraph. Pandoc and the renders treat it as ordinary text, so readers see the brackets (or a broken link), and text meant to be hidden with `.draft` shows. The `md` and `ghost` renders give the same warning, for included files too.
 
 ## Rendering & workflow tools
 
@@ -187,6 +188,8 @@ To revise a draft, pass the `id` from the earlier result as `post_id`. Without i
 ```html
 <script>document.write('<link rel="stylesheet" href="/content/files/iasp/ghost.css?h='+Math.floor(Date.now()/36e5)+'">')</script><noscript><link rel="stylesheet" href="/content/files/iasp/ghost.css"></noscript>
 ```
+
+**What to tell the person.** `warnings` lists the first-person sentences that the draft shows, with their lines in the source, and any mistyped spans, even when `validate_markdown` was never run. It never stops the draft being saved. The agent rewords its own inferences and saves again, then shows the person the rest. The first-person check follows `credit` when one is passed (nothing is reported when its `collaboration` is `human`), otherwise the front matter. It reads the article itself, not included files, the title or the excerpt.
 
 Each call reads the site header and reports `stylesheet`: `linked`, `not linked` (with a warning that gives the snippet), or `unchecked` and why. It never stops the draft being saved.
 

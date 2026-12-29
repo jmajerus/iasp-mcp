@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
 import { findFirstPerson } from "../src/first-person.js";
 import { inspectMarkdown, manageAiDisclosure, validateMarkdown, wrapByDirectory } from "../src/markdown.js";
+import { findMistypedSpans } from "../src/spans.js";
 
 describe("markdown inspection, validation, directory wrapping, and AI disclosures", () => {
   it("inspects and validates the bundled demo essay cleanly", () => {
@@ -211,6 +212,23 @@ describe("first-person check", () => {
     expect(result.valid).toBe(true);
   });
 
+  it("leaves out what a build stage hides, and keeps the line numbers", () => {
+    const markdown = [
+      "---",
+      "title: T",
+      "---",
+      "::: {.draft}",
+      "I doubt this.",
+      ":::",
+      "## My doubts {.draft}",
+      "Plain. [Am I sure",
+      "of it?]{.draft} [I am.]{.final}",
+    ].join("\n");
+    expect(findFirstPerson(markdown).map((s) => s.line)).toEqual([5, 7, 8, 9]);
+    expect(findFirstPerson(markdown, "final").map((s) => s.line)).toEqual([9]);
+    expect(findFirstPerson(markdown, "draft").map((s) => s.line)).toEqual([5, 7, 8]);
+  });
+
   it("says nothing when the provenance is human only", () => {
     const db = openDb(":memory:");
     const doc = (mode: string) => `---\nprovenance:\n  collaboration: ${mode}\n---\n\nI think so.\n`;
@@ -303,5 +321,80 @@ describe("first-person check", () => {
 
   it("reads on after the reference list ends", () => {
     expect(found("## References\n\nWhat I saw.\n\n## Afterword\n\nI agree.")).toEqual(["I agree."]);
+  });
+});
+
+describe("mistyped spans", () => {
+  it("reports each with its line and what is wrong", () => {
+    const db = openDb(":memory:");
+    const markdown = [
+      "---",
+      "title: T",
+      "---",
+      '[I asked why.]{voice="conveyed" by=John Majerus}',
+      "",
+      "- One.",
+      '- [I asked why.] {voice="conveyed"}',
+      "",
+      "::: {.note}",
+      '[I asked why.](voice="conveyed")',
+      ":::",
+      "",
+      "[One.",
+      "",
+      "Two.]{.draft}",
+    ].join("\n");
+    const result = validateMarkdown(db, { markdown });
+    const issues = result.issues.filter((i) => i.code === "mistyped-span");
+    expect(issues.map((i) => i.line)).toEqual([4, 7, 10, 15]);
+    expect(issues.map((i) => /because (.*?)\. /.exec(i.message)?.[1])).toEqual([
+      "its attributes can't be read",
+      "there is a space between its ] and its {",
+      "it has parentheses where braces belong",
+      "its opening [ is missing or in another paragraph",
+    ]);
+    expect(issues[0].message).toContain('Readers see its brackets and attributes: [I asked why.]{voice="conveyed" by=John Majerus}');
+    expect(issues[2].message).toContain("It becomes a broken link");
+    expect(issues.every((i) => i.severity === "warning")).toBe(true);
+    expect(result.valid).toBe(true);
+  });
+
+  it("finds the ways attributes are commonly mistyped", () => {
+    for (const markdown of [
+      "[a]{voice: conveyed}",
+      "[a]{draft}",
+      "[a]{.draft",
+      "[a]{.draft, .note}",
+      '[a]{voice="conveyed}',
+      '[a]{"voice"="conveyed"}',
+      "[a](voice=conveyed)",
+      "[a](.draft)",
+      "[a]\n{.draft}",
+      "> [a] {.draft}",
+      "[a [b](c)] {.draft}",
+    ]) {
+      expect(findMistypedSpans(markdown), markdown).toHaveLength(1);
+    }
+  });
+
+  it("leaves spans, links, headings, code and ordinary brackets alone", () => {
+    for (const markdown of [
+      '[a]{.x voice="conveyed"}',
+      "[a]{}",
+      "[a-z]{2} and [0-9]{n}",
+      "[@smith2020, p. 4] and [^1]",
+      "[t](u){.x} [t](#s) [t](page.html?a=b) [t]({{meta:url}})",
+      "[t][r] {.x}",
+      "## About [sic] {.unnumbered}",
+      "About [sic] {.unnumbered}\n===",
+      "`[a] {.x}`",
+      "```\n[a] {.x}\n```",
+      "$x[1]{a=2}$",
+      "he said [that] {sic}",
+      "- [ ] a task",
+      "![alt](i.png){width=50%}",
+    ]) {
+      expect(findMistypedSpans(markdown), markdown).toEqual([]);
+    }
   });
 });
