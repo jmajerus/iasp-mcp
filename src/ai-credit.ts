@@ -4,7 +4,7 @@
  * The data lives in the document's YAML front matter (iasp-build's AI Disclosure proposal):
  *
  *   provenance:            # who contributed (provenance-mcp's `provenance` object)
- *     contributors: ["John Majerus", { name: "Claude", model: "anthropic/claude-opus-5-5" }]
+ *     contributors: ["Jane Doe", { name: "Claude", model: "anthropic/claude-opus-5-5" }]
  *   ai-disclosure:         # what to print and where
  *     placement: inline    # copyright | titlepage | inline | none (default)
  *     statement: "…"       # optional; printed verbatim, wins over the generated credit line
