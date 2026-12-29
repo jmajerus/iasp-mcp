@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
 import { ghostCsl } from "./csl.js";
 import { PROJECT_ROOT } from "./db.js";
+import { firstPersonWarning } from "./first-person.js";
 import { ToolError } from "./queries.js";
 import { GHOST_STYLESHEET_PATH, ghostStylesheetSnippet } from "./ghost-stylesheet.js";
 import { type RenderDocumentOptions, renderDocument } from "./render.js";
@@ -296,6 +297,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
   const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
   const details = ghostPostDetails(rawMarkdown, options);
+  const firstPerson = firstPersonWarning(rawMarkdown, options);
 
   const { api, failure } = ghostAdminApi(config, doFetch);
 
@@ -389,6 +391,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     warnings: [
       ...details.warnings,
       ...artifact.warnings,
+      ...(firstPerson ? [firstPerson] : []),
       ...(stylesheet === "not linked"
         ? [
             `The site header doesn't load the IASP stylesheet, so IASP blocks show unstyled. A person adds this once in Ghost's Settings > Code injection > Site header: ${ghostStylesheetSnippet()}`,

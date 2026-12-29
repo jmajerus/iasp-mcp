@@ -25,7 +25,7 @@ import {
 } from "./rendering-profile.js";
 import { GHOST_DECLARATIONS, ghostStyleKey, inlineStyle } from "./ghost-stylesheet.js";
 import { fencedCodeLines } from "./inline.js";
-import { rewriteBracketedSpans } from "./spans.js";
+import { findMistypedSpans, mistypedSpanMessage, rewriteBracketedSpans } from "./spans.js";
 
 /**
  * TypeScript port of `iasp_tooling/scripts/ghost_export.py` and `update_ai_turns.py`.
@@ -786,8 +786,21 @@ export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", ext
 const SPAN_HTML_ATTRIBUTES = ["title", "lang", "dir", "style"];
 
 /** Whether a build at `stage` shows an element with these classes. One that names both stages is in neither. */
-function inStage(classes: string[], stage: "final" | "draft"): boolean {
+export function inStage(classes: string[], stage: "final" | "draft"): boolean {
   return !classes.some((c) => c.toLowerCase() === (stage === "draft" ? "final" : "draft"));
+}
+
+/**
+ * Whether a build at `stage` leaves out this line: a heading with a `.draft` or `.final` class of its own, or one
+ * whose whole text is a span that the build leaves out.
+ */
+export function isHiddenHeading(line: string, stage: "final" | "draft"): boolean {
+  if (!/^\s{0,3}#{1,6}\s.*\}\s*$/.test(line)) return false;
+  // In `## My [word]{.draft}` the braces belong to the span, not the heading.
+  const text = rewriteBracketedSpans(line, (inner, { classes }) => (inStage(classes, stage) ? `[${inner}]` : ""));
+  if (/^\s*#+\s*$/.test(text)) return true;
+  const heading = /(\{[^{}]*\})\s*$/.exec(text);
+  return heading !== null && !inStage(parseFenceHeader(`::: ${heading[1]}`)?.classes ?? [], stage);
 }
 
 /**
@@ -875,8 +888,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     for (let idx = 0; idx < nodeList.length; idx++) {
       const node = nodeList[idx];
       if (node.kind === "text") {
-        const heading = node.code ? null : /^\s{0,3}#{1,6}\s.*(\{[^{}]*\})\s*$/.exec(node.text);
-        if (heading && !inStage(parseFenceHeader(`::: ${heading[1]}`)?.classes ?? [], stage)) {
+        if (!node.code && isHiddenHeading(node.text, stage)) {
           pendingQuotes = [];
           continue;
         }
@@ -1030,7 +1042,9 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   const renderedNodes = renderNodes(nodes, baseDir);
   const titled = mode === "ghost" && !options.keepTitleH1 ? stripLeadingTitleH1(renderedNodes) : renderedNodes;
   // Spans first: in `## My [word]{.x}` the braces belong to the span, not the heading.
-  const renderedBody = rewriteHeadingAttributes(rewriteSpans(titled, mode, stage), mode, { termBase });
+  const withSpans = rewriteSpans(titled, mode, stage);
+  if (options.onWarning) for (const m of findMistypedSpans(withSpans)) options.onWarning(`${mistypedSpanMessage(m)} ${m.fix}`);
+  const renderedBody = rewriteHeadingAttributes(withSpans, mode, { termBase });
   const withDisclosures = options.disclosure
     ? injectDisclosureBlock(renderedBody, options.disclosure, mode)
     : options.aiMetadata

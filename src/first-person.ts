@@ -1,7 +1,8 @@
-import { readFrontMatter } from "./ai-credit.js";
-import { type AstNode, extractFrontmatter, parseMarkdownFences } from "./ghost.js";
+import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
+import { type AstNode, extractFrontmatter, inStage, isHiddenHeading, parseMarkdownFences } from "./ghost.js";
 import { markdownChunks, skipInlineAtom } from "./inline.js";
 import type { ValidationIssue } from "./markdown.js";
+import { rewriteBracketedSpans } from "./spans.js";
 
 /**
  * First-person singular words ("I", "me", "my", "myself") outside quotations. Under a person's byline they speak for
@@ -27,8 +28,8 @@ const NUMERAL_BEFORE_RE = new RegExp(
 );
 const LOWER_NUMERAL_BEFORE_RE = new RegExp(`\\b(?:${NUMBERED.toLowerCase()})[\\s*_]+$`);
 const WORD_RE = /(?<![\p{L}\p{N}])(?:I(?:['’](?:m|ve|d|ll))?|[Mm]e|[Mm]y|[Mm]yself)(?![\p{L}\p{N}])/gu;
-/** The end of a sentence, with any closing marks, footnote reference or citation after its full stop. */
-const SENTENCE_END_RE = /[.!?…](?:["”'’)\]*_]|\[[^[\]]*\]|\([^()]*\))*\s+(?=["“'‘(\[*_]*\p{Lu})/gu;
+/** The end of a sentence, with any closing marks, footnote reference, citation or span attributes after its full stop. */
+const SENTENCE_END_RE = /[.!?…](?:["”'’)\]*_]|\[[^[\]]*\]|\([^()]*\)|\{[^{}]*\})*\s+(?=["“'‘(\[*_]*\p{Lu})/gu;
 const REFERENCES_RE = /^(#{1,6})\s+(?:Works Cited|References|Bibliography)\b/i;
 
 /** Whether an "I" is a numeral, an initial, or part of an all-capitals slogan, from the text on each side of it. */
@@ -121,24 +122,42 @@ function sentencesIn(source: string, masked: string, line: number): FirstPersonS
   return [...found.values()];
 }
 
-/** Lines of `::: {.epigraph}` blocks, which are quotations, and of the fences themselves. */
-function quotedLines(nodes: AstNode[], inEpigraph = false, out = new Set<number>()): Set<number> {
+type Stage = "final" | "draft";
+
+/**
+ * Lines of `::: {.epigraph}` blocks, which are quotations, and of the fences themselves; and, when a build `stage` is
+ * given, the blocks and headings it leaves out.
+ */
+function skippedLines(nodes: AstNode[], stage: Stage | undefined, skipped = false, out = new Set<number>()): Set<number> {
   for (const node of nodes) {
     if (node.kind === "text") {
-      if (inEpigraph) out.add(node.line);
+      if (skipped || (stage && !node.code && isHiddenHeading(node.text, stage))) out.add(node.line);
       continue;
     }
     out.add(node.startLine);
     if (!node.unclosed) out.add(node.endLine);
-    quotedLines(node.children, inEpigraph || node.classes.some((c) => c === "epigraph" || c === "epigraph-inline"), out);
+    const skips = node.classes.some((c) => c === "epigraph" || c === "epigraph-inline") || (stage && !inStage(node.classes, stage));
+    skippedLines(node.children, stage, skipped || Boolean(skips), out);
   }
   return out;
 }
 
-/** The sentences of a document that use the first person singular outside quotations. */
-export function findFirstPerson(markdown: string): FirstPersonSentence[] {
-  const { bodyStartLine, bodyLines } = extractFrontmatter(markdown);
-  const skip = quotedLines(parseMarkdownFences(bodyLines, 0, bodyStartLine).nodes);
+/** The body without the spans a build at `stage` leaves out, line for line. */
+function withoutHiddenSpans(bodyLines: string[], stage: Stage): string[] {
+  return rewriteBracketedSpans(bodyLines.join("\n"), (inner, { classes }, source) => {
+    const span = `[${inner}]${source}`;
+    return inStage(classes, stage) ? span : span.replace(/[^\n]/g, "");
+  }).split("\n");
+}
+
+/**
+ * The sentences of a document that use the first person singular outside quotations; with a build `stage`, only those
+ * that build shows.
+ */
+export function findFirstPerson(markdown: string, stage?: Stage): FirstPersonSentence[] {
+  const { bodyStartLine, bodyLines: written } = extractFrontmatter(markdown);
+  const skip = skippedLines(parseMarkdownFences(written, 0, bodyStartLine).nodes, stage);
+  const bodyLines = stage ? withoutHiddenSpans(written, stage) : written;
   let referencesLevel = 0;
   let inBlockQuote = false;
   // Blanked lines keep their place, so line numbers hold and they separate the paragraphs around them.
@@ -159,10 +178,12 @@ export function findFirstPerson(markdown: string): FirstPersonSentence[] {
   });
 }
 
+/** Whether a provenance record says only people wrote the document, so nobody else's "I" can be in it. */
+const humanOnly = (provenance: unknown) => (provenance as { collaboration?: unknown } | null | undefined)?.collaboration === "human";
+
 /** One warning per first-person sentence, unless the document's provenance says only people wrote it. */
 export function firstPersonIssues(markdown: string): ValidationIssue[] {
-  const provenance = readFrontMatter(markdown).data.provenance as { collaboration?: unknown } | null | undefined;
-  if (provenance?.collaboration === "human") return [];
+  if (humanOnly(readFrontMatter(markdown).data.provenance)) return [];
   return findFirstPerson(markdown).map(({ line, excerpt }) => ({
     severity: "warning",
     code: "first-person",
@@ -171,4 +192,19 @@ export function firstPersonIssues(markdown: string): ValidationIssue[] {
     suggestion:
       "Under a person's byline this means that person. Keep it only if it's their thought and they have approved the wording; otherwise give the inference with its evidence, or leave it out.",
   }));
+}
+
+/**
+ * One warning that lists every first-person sentence a saved draft shows, for the agent that saved it to pass on. A
+ * caller's `credit` replaces the front matter's provenance, as it does in the render.
+ */
+export function firstPersonWarning(markdown: string, options: { stage?: Stage; credit?: DocumentCredit } = {}): string | null {
+  if (humanOnly(options.credit ? options.credit.provenance : readFrontMatter(markdown).data.provenance)) return null;
+  const found = findFirstPerson(markdown, options.stage ?? "final");
+  if (!found.length) return null;
+  const listed = found.map(({ line, excerpt }) => `Line ${line}: "${excerpt}"`).join(" ");
+  return (
+    `First person in ${found.length} sentence${found.length === 1 ? "" : "s"}. Under a person's byline "I" means that person. ` +
+    `If a sentence is your own inference, reword it without "I" and save again. Show the person the rest and ask whether each says what they think. ${listed}`
+  );
 }

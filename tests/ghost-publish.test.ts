@@ -95,6 +95,44 @@ function stubGhost(existing?: Record<string, unknown>, site: { head: string; set
   return { calls, settingsCalls, site, fetchImpl };
 }
 
+describe("publish_to_ghost: what the draft's reader should know", () => {
+  const warningsFor = async (markdown: string, more: Partial<Parameters<typeof publishToGhost>[0]> = {}) =>
+    (await publishToGhost({ markdown, env: ENV, fetchImpl: stubGhost().fetchImpl, ...more })).warnings;
+  const firstPerson = (warnings: string[]) => warnings.filter((w) => w.startsWith("First person"));
+
+  it("lists the first-person sentences the draft shows, and saves it anyway", async () => {
+    const markdown = "---\ntitle: T\n---\n\nI suspect so.\n\n[I doubt it.]{.draft} It was my idea.\n";
+    const { calls, fetchImpl } = stubGhost();
+    const result = await publishToGhost({ markdown, env: ENV, fetchImpl });
+    expect(result.action).toBe("created");
+    expect(calls.at(-1)?.method).toBe("POST");
+    const found = firstPerson(result.warnings);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("First person in 2 sentences.");
+    expect(found[0]).toContain('Line 5: "I suspect so."');
+    expect(found[0]).toMatch(/Line 7: ".*It was my idea\."/);
+    expect(found[0]).not.toContain("I doubt it");
+    expect(firstPerson(await warningsFor(markdown, { stage: "draft" }))[0]).toContain("I doubt it.");
+    expect(firstPerson(await warningsFor(ARTICLE))).toEqual([]);
+  });
+
+  it("goes by the caller's credit when there is one, as the credit line does", async () => {
+    const doc = (mode: string) => `---\ntitle: T\nprovenance:\n  collaboration: ${mode}\n---\n\nI think so.\n`;
+    const credit = (collaboration: string) => ({ credit: { provenance: { collaboration, contributors: [] } } });
+    expect(firstPerson(await warningsFor(doc("human")))).toEqual([]);
+    expect(firstPerson(await warningsFor(doc("human"), credit("humanPrimary")))).toHaveLength(1);
+    expect(firstPerson(await warningsFor(doc("humanPrimary"), credit("human")))).toEqual([]);
+  });
+
+  it("says when span markup is mistyped, unless the build leaves it out", async () => {
+    const mistyped = (warnings: string[]) => warnings.filter((w) => w.includes("isn't a span"));
+    const found = mistyped(await warningsFor('# T\n\n[They asked why.] {voice="conveyed"}\n'));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('[They asked why.] {voice="conveyed"} Remove the space.');
+    expect(mistyped(await warningsFor("# T\n\nText.\n\n::: {.draft}\n[a] {.x}\n:::\n"))).toEqual([]);
+  });
+});
+
 describe("publish_to_ghost", () => {
   it("signs an Admin API token Ghost can verify", () => {
     const token = ghostAdminToken(KEY, 1_000);
