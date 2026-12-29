@@ -790,9 +790,16 @@ export function inStage(classes: string[], stage: "final" | "draft"): boolean {
   return !classes.some((c) => c.toLowerCase() === (stage === "draft" ? "final" : "draft"));
 }
 
-/** Whether a build at `stage` leaves out this line, a heading with a `.draft` or `.final` class. */
+/**
+ * Whether a build at `stage` leaves out this line: a heading with a `.draft` or `.final` class of its own, or one
+ * whose whole text is a span that the build leaves out.
+ */
 export function isHiddenHeading(line: string, stage: "final" | "draft"): boolean {
-  const heading = /^\s{0,3}#{1,6}\s.*(\{[^{}]*\})\s*$/.exec(line);
+  if (!/^\s{0,3}#{1,6}\s.*\}\s*$/.test(line)) return false;
+  // In `## My [word]{.draft}` the braces belong to the span, not the heading.
+  const text = rewriteBracketedSpans(line, (inner, { classes }) => (inStage(classes, stage) ? `[${inner}]` : ""));
+  if (/^\s*#+\s*$/.test(text)) return true;
+  const heading = /(\{[^{}]*\})\s*$/.exec(text);
   return heading !== null && !inStage(parseFenceHeader(`::: ${heading[1]}`)?.classes ?? [], stage);
 }
 

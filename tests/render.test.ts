@@ -542,6 +542,15 @@ describe("draft and final content in the Ghost and clean Markdown exporters", ()
     );
   });
 
+  it("keeps a heading that only ends in a draft span", () => {
+    const render = (markdown: string) => renderGhostMarkdown(markdown, { mode: "md" }).trim();
+    expect(render("## Why it matters [maybe]{.draft}")).toMatch(/^## Why it matters\s*$/);
+    expect(render("## Why [it]{.x} matters [maybe]{.draft} {.final}")).toMatch(/^## Why it matters\s*$/);
+    expect(render("## Why [it matters]{.x} {.draft}")).toBe("");
+    expect(render("## About [sic] {.draft}")).toBe("");
+    expect(render("## [Maybe]{.draft}")).toBe("");
+  });
+
   it("does not carry a quote marker past a draft heading", () => {
     expect(ghost("<!-- quote 7 -->\n## SECRET {.draft}\n\nNot the quoted passage.")).not.toContain("<div");
   });

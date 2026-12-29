@@ -227,6 +227,7 @@ describe("first-person check", () => {
     expect(findFirstPerson(markdown).map((s) => s.line)).toEqual([5, 7, 8, 9]);
     expect(findFirstPerson(markdown, "final").map((s) => s.line)).toEqual([9]);
     expect(findFirstPerson(markdown, "draft").map((s) => s.line)).toEqual([5, 7, 8]);
+    expect(findFirstPerson("## I think [so]{.draft}", "final")).toHaveLength(1);
   });
 
   it("says nothing when the provenance is human only", () => {
