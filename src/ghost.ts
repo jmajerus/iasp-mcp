@@ -24,6 +24,7 @@ import {
   SIDEBAR_GHOST_STYLE,
 } from "./rendering-profile.js";
 import { GHOST_DECLARATIONS, ghostStyleKey, inlineStyle } from "./ghost-stylesheet.js";
+import { rewriteBracketedSpans } from "./spans.js";
 
 /**
  * TypeScript port of `iasp_tooling/scripts/ghost_export.py` and `update_ai_turns.py`.
@@ -761,6 +762,29 @@ export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", ext
   return out.join("\n");
 }
 
+/** Attributes HTML itself defines, which a Ghost span keeps. Others are dropped, as they are from blocks and headings. */
+const SPAN_HTML_ATTRIBUTES = ["title", "lang", "dir", "style"];
+
+/**
+ * Bracketed spans (`[text]{.class key="value"}`): their text in `md`; in Ghost a `<span>` with the id, classes and HTML
+ * attributes, or just the text when there are none. A `.draft` or `.final` span outside its stage is left out, as in
+ * the HTML render.
+ */
+export function rewriteSpans(body: string, mode: "ghost" | "md", stage: "final" | "draft" = "final"): string {
+  return rewriteBracketedSpans(body, (inner, { id, classes, attrs }) => {
+    const stageClass = classes.map((c) => c.toLowerCase()).find((c) => c === "draft" || c === "final");
+    if (stageClass && stageClass !== stage) return "";
+    if (mode === "md") return inner;
+    const kept = classes.filter((c) => !["draft", "final"].includes(c.toLowerCase()));
+    const htmlAttrs = [
+      ...(id ? [`id="${attrEscape(id)}"`] : []),
+      ...(kept.length ? [`class="${attrEscape(kept.join(" "))}"`] : []),
+      ...SPAN_HTML_ATTRIBUTES.filter((k) => attrs[k]).map((k) => `${k}="${attrEscape(attrs[k])}"`),
+    ];
+    return htmlAttrs.length ? `<span ${htmlAttrs.join(" ")}>${inner}</span>` : inner;
+  });
+}
+
 export function renderGhostMarkdown(markdown: string, options: GhostRenderOptions = {}): string {
   const rootDir = options.rootDir ?? PROJECT_ROOT;
   const baseDir = options.baseDir ?? rootDir;
@@ -971,7 +995,8 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
 
   const renderedNodes = renderNodes(nodes, baseDir);
   const titled = mode === "ghost" && !options.keepTitleH1 ? stripLeadingTitleH1(renderedNodes) : renderedNodes;
-  const renderedBody = rewriteHeadingAttributes(titled, mode, { termBase });
+  // Spans first: in `## My [word]{.x}` the braces belong to the span, not the heading.
+  const renderedBody = rewriteHeadingAttributes(rewriteSpans(titled, mode, stage), mode, { termBase });
   const withDisclosures = options.disclosure
     ? injectDisclosureBlock(renderedBody, options.disclosure, mode)
     : options.aiMetadata
