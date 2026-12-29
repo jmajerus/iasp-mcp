@@ -522,6 +522,11 @@ describe("draft and final content in the Ghost and clean Markdown exporters", ()
     expect(md("::: {#notes.draft .example}\nKept.\n:::")).toContain("Kept.");
   });
 
+  it("leaves out a draft block after a code fence that never closes", () => {
+    // Pandoc reads such a fence as text and the block after it as a div; CommonMark would call it all code.
+    expect(md("```\ncode\n\n::: {.draft}\nSECRET\n:::\n\nAfter.")).toBe("```\ncode\n\nAfter.");
+  });
+
   it("nests fences of more than three colons", () => {
     const rendered = ghost(":::: {.sidebar}\nOne.\n\n::: {.note}\nTwo.\n:::\n\nThree.\n::::\n\nFour.");
     expect(rendered.replace(/<div[^>]*>(?:[^<]+<\/div>)?|<span[^>]*><\/span>/g, "").replace(/\s+/g, " ").trim()).toBe(
