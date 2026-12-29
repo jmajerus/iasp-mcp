@@ -297,7 +297,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
   const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
   const details = ghostPostDetails(rawMarkdown, options);
-  const firstPerson = firstPersonWarning(rawMarkdown, options);
+  const firstPerson = firstPersonWarning(rawMarkdown, { ...options, title: details.title, excerpt: details.excerpt });
 
   const { api, failure } = ghostAdminApi(config, doFetch);
 

@@ -116,6 +116,21 @@ describe("publish_to_ghost: what the draft's reader should know", () => {
     expect(firstPerson(await warningsFor(ARTICLE))).toEqual([]);
   });
 
+  it("reads the title and excerpt the draft was saved with", async () => {
+    const front = "---\ntitle: T\nsummary: My summary.\n---\n\nPlain.\n";
+    expect(firstPerson(await warningsFor(front))[0]).toMatch(/^First person in 1 sentence\..* Excerpt: "My summary\."$/);
+    expect(firstPerson(await warningsFor(front, { excerpt: "A summary." }))).toEqual([]);
+    expect(firstPerson(await warningsFor(front, { title: "What I Saw", excerpt: "A summary." }))[0]).toMatch(/ Title: "What I Saw"$/);
+    const credit = { provenance: { collaboration: "human", contributors: [] } };
+    expect(firstPerson(await warningsFor(front, { credit }))).toEqual([]);
+  });
+
+  it("lists words once when the title or excerpt repeats the article", async () => {
+    const found = firstPerson(await warningsFor("# What I Saw {.x}\n\nI was there. It rained.\n", { title: "What I Saw", excerpt: "I was there." }));
+    expect(found[0]).toMatch(/^First person in 2 sentences\..* Title, line 1: "What I Saw" Excerpt, line 3: "I was there\."$/);
+    expect(firstPerson(await warningsFor("# What I Saw\n\nPlain.\n"))[0]).toMatch(/ Title, line 1: "What I Saw"$/);
+  });
+
   it("goes by the caller's credit when there is one, as the credit line does", async () => {
     const doc = (mode: string) => `---\ntitle: T\nprovenance:\n  collaboration: ${mode}\n---\n\nI think so.\n`;
     const credit = (collaboration: string) => ({ credit: { provenance: { collaboration, contributors: [] } } });

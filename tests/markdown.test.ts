@@ -206,10 +206,30 @@ describe("first-person check", () => {
     ].join("\n");
     const result = validateMarkdown(db, { markdown });
     const issues = result.issues.filter((i) => i.code === "first-person");
-    expect(issues.map((i) => i.line)).toEqual([5, 9]);
-    expect(issues[0].message).toContain("I suspect, though Winnicott did not say so, that my example");
+    expect(issues.map((i) => i.line)).toEqual([2, 5, 9]);
+    expect(issues[1].message).toContain("I suspect, though Winnicott did not say so, that my example");
     expect(issues.every((i) => i.severity === "warning")).toBe(true);
     expect(result.valid).toBe(true);
+  });
+
+  it("reads the front matter readers see, and names the field", () => {
+    const db = openDb(":memory:");
+    const issues = (front: string) =>
+      validateMarkdown(db, { markdown: `---\n${front}\n---\n\nPlain.\n` }).issues.filter((i) => i.code === "first-person");
+    const found = issues('title: Why My Phone Owns Me\nauthor: I. Me\nsummary: >-\n  It is late.\n  I think so.\ndescription: He said, "I know."');
+    expect(found.map((i) => i.line)).toEqual([2, 4]);
+    expect(found[0].message).toBe('Line 2 (title) speaks in the first person: "Why My Phone Owns Me"');
+    expect(found[1].message).toBe('Line 4 (summary) speaks in the first person: "I think so."');
+    expect(issues("title: 1984\nsubtitle: World War I\nexcerpt: [I, me]")).toEqual([]);
+    expect(issues("title: What I Saw\nprovenance:\n  collaboration: human")).toEqual([]);
+  });
+
+  it("reads a capitalized word in a heading as a word, and in a sentence as a name", () => {
+    expect(found("## What My Father Knew")).toHaveLength(1);
+    expect(found("## After My Lai")).toEqual([]);
+    expect(found("## The Me Too Movement")).toEqual([]);
+    expect(found("They called it the Me Generation.")).toEqual([]);
+    expect(found("## A Heading\nThey called it the Me Generation.")).toEqual([]);
   });
 
   it("leaves out what a build stage hides, and keeps the line numbers", () => {
