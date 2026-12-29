@@ -226,6 +226,7 @@ describe("first-person check", () => {
 
   it("reads a capitalized word in a heading as a word, and in a sentence as a name", () => {
     expect(found("## What My Father Knew")).toHaveLength(1);
+    expect(found("  ## Why My Phone Owns Me")).toHaveLength(1);
     expect(found("## After My Lai")).toEqual([]);
     expect(found("## The Me Too Movement")).toEqual([]);
     expect(found("They called it the Me Generation.")).toEqual([]);

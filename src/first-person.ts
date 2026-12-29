@@ -107,7 +107,8 @@ function sentencesIn(source: string, masked: string, line: number, isTitle = fal
     const after = masked.slice(m.index + m[0].length);
     if (m[0] === "I" && notPronoun(before, after)) continue;
     // "My Lai", and names such as "the Me Generation": a capital in mid-sentence is part of a name, except in a title.
-    const named = /[\p{L}\p{N},;]\s+$/u.test(before) && !starts.includes(m.index) && !(isTitle || /(?:^|\n)#{1,6}\s[^\n]*$/.test(before));
+    // (Pandoc needs a heading's # at the start of the line; Ghost allows three spaces before it.)
+    const named = /[\p{L}\p{N},;]\s+$/u.test(before) && !starts.includes(m.index) && !(isTitle || /(?:^|\n) {0,3}#{1,6}\s[^\n]*$/.test(before));
     if (/^M/.test(m[0]) && (/^\s+(?:Lai|Too)\b/.test(after) || named)) continue;
     const at = starts.findLastIndex((s) => s <= m.index);
     if (found.has(at)) continue;
@@ -211,16 +212,17 @@ export function firstPersonIssues(markdown: string): ValidationIssue[] {
 /**
  * One warning that lists every first-person sentence a saved draft shows, for the agent that saved it to pass on. A
  * caller's `credit` replaces the front matter's provenance, as it does in the render. `title` and `excerpt` are the
- * ones the draft was saved with, wherever they came from.
+ * ones the draft is saved with, wherever they came from; `keptExcerpt` is one written in Ghost that the save leaves alone.
  */
 export function firstPersonWarning(
   markdown: string,
-  options: { stage?: Stage; credit?: DocumentCredit; title?: string; excerpt?: string } = {},
+  options: { stage?: Stage; credit?: DocumentCredit; title?: string; excerpt?: string; keptExcerpt?: string | null } = {},
 ): string | null {
   if (humanOnly(options.credit ? options.credit.provenance : readFrontMatter(markdown).data.provenance)) return null;
   const found = [
     ...inField("title", options.title ?? "").map((s) => ({ ...s, place: "title" })),
     ...inField("excerpt", options.excerpt ?? "").map((s) => ({ ...s, place: "excerpt" })),
+    ...inField("excerpt", options.keptExcerpt ?? "").map((s) => ({ ...s, place: "excerpt already in Ghost" })),
     ...findFirstPerson(markdown, options.stage ?? "final").map((s) => ({ ...s, place: `line ${s.line}` })),
   ];
   if (!found.length) return null;

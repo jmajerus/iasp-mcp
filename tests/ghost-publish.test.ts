@@ -125,6 +125,14 @@ describe("publish_to_ghost: what the draft's reader should know", () => {
     expect(firstPerson(await warningsFor(front, { credit }))).toEqual([]);
   });
 
+  it("reads the excerpt already in Ghost when the save keeps it", async () => {
+    const existing = { id: "p9", slug: "t", title: "T", status: "draft", updated_at: "2026-12-01T00:00:00.000Z", custom_excerpt: "I wrote this." };
+    const save = async (more: { excerpt?: string } = {}) =>
+      firstPerson(await warningsFor("# T\n\nPlain.\n", { fetchImpl: stubGhost(existing).fetchImpl, postId: "p9", ...more }));
+    expect((await save())[0]).toMatch(/ Excerpt already in Ghost: "I wrote this\."$/);
+    expect(await save({ excerpt: "A summary." })).toEqual([]);
+  });
+
   it("lists words once when the title or excerpt repeats the article", async () => {
     const found = firstPerson(await warningsFor("# What I Saw {.x}\n\nI was there. It rained.\n", { title: "What I Saw", excerpt: "I was there." }));
     expect(found[0]).toMatch(/^First person in 2 sentences\..* Title, line 1: "What I Saw" Excerpt, line 3: "I was there\."$/);
