@@ -68,6 +68,8 @@ function rewriteProse(text: string, render: (inner: string, attributes: SpanAttr
 /** Replace every bracketed span outside code, math and raw HTML with what `render` returns; inner spans come first. */
 export function rewriteBracketedSpans(body: string, render: (inner: string, attributes: SpanAttributes) => string): string {
   return markdownChunks(body.split("\n"))
-    .map(({ kind, lines }) => (kind === "prose" ? rewriteProse(lines.join("\n"), render) : lines.join("\n")))
+    .flatMap(({ kind, lines, blocks }) =>
+      kind === "prose" ? blocks.map((block) => rewriteProse(block.join("\n"), render)) : [lines.join("\n")],
+    )
     .join("\n");
 }

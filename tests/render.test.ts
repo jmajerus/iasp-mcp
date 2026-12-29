@@ -514,6 +514,14 @@ describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
     expect(md("<table><tr><td>\n[a]{.x}\n</td></tr></table>")).toBe("<table><tr><td>\na\n</td></tr></table>");
   });
 
+  it("ends inline markup where Pandoc starts a new block", () => {
+    expect(md("- a ` b\n- [c]{.x} ` d")).toBe("- a ` b\n- c ` d");
+    // In a paragraph, Pandoc reads these as wrapped text.
+    expect(md("Text [one\n- two]{.x}")).toBe("Text one\n- two");
+    expect(md("Text [one\n# two]{.x}")).toBe("Text one\n# two");
+    expect(md("- by [J.\nA. Smith]{.x}")).toBe("- by J.\nA. Smith");
+  });
+
   it("keeps an HTML attribute that is empty on purpose", () => {
     expect(ghost('[a]{lang="" title="" by=""}')).toBe('<span title="" lang="">a</span>');
   });
@@ -542,6 +550,12 @@ describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
       ">     [a]{.x}",
       "> Text.\n>\n>     [a]{.x}",
       "> [a\n>\n> b]{.x}",
+      "- [one\n- two]{.x}",
+      "- [one\n  1. two]{.x}",
+      "## [one\ntwo]{.x}",
+      "[one\n---\ntwo]{.x}",
+      "> - [one\n> - two]{.x}",
+      "[^1]: [one\n[^2]: two]{.x}",
       "$\\sqrt[3]{.x}$ and \\sqrt[3]{.x}",
       "\\[a\\]{.x}",
       "[a]{b} and [a]{.5} and [a] {.x}",

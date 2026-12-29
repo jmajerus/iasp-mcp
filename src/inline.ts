@@ -9,6 +9,8 @@ export interface MarkdownChunk {
   /** 0-based index of the first line. */
   start: number;
   lines: string[];
+  /** The same lines, divided where Pandoc starts a new block without a blank line; inline markup ends there. */
+  blocks: string[][];
 }
 
 const CODE_FENCE_RE = /^(?:\s*>)*\s*(`{3,}|~{3,})/;
@@ -18,17 +20,33 @@ const CONTAINER_RE = /^\s*(?:[-*+]|\(?(?:\d+|[A-Za-z]|#)[.)]|\[\^[^\]\s]+\]:)\s/
 
 const QUOTE_PREFIX_RE = /^(?:\s{0,3}>[ \t]?)+/;
 
+/** A list item or footnote as Pandoc tells one from wrapped text, inside a list or footnote: "A. Smith" is not one. */
+const ROMAN = "(?=[ivxlcdm])m*(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})";
+const ITEM = `(?:[-*+]|\\(?(?:\\d+|#|@[A-Za-z0-9_-]*|[abe-hjkn-uwyz]|${ROMAN})[.)]|\\(?[A-Z]\\)|[A-Z]\\.(?=\\s\\s)|\\[\\^[^\\]\\s]+\\]:)(?:\\s+|$)`;
+const ITEM_RE = new RegExp(`^\\s*${ITEM}`);
+const HEADING_RE = new RegExp(`^(?:\\s*(?:${ITEM})+)?#+\\s`);
+const LONE_TAG_RE = /^\s*<\/?[A-Za-z][^<>]*>\s*$/;
+/** After a one-line paragraph: the underline that makes it a heading, or the definition that makes it a term. */
+const AFTER_ONE_LINE_RE = /^\s*(?:=+|-+)\s*$|^\s{0,3}[:~]\s/;
+
 /**
  * Split Markdown lines into prose and what inline markup never applies to. Text inside other raw HTML, such as a
  * `<div>` or a table cell, is prose: Pandoc reads Markdown there.
  */
 export function markdownChunks(lines: string[]): MarkdownChunk[] {
   const chunks: MarkdownChunk[] = [];
-  const add = (kind: MarkdownChunk["kind"], index: number) => {
+  const add = (kind: MarkdownChunk["kind"], index: number, startsBlock = false) => {
     const last = chunks[chunks.length - 1];
-    if (last?.kind === kind) last.lines.push(lines[index]);
-    else chunks.push({ kind, start: index, lines: [lines[index]] });
+    if (last?.kind !== kind) {
+      chunks.push({ kind, start: index, lines: [lines[index]], blocks: [[lines[index]]] });
+      return;
+    }
+    last.lines.push(lines[index]);
+    if (startsBlock) last.blocks.push([lines[index]]);
+    else last.blocks[last.blocks.length - 1].push(lines[index]);
   };
+  /** The current block: its quote depth, whether a list item can end it, and whether its one line is all of it. */
+  let block = { depth: 0, inContainer: false, complete: false };
   /** By block-quote depth: whether indented lines continue a list item or footnote there. */
   const inContainer: boolean[] = [];
   let previousBlank = true;
@@ -73,7 +91,17 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     if (CONTAINER_RE.test(content)) inContainer[depth] = true;
     else if (afterBlank && !/^(?: {2,}|\t)/.test(content)) inContainer[depth] = false;
     const indentedCode = /^(?: {4}|\t)/.test(content) && !inContainer[depth] && (afterBlank || chunks[chunks.length - 1]?.kind === "verbatim");
-    add(indentedCode || raw ? "verbatim" : "prose", i++);
+    const last = chunks[chunks.length - 1];
+    const startsBlock =
+      last?.kind !== "prose" ||
+      block.complete ||
+      (block.inContainer && block.depth === depth && ITEM_RE.test(content)) ||
+      (last.blocks[last.blocks.length - 1].length === 1 && AFTER_ONE_LINE_RE.test(content));
+    if (startsBlock) {
+      const heading = HEADING_RE.test(inContainer[depth] ? content.trimStart() : content);
+      block = { depth, inContainer: inContainer[depth] ?? false, complete: heading || LONE_TAG_RE.test(content) };
+    } else block.complete = false;
+    add(indentedCode || raw ? "verbatim" : "prose", i++, startsBlock);
   }
   return chunks;
 }
