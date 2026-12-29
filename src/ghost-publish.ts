@@ -297,7 +297,6 @@ export async function publishToGhost(options: PublishToGhostOptions) {
   // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
   const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
   const details = ghostPostDetails(rawMarkdown, options);
-  const firstPerson = firstPersonWarning(rawMarkdown, options);
 
   const { api, failure } = ghostAdminApi(config, doFetch);
 
@@ -337,6 +336,12 @@ export async function publishToGhost(options: PublishToGhostOptions) {
         `then call again: the unpublished draft is revised, keeping its URL, for the person to review and publish.`,
     );
   }
+  const firstPerson = firstPersonWarning(rawMarkdown, {
+    ...options,
+    title: details.title,
+    excerpt: details.excerpt,
+    keptExcerpt: details.excerpt ? null : existing?.custom_excerpt,
+  });
   // The render's classes need the site stylesheet; without it the draft is unstyled, not unsaved.
   const stylesheet = await checkGhostStylesheet(config, doFetch);
 

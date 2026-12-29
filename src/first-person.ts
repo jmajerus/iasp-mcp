@@ -99,15 +99,17 @@ function excerptAround(before: string, after: string): string {
   return after.length <= room ? head + after.trimEnd() : `${head}${after.slice(0, room).replace(/\s\S*$/, "")}…`;
 }
 
-function sentencesIn(source: string, masked: string, line: number): FirstPersonSentence[] {
+function sentencesIn(source: string, masked: string, line: number, isTitle = false): FirstPersonSentence[] {
   const starts = [0, ...[...source.matchAll(SENTENCE_END_RE)].map((m) => m.index + m[0].length)];
   const found = new Map<number, FirstPersonSentence>();
   for (const m of masked.matchAll(WORD_RE)) {
     const before = masked.slice(0, m.index);
     const after = masked.slice(m.index + m[0].length);
     if (m[0] === "I" && notPronoun(before, after)) continue;
-    // "My Lai", and names such as "the Me Too movement": a capital in mid-sentence is part of a name.
-    if (/^M/.test(m[0]) && (/^\s+Lai\b/.test(after) || (/[\p{L}\p{N},;]\s+$/u.test(before) && !starts.includes(m.index)))) continue;
+    // "My Lai", and names such as "the Me Generation": a capital in mid-sentence is part of a name, except in a title.
+    // (Pandoc needs a heading's # at the start of the line; Ghost allows three spaces before it.)
+    const named = /[\p{L}\p{N},;]\s+$/u.test(before) && !starts.includes(m.index) && !(isTitle || /(?:^|\n) {0,3}#{1,6}\s[^\n]*$/.test(before));
+    if (/^M/.test(m[0]) && (/^\s+(?:Lai|Too)\b/.test(after) || named)) continue;
     const at = starts.findLastIndex((s) => s <= m.index);
     if (found.has(at)) continue;
     const clean = (from: number, to: number) => source.slice(from, to).replace(/\s+/g, " ");
@@ -178,17 +180,30 @@ export function findFirstPerson(markdown: string, stage?: Stage): FirstPersonSen
   });
 }
 
+/** Front matter that readers see around the article: its title, and the summary shown in lists, search results and shares. */
+const SHOWN_FIELDS = ["title", "subtitle", "summary", "description", "excerpt"];
+
+/** The first-person sentences of a title or summary, which is text outside the article's body. */
+const inField = (name: string, text: string) => sentencesIn(text, maskParagraph(text, false), 1, /title$/.test(name));
+
 /** Whether a provenance record says only people wrote the document, so nobody else's "I" can be in it. */
 const humanOnly = (provenance: unknown) => (provenance as { collaboration?: unknown } | null | undefined)?.collaboration === "human";
 
-/** One warning per first-person sentence, unless the document's provenance says only people wrote it. */
+/** One warning per first-person sentence in the front matter readers see and in the body, unless the document's provenance says only people wrote it. */
 export function firstPersonIssues(markdown: string): ValidationIssue[] {
-  if (humanOnly(readFrontMatter(markdown).data.provenance)) return [];
-  return findFirstPerson(markdown).map(({ line, excerpt }) => ({
+  const { data, keyLines } = readFrontMatter(markdown);
+  if (humanOnly(data.provenance)) return [];
+  const fields = SHOWN_FIELDS.flatMap((name) => {
+    const text = data[name];
+    if (typeof text !== "string") return [];
+    return inField(name, text).map(({ excerpt }) => ({ line: keyLines[name], where: ` (${name})`, excerpt }));
+  });
+  const body = findFirstPerson(markdown).map(({ line, excerpt }) => ({ line, where: "", excerpt }));
+  return [...fields, ...body].map(({ line, where, excerpt }) => ({
     severity: "warning",
     code: "first-person",
     line,
-    message: `Line ${line} speaks in the first person: "${excerpt}"`,
+    message: `Line ${line}${where} speaks in the first person: "${excerpt}"`,
     suggestion:
       "Under a person's byline this means that person. Keep it only if it's their thought and they have approved the wording; otherwise give the inference with its evidence, or leave it out.",
   }));
@@ -196,15 +211,34 @@ export function firstPersonIssues(markdown: string): ValidationIssue[] {
 
 /**
  * One warning that lists every first-person sentence a saved draft shows, for the agent that saved it to pass on. A
- * caller's `credit` replaces the front matter's provenance, as it does in the render.
+ * caller's `credit` replaces the front matter's provenance, as it does in the render. `title` and `excerpt` are the
+ * ones the draft is saved with, wherever they came from; `keptExcerpt` is one written in Ghost that the save leaves alone.
  */
-export function firstPersonWarning(markdown: string, options: { stage?: Stage; credit?: DocumentCredit } = {}): string | null {
+export function firstPersonWarning(
+  markdown: string,
+  options: { stage?: Stage; credit?: DocumentCredit; title?: string; excerpt?: string; keptExcerpt?: string | null } = {},
+): string | null {
   if (humanOnly(options.credit ? options.credit.provenance : readFrontMatter(markdown).data.provenance)) return null;
-  const found = findFirstPerson(markdown, options.stage ?? "final");
+  const found = [
+    ...inField("title", options.title ?? "").map((s) => ({ ...s, place: "title" })),
+    ...inField("excerpt", options.excerpt ?? "").map((s) => ({ ...s, place: "excerpt" })),
+    ...inField("excerpt", options.keptExcerpt ?? "").map((s) => ({ ...s, place: "excerpt already in Ghost" })),
+    ...findFirstPerson(markdown, options.stage ?? "final").map((s) => ({ ...s, place: `line ${s.line}` })),
+  ];
   if (!found.length) return null;
-  const listed = found.map(({ line, excerpt }) => `Line ${line}: "${excerpt}"`).join(" ");
+  // A title is often the article's first heading too, and an excerpt one of its sentences: list those words once.
+  const places = new Map<string, { at: string[]; excerpt: string }>();
+  for (const { sentence, excerpt, place } of found) {
+    const words = sentence.replace(/^#{1,6}\s+/, "").replace(/[\s#]*(?:\{[^{}]*\})?$/, "");
+    const same = places.get(words);
+    if (same) same.at.push(place);
+    else places.set(words, { at: [place], excerpt });
+  }
+  const listed = [...places.values()]
+    .map(({ at, excerpt }) => `${at.join(", ").replace(/^./, (c) => c.toUpperCase())}: "${excerpt}"`)
+    .join(" ");
   return (
-    `First person in ${found.length} sentence${found.length === 1 ? "" : "s"}. Under a person's byline "I" means that person. ` +
+    `First person in ${places.size} sentence${places.size === 1 ? "" : "s"}. Under a person's byline "I" means that person. ` +
     `If a sentence is your own inference, reword it without "I" and save again. Show the person the rest and ask whether each says what they think. ${listed}`
   );
 }
