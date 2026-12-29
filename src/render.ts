@@ -340,6 +340,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
     };
 
     for (const format of formats) {
+      const renderWarnings: string[] = [];
+      const onWarning = (message: string) => renderWarnings.push(message);
       if (format === "md") {
         const cited = resolveCitations(
           renderCleanMarkdown(rawMarkdown, {
@@ -349,6 +351,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
             disclosure: disclosureBlock,
             provenanceManifest,
             termBase: terminologyPublicBase(env) ?? null,
+            onWarning,
           }),
           citeOptions,
         );
@@ -359,7 +362,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
           format: "md",
           ...located(outPath),
           bytes: Buffer.byteLength(mdContent, "utf8"),
-          warnings: renamed ? [renamed, ...cited.warnings] : cited.warnings,
+          warnings: [...(renamed ? [renamed] : []), ...renderWarnings, ...cited.warnings],
           ...(options.returnContent ? { content: mdContent } : {}),
         });
         continue;
@@ -375,6 +378,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
             provenanceManifest,
             keepTitleH1: options.keepTitleH1,
             termBase: terminologyPublicBase(env) ?? null,
+            onWarning,
           }),
           citeOptions,
         );
@@ -385,7 +389,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
           format: "ghost",
           ...located(outPath),
           bytes: Buffer.byteLength(ghostContent, "utf8"),
-          warnings: renamed ? [renamed, ...cited.warnings] : cited.warnings,
+          warnings: [...(renamed ? [renamed] : []), ...renderWarnings, ...cited.warnings],
           ...(options.returnContent ? { content: ghostContent } : {}),
         });
         continue;

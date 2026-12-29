@@ -24,6 +24,7 @@ import {
   SIDEBAR_GHOST_STYLE,
 } from "./rendering-profile.js";
 import { GHOST_DECLARATIONS, ghostStyleKey, inlineStyle } from "./ghost-stylesheet.js";
+import { fencedCodeLines } from "./inline.js";
 import { rewriteBracketedSpans } from "./spans.js";
 
 /**
@@ -35,9 +36,10 @@ import { rewriteBracketedSpans } from "./spans.js";
  */
 
 const WORKS_CITED_HEADING_RE = /^\s*##+\s+(Works Cited|References|Bibliography)\b/i;
-const FENCE_CLOSER_RE = /^:::\s*$/;
-const SINGLE_LINE_FENCE_RE = /^(:::\s*\{[^}]+\})\s+(.*?)\s*:::$/;
-const INLINE_CONTENT_FENCE_RE = /^(:::\s*\{[^}]+\})\s+(.+?)\s*$/;
+// Three colons or more, as in Pandoc; a closer needn't be as long as its opener.
+const FENCE_CLOSER_RE = /^:{3,}\s*$/;
+const SINGLE_LINE_FENCE_RE = /^(:{3,}\s*\{[^}]+\})\s+(.*?)\s*:{3,}$/;
+const INLINE_CONTENT_FENCE_RE = /^(:{3,}\s*\{[^}]+\})\s+(.+?)\s*$/;
 /** Tags that open a CommonMark HTML block (types 1 and 6); any other leading tag, such as `<em>`, is inline. */
 const HTML_BLOCK_TAGS =
   "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|pre|script|search|section|style|summary|table|tbody|td|textarea|tfoot|th|thead|title|tr|track|ul";
@@ -63,6 +65,8 @@ export interface TextLineNode {
   kind: "text";
   text: string;
   line: number;
+  /** In a fenced code block, or one of its fences. */
+  code?: true;
 }
 
 export interface FenceAstNode {
@@ -87,7 +91,7 @@ export function parseFenceHeader(line: string): {
 } | null {
   const stripped = line.trim();
   if (!stripped.startsWith(":::")) return null;
-  const rest = stripped.slice(3).trim();
+  const rest = stripped.replace(/^:+/, "").trim();
   if (!rest) return null; // closer
 
   const classes: string[] = [];
@@ -143,13 +147,37 @@ export function parseFenceHeader(line: string): {
   };
 }
 
+/** Whether a closing `:::` is left for a fence opened on line `start`, once the fences after it have theirs. */
+function hasCloser(lines: string[], isCode: boolean[], start: number): boolean {
+  let depth = 1;
+  for (let j = start + 1; j < lines.length; j++) {
+    if (isCode[j]) continue;
+    const stripped = lines[j].trim();
+    if (FENCE_CLOSER_RE.test(stripped)) {
+      if (--depth === 0) return true;
+    } else if (!SINGLE_LINE_FENCE_RE.exec(stripped)?.[2] && parseFenceHeader(stripped)) depth++;
+  }
+  return false;
+}
+
+/**
+ * Give fences that share a line with their content lines of their own. `::: {.class} :::` opens a block, as in Pandoc,
+ * when a closing `:::` follows for it; otherwise it is an empty block.
+ */
 export function normalizeFenceLines(lines: string[]): string[] {
   const result: string[] = [];
-  for (const line of lines) {
+  const isCode = fencedCodeLines(lines);
+  for (const [i, line] of lines.entries()) {
+    if (isCode[i]) {
+      result.push(line);
+      continue;
+    }
     const stripped = line.trim();
     const mSingle = SINGLE_LINE_FENCE_RE.exec(stripped);
-    if (mSingle && mSingle[2].trim()) {
-      result.push(mSingle[1], mSingle[2].trim(), ":::");
+    if (mSingle) {
+      const content = mSingle[2].trim();
+      if (content) result.push(mSingle[1], content, ":::");
+      else result.push(mSingle[1], ...(hasCloser(lines, isCode, i) ? [] : [":::"]));
       continue;
     }
     const mInline = INLINE_CONTENT_FENCE_RE.exec(stripped);
@@ -194,7 +222,7 @@ export function extractFrontmatter(text: string): { frontmatter: Record<string, 
   return { frontmatter, bodyStartLine: 1, bodyLines: lines };
 }
 
-export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset = 1): {
+export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset = 1, isCode = fencedCodeLines(lines)): {
   nodes: AstNode[];
   nextIndex: number;
   closed: boolean;
@@ -203,20 +231,18 @@ export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset 
   const nodes: AstNode[] = [];
   const extraClosers: number[] = [];
   let i = startIndex;
-  let inCodeBlock = false;
 
   while (i < lines.length) {
     const line = lines[i];
     const stripped = line.trim();
 
-    if (/^(`{3,}|~{3,})/.test(stripped)) {
-      inCodeBlock = !inCodeBlock;
-      nodes.push({ kind: "text", text: line, line: lineOffset + i });
+    if (isCode[i]) {
+      nodes.push({ kind: "text", text: line, line: lineOffset + i, code: true });
       i++;
       continue;
     }
 
-    if (!inCodeBlock && FENCE_CLOSER_RE.test(stripped)) {
+    if (FENCE_CLOSER_RE.test(stripped)) {
       if (startIndex > 0) {
         return { nodes, nextIndex: i + 1, closed: true, extraClosers };
       }
@@ -226,26 +252,24 @@ export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset 
       continue;
     }
 
-    if (!inCodeBlock) {
-      const header = parseFenceHeader(line);
-      if (header) {
-        const openLine = lineOffset + i;
-        const inner = parseMarkdownFences(lines, i + 1, lineOffset);
-        extraClosers.push(...inner.extraClosers);
-        nodes.push({
-          kind: "fence",
-          classes: header.classes,
-          attrs: header.attrs,
-          ...(header.id ? { id: header.id } : {}),
-          shorthand: header.shorthand,
-          startLine: openLine,
-          endLine: lineOffset + inner.nextIndex - 1,
-          ...(inner.closed ? {} : { unclosed: true }),
-          children: inner.nodes,
-        });
-        i = inner.nextIndex;
-        continue;
-      }
+    const header = parseFenceHeader(line);
+    if (header) {
+      const openLine = lineOffset + i;
+      const inner = parseMarkdownFences(lines, i + 1, lineOffset, isCode);
+      extraClosers.push(...inner.extraClosers);
+      nodes.push({
+        kind: "fence",
+        classes: header.classes,
+        attrs: header.attrs,
+        ...(header.id ? { id: header.id } : {}),
+        shorthand: header.shorthand,
+        startLine: openLine,
+        endLine: lineOffset + inner.nextIndex - 1,
+        ...(inner.closed ? {} : { unclosed: true }),
+        children: inner.nodes,
+      });
+      i = inner.nextIndex;
+      continue;
     }
 
     nodes.push({ kind: "text", text: line, line: lineOffset + i });
@@ -674,6 +698,8 @@ export interface GhostRenderOptions {
   keepTitleH1?: boolean;
   /** Public term-page base for the data-concept-terms of external (non-IASP) concepts; null for none. Omitted, TERMINOLOGY_PUBLIC_URL from process.env. */
   termBase?: string | null;
+  /** Told what a person should know about the result, such as text left out by a block that never closes. */
+  onWarning?: (message: string) => void;
 }
 
 /** Remove a level-1 ATX heading when it is the first content line (blank lines and HTML comments may precede it). */
@@ -716,19 +742,13 @@ const HEADING_ATTRS_RE = /^(#{1,6})[ \t]+(.*?)[ \t]*\{([^{}]*)\}[ \t]*$/;
 export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", extras: BlockProvenanceExtras = {}): string {
   const out: string[] = [];
   const used = new Map<string, number>();
-  let fence: string | null = null;
-  for (const line of body.split("\n")) {
-    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (fenceMatch) {
-      if (!fence) fence = fenceMatch[1][0];
-      else if (fenceMatch[1][0] === fence) fence = null;
-      out.push(line);
-      continue;
-    }
-    const m = fence ? null : HEADING_ATTRS_RE.exec(line);
+  const lines = body.split("\n");
+  const isCode = fencedCodeLines(lines);
+  for (const [i, line] of lines.entries()) {
+    const m = isCode[i] ? null : HEADING_ATTRS_RE.exec(line);
     if (!m) {
       // A plain heading still takes its auto id, as Pandoc numbers repeats across all headings.
-      const plain = fence ? null : /^#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      const plain = isCode[i] ? null : /^#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
       if (plain) {
         const base = pandocAutoId(plain[1]);
         used.set(base, (used.get(base) ?? 0) + 1);
@@ -765,6 +785,11 @@ export function rewriteHeadingAttributes(body: string, mode: "ghost" | "md", ext
 /** Attributes HTML itself defines, which a Ghost span keeps. Others are dropped, as they are from blocks and headings. */
 const SPAN_HTML_ATTRIBUTES = ["title", "lang", "dir", "style"];
 
+/** Whether a build at `stage` shows an element with these classes. One that names both stages is in neither. */
+function inStage(classes: string[], stage: "final" | "draft"): boolean {
+  return !classes.some((c) => c.toLowerCase() === (stage === "draft" ? "final" : "draft"));
+}
+
 /**
  * Bracketed spans (`[text]{.class key="value"}`): their text in `md`; in Ghost a `<span>` with the id, classes and HTML
  * attributes, or just the text when there are none. A `.draft` or `.final` span outside its stage is left out, as
@@ -772,8 +797,7 @@ const SPAN_HTML_ATTRIBUTES = ["title", "lang", "dir", "style"];
  */
 export function rewriteSpans(body: string, mode: "ghost" | "md", stage: "final" | "draft" = "final"): string {
   return rewriteBracketedSpans(body, (inner, { id, classes, attrs }) => {
-    // As for blocks: one that names both stages is in neither.
-    if (classes.some((c) => c.toLowerCase() === (stage === "draft" ? "final" : "draft"))) return "";
+    if (!inStage(classes, stage)) return "";
     if (mode === "md") return inner;
     const kept = classes.filter((c) => !["draft", "final"].includes(c.toLowerCase()));
     const htmlAttrs = [
@@ -851,6 +875,11 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     for (let idx = 0; idx < nodeList.length; idx++) {
       const node = nodeList[idx];
       if (node.kind === "text") {
+        const heading = node.code ? null : /^\s{0,3}#{1,6}\s.*(\{[^{}]*\})\s*$/.exec(node.text);
+        if (heading && !inStage(parseFenceHeader(`::: ${heading[1]}`)?.classes ?? [], stage)) {
+          pendingQuotes = [];
+          continue;
+        }
         const qm = parseQuoteMarkerComment(node.text);
         if (qm) {
           pendingQuotes.push(resolveQuoteMarker(qm));
@@ -907,9 +936,14 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   ): string => {
     const { classes, attrs } = fence;
 
-    // Stage filtering (.draft vs .final)
-    if (classes.includes("draft") && stage !== "draft") return "";
-    if (classes.includes("final") && stage === "draft") return "";
+    if (!inStage(classes, stage)) {
+      if (fence.unclosed) {
+        options.onWarning?.(
+          `A .${stage === "draft" ? "final" : "draft"} block has no closing ':::', so everything after it was left out.`,
+        );
+      }
+      return "";
+    }
 
     if (classes.includes("include")) {
       const transferred = classes.filter((c) => ["nobadge", "no-badge", "noglyph", "no-glyph"].includes(c));

@@ -97,6 +97,8 @@ Tag any fenced div, heading, or inline span with `.draft` or `.final`:
 
 - When `stage` is `"final"` (the default), `.draft` elements are omitted and `.final` elements are rendered.
 - When `stage` is `"draft"`, `.draft` elements are rendered and `.final` elements are omitted.
+- Leaving out a heading leaves the text under it. Mark that text too, or wrap the heading and its text in one block.
+- A `.draft` block that never closes hides everything after it in Ghost and clean Markdown, and the render returns a warning.
 
 ## Inline spans
 
