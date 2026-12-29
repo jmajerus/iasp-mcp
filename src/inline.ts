@@ -16,7 +16,12 @@ const RAW_BLOCK_RE = /^\s{0,3}<(pre|script|style|textarea)(?:\s|>|$)/i;
 /** A list item or footnote definition: indented lines after it continue it, and are not code. */
 const CONTAINER_RE = /^\s*(?:[-*+]|\(?(?:\d+|[A-Za-z]|#)[.)]|\[\^[^\]\s]+\]:)\s/;
 
-/** Split Markdown lines into prose and what inline markup never applies to. */
+const QUOTE_PREFIX_RE = /^(?:\s{0,3}>[ \t]?)+/;
+
+/**
+ * Split Markdown lines into prose and what inline markup never applies to. Text inside other raw HTML, such as a
+ * `<div>` or a table cell, is prose: Pandoc reads Markdown there.
+ */
 export function markdownChunks(lines: string[]): MarkdownChunk[] {
   const chunks: MarkdownChunk[] = [];
   const add = (kind: MarkdownChunk["kind"], index: number) => {
@@ -24,7 +29,9 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     if (last?.kind === kind) last.lines.push(lines[index]);
     else chunks.push({ kind, start: index, lines: [lines[index]] });
   };
-  let inContainer = false;
+  /** By block-quote depth: whether indented lines continue a list item or footnote there. */
+  const inContainer: boolean[] = [];
+  let previousBlank = true;
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
@@ -49,16 +56,23 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
         add("verbatim", i++);
         if (done) break;
       }
+      previousBlank = false;
       continue;
     }
-    if (!line.trim()) {
+    const prefix = QUOTE_PREFIX_RE.exec(line)?.[0] ?? "";
+    const content = line.slice(prefix.length);
+    const depth = prefix.replace(/[^>]/g, "").length;
+    if (!content.trim()) {
       add("verbatim", i++);
+      previousBlank = true;
       continue;
     }
-    const afterBlank = i === 0 || !lines[i - 1].trim();
-    if (CONTAINER_RE.test(line)) inContainer = true;
-    else if (afterBlank && !/^(?: {2,}|\t)/.test(line)) inContainer = false;
-    const indentedCode = /^(?: {4}|\t)/.test(line) && !inContainer && (afterBlank || chunks[chunks.length - 1]?.kind === "verbatim");
+    const afterBlank = previousBlank;
+    previousBlank = false;
+    inContainer.length = Math.min(inContainer.length, depth + 1);
+    if (CONTAINER_RE.test(content)) inContainer[depth] = true;
+    else if (afterBlank && !/^(?: {2,}|\t)/.test(content)) inContainer[depth] = false;
+    const indentedCode = /^(?: {4}|\t)/.test(content) && !inContainer[depth] && (afterBlank || chunks[chunks.length - 1]?.kind === "verbatim");
     add(indentedCode || raw ? "verbatim" : "prose", i++);
   }
   return chunks;

@@ -767,19 +767,19 @@ const SPAN_HTML_ATTRIBUTES = ["title", "lang", "dir", "style"];
 
 /**
  * Bracketed spans (`[text]{.class key="value"}`): their text in `md`; in Ghost a `<span>` with the id, classes and HTML
- * attributes, or just the text when there are none. A `.draft` or `.final` span outside its stage is left out, as in
- * the HTML render.
+ * attributes, or just the text when there are none. A `.draft` or `.final` span outside its stage is left out, as
+ * blocks are.
  */
 export function rewriteSpans(body: string, mode: "ghost" | "md", stage: "final" | "draft" = "final"): string {
   return rewriteBracketedSpans(body, (inner, { id, classes, attrs }) => {
-    const stageClass = classes.map((c) => c.toLowerCase()).find((c) => c === "draft" || c === "final");
-    if (stageClass && stageClass !== stage) return "";
+    // As for blocks: one that names both stages is in neither.
+    if (classes.some((c) => c.toLowerCase() === (stage === "draft" ? "final" : "draft"))) return "";
     if (mode === "md") return inner;
     const kept = classes.filter((c) => !["draft", "final"].includes(c.toLowerCase()));
     const htmlAttrs = [
       ...(id ? [`id="${attrEscape(id)}"`] : []),
       ...(kept.length ? [`class="${attrEscape(kept.join(" "))}"`] : []),
-      ...SPAN_HTML_ATTRIBUTES.filter((k) => attrs[k]).map((k) => `${k}="${attrEscape(attrs[k])}"`),
+      ...SPAN_HTML_ATTRIBUTES.filter((k) => k in attrs).map((k) => `${k}="${attrEscape(attrs[k])}"`),
     ];
     return htmlAttrs.length ? `<span ${htmlAttrs.join(" ")}>${inner}</span>` : inner;
   });

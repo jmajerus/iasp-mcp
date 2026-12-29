@@ -509,11 +509,29 @@ describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
     expect(ghost("## My [word]{by=x} {#here}")).toBe('## <span id="here"></span>My word');
   });
 
-  it("leaves out a span of the other build stage, as the HTML render does", () => {
+  it("reads spans inside raw HTML, as Pandoc does", () => {
+    expect(md("<div>\n[a]{.x}\n</div>")).toBe("<div>\na\n</div>");
+    expect(md("<table><tr><td>\n[a]{.x}\n</td></tr></table>")).toBe("<table><tr><td>\na\n</td></tr></table>");
+  });
+
+  it("keeps an HTML attribute that is empty on purpose", () => {
+    expect(ghost('[a]{lang="" title="" by=""}')).toBe('<span title="" lang="">a</span>');
+  });
+
+  it("reads block quotes by their own indentation", () => {
+    expect(md("> [a]{.x}\n>\n> - item\n>\n>     more [b]{.x}")).toBe("> a\n>\n> - item\n>\n>     more b");
+    expect(md("- item\n\n  > quoted\n\n    more [b]{.x}")).toBe("- item\n\n  > quoted\n\n    more b");
+  });
+
+  it("leaves out a span of the other build stage", () => {
     const source = "Kept[ draft words]{.draft}[ final words]{.final}.";
     expect(ghost(source)).toBe("Kept final words.");
     expect(ghost(source, "draft")).toBe("Kept draft words.");
     expect(md(source)).toBe("Kept final words.");
+    for (const both of ["A[ b]{.draft .final}.", "A[ b]{.final .draft}."]) {
+      expect(ghost(both)).toBe("A.");
+      expect(ghost(both, "draft")).toBe("A.");
+    }
   });
 
   it("leaves alone what Pandoc doesn't read as a span", () => {
@@ -521,6 +539,9 @@ describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
       "`[a]{.x}` and ``[b]` {.x}``",
       "```\n[a]{.x}\n```",
       "Text.\n\n    [a]{.x}",
+      ">     [a]{.x}",
+      "> Text.\n>\n>     [a]{.x}",
+      "> [a\n>\n> b]{.x}",
       "$\\sqrt[3]{.x}$ and \\sqrt[3]{.x}",
       "\\[a\\]{.x}",
       "[a]{b} and [a]{.5} and [a] {.x}",
