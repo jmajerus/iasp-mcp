@@ -14,6 +14,7 @@ import {
 } from "./ghost.js";
 import { Document as YamlDocument, isMap as isYamlMap } from "yaml";
 import { type AiPlacement, frontMatterBlock, frontMatterDocument, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
+import { firstPersonIssues } from "./first-person.js";
 import { ToolError, preferredClass, readClasses } from "./queries.js";
 import { parseQuoteMarkerComment, splitConceptList } from "./provenance.js";
 import {
@@ -55,6 +56,7 @@ export interface ValidationIssue {
     | "missing-include"
     | "unstyled-note-modifier"
     | "epigraph-blockquote"
+    | "first-person"
     | "quote-text-differs"
     | "quote-text-excerpt"
     | "quote-text-unchecked"
@@ -448,6 +450,7 @@ export function validateMarkdown(
   };
 
   walk(nodes, 0, null);
+  issues.push(...firstPersonIssues(text));
 
   const errorCount = issues.filter((i) => i.severity === "error").length;
   const warningCount = issues.filter((i) => i.severity === "warning").length;

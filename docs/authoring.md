@@ -98,6 +98,16 @@ Tag any fenced div, heading, or inline span with `.draft` or `.final`:
 - When `stage` is `"final"` (the default), `.draft` elements are omitted and `.final` elements are rendered.
 - When `stage` is `"draft"`, `.draft` elements are rendered and `.final` elements are omitted.
 
+## Inline spans
+
+Pandoc's bracketed spans (`[text]{.class key="value"}`) mark words inside a paragraph:
+
+| Format | What becomes of the span |
+|---|---|
+| HTML, EPUB | A `<span>` with everything it carries; attributes HTML doesn't define become `data-…` |
+| Ghost | A `<span>` with its id, classes, `title`, `lang`, `dir` and `style`. Other attributes are dropped, as they are from blocks, and a span with nothing left is just its text |
+| Clean Markdown (`md`) | Its text |
+
 ## Layout, badges, and tables
 
 - **Badges vs. glyphs**: Add `.badge` (or `data-marker="badge"`) to force a badge header, `.nobadge` (`.no-badge`) to suppress a badge, `.sidebar-glyph` to use the inline `🗒` glyph on a full-width sidebar, or `.glyph-top` on `sidebar-inline` to stack the glyph on its own line.

@@ -480,3 +480,91 @@ describe("epigraph and interlude in the Ghost exporter", () => {
     expect(clean(["::: {.interlude}", "A pause.", ":::"].join("\n"))).toContain("* * *\n\nA pause.\n\n* * *");
   });
 });
+
+describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
+  const ghost = (markdown: string, stage: "final" | "draft" = "final") =>
+    renderGhostMarkdown(markdown, { stage, termBase: null }).trim();
+  const md = (markdown: string) => renderCleanMarkdown(markdown, { termBase: null }).trim();
+
+  it("never prints a span's brackets and attributes", () => {
+    const source = 'A paragraph with [one marked sentence.]{voice="said" by="John Majerus"} The rest is unmarked.';
+    const expected = "A paragraph with one marked sentence. The rest is unmarked.";
+    expect(ghost(source)).toBe(expected);
+    expect(md(source)).toBe(expected);
+  });
+
+  it("keeps the id, classes and HTML attributes in Ghost, and only the text in clean Markdown", () => {
+    const source = "The [mot *juste*]{#mot .term lang=fr by='A \"B\"'} here.";
+    expect(ghost(source)).toBe('The <span id="mot" class="term" lang="fr">mot *juste*</span> here.');
+    expect(md(source)).toBe("The mot *juste* here.");
+  });
+
+  it("reads spans that nest, wrap a line, or sit in blocks, lists and headings", () => {
+    expect(ghost("[a [b]{.x} c]{.y}")).toBe('<span class="y">a <span class="x">b</span> c</span>');
+    expect(ghost("[one\ntwo]{.x} three")).toBe('<span class="x">one\ntwo</span> three');
+    expect(ghost("[see [@k, p. 3]]{.x}")).toBe('<span class="x">see [@k, p. 3]</span>');
+    expect(ghost("::: {.note}\nIn [a note]{by=x}.\n:::")).toContain("\nIn a note.\n");
+    expect(md("- item\n\n    more [text]{.x}")).toBe("- item\n\n    more text");
+    expect(md("## My [word]{.x}")).toBe("## My word");
+    expect(ghost("## My [word]{by=x} {#here}")).toBe('## <span id="here"></span>My word');
+  });
+
+  it("reads spans inside raw HTML, as Pandoc does", () => {
+    expect(md("<div>\n[a]{.x}\n</div>")).toBe("<div>\na\n</div>");
+    expect(md("<table><tr><td>\n[a]{.x}\n</td></tr></table>")).toBe("<table><tr><td>\na\n</td></tr></table>");
+  });
+
+  it("ends inline markup where Pandoc starts a new block", () => {
+    expect(md("- a ` b\n- [c]{.x} ` d")).toBe("- a ` b\n- c ` d");
+    // In a paragraph, Pandoc reads these as wrapped text.
+    expect(md("Text [one\n- two]{.x}")).toBe("Text one\n- two");
+    expect(md("Text [one\n# two]{.x}")).toBe("Text one\n# two");
+    expect(md("- by [J.\nA. Smith]{.x}")).toBe("- by J.\nA. Smith");
+  });
+
+  it("keeps an HTML attribute that is empty on purpose", () => {
+    expect(ghost('[a]{lang="" title="" by=""}')).toBe('<span title="" lang="">a</span>');
+  });
+
+  it("reads block quotes by their own indentation", () => {
+    expect(md("> [a]{.x}\n>\n> - item\n>\n>     more [b]{.x}")).toBe("> a\n>\n> - item\n>\n>     more b");
+    expect(md("- item\n\n  > quoted\n\n    more [b]{.x}")).toBe("- item\n\n  > quoted\n\n    more b");
+  });
+
+  it("leaves out a span of the other build stage", () => {
+    const source = "Kept[ draft words]{.draft}[ final words]{.final}.";
+    expect(ghost(source)).toBe("Kept final words.");
+    expect(ghost(source, "draft")).toBe("Kept draft words.");
+    expect(md(source)).toBe("Kept final words.");
+    for (const both of ["A[ b]{.draft .final}.", "A[ b]{.final .draft}."]) {
+      expect(ghost(both)).toBe("A.");
+      expect(ghost(both, "draft")).toBe("A.");
+    }
+  });
+
+  it("leaves alone what Pandoc doesn't read as a span", () => {
+    for (const source of [
+      "`[a]{.x}` and ``[b]` {.x}``",
+      "```\n[a]{.x}\n```",
+      "Text.\n\n    [a]{.x}",
+      ">     [a]{.x}",
+      "> Text.\n>\n>     [a]{.x}",
+      "> [a\n>\n> b]{.x}",
+      "- [one\n- two]{.x}",
+      "- [one\n  1. two]{.x}",
+      "## [one\ntwo]{.x}",
+      "[one\n---\ntwo]{.x}",
+      "> - [one\n> - two]{.x}",
+      "[^1]: [one\n[^2]: two]{.x}",
+      "$\\sqrt[3]{.x}$ and \\sqrt[3]{.x}",
+      "\\[a\\]{.x}",
+      "[a]{b} and [a]{.5} and [a] {.x}",
+      "[^1]{.x}",
+      "[a](http://x.example)",
+      "<!-- [a]{.x} -->",
+    ]) {
+      expect(md(source), source).toBe(source);
+      expect(ghost(source), source).toBe(source);
+    }
+  });
+});

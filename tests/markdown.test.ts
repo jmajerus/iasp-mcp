@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
+import { findFirstPerson } from "../src/first-person.js";
 import { inspectMarkdown, manageAiDisclosure, validateMarkdown, wrapByDirectory } from "../src/markdown.js";
 
 describe("markdown inspection, validation, directory wrapping, and AI disclosures", () => {
@@ -174,5 +175,124 @@ describe("markdown inspection, validation, directory wrapping, and AI disclosure
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe("first-person check", () => {
+  const found = (markdown: string) => findFirstPerson(markdown).map((f) => f.sentence);
+
+  it("warns once per sentence, with the line of its first first-person word", () => {
+    const db = openDb(":memory:");
+    const markdown = [
+      "---",
+      "title: What I Saw",
+      "---",
+      "",
+      "Children comply early. I suspect, though Winnicott did not say so, that",
+      "my example can build the same structure. The rest is plain.",
+      "",
+      "The point is general,",
+      "and it troubles me.",
+    ].join("\n");
+    const result = validateMarkdown(db, { markdown });
+    const issues = result.issues.filter((i) => i.code === "first-person");
+    expect(issues.map((i) => i.line)).toEqual([5, 9]);
+    expect(issues[0].message).toContain("I suspect, though Winnicott did not say so, that my example");
+    expect(issues.every((i) => i.severity === "warning")).toBe(true);
+    expect(result.valid).toBe(true);
+  });
+
+  it("says nothing when the provenance is human only", () => {
+    const db = openDb(":memory:");
+    const doc = (mode: string) => `---\nprovenance:\n  collaboration: ${mode}\n---\n\nI think so.\n`;
+    const codes = (mode: string) => validateMarkdown(db, { markdown: doc(mode) }).issues.map((i) => i.code);
+    expect(codes("human")).toEqual([]);
+    expect(codes("humanPrimary")).toEqual(["first-person"]);
+  });
+
+  it("finds the pronoun beside quotations, emphasis, names and contractions", () => {
+    for (const markdown of [
+      'While this was being written, I asked whether a party has ever said, "Well, you\'re right."',
+      "*I* think so.",
+      "It is *my own* view.",
+      "**I do** hold it.",
+      "In Rwanda I saw it.",
+      "That's what I’ve come to believe.",
+      "My own reading is narrower.",
+      "They told you and me.",
+      "The part I like is the type I mean.",
+      "**My view:** I hold it.",
+      "It is late--I know.",
+      "The authors' view isn't what I hold; it's the critics' view.",
+      "A [marked sentence, I think.]{.x}",
+      "## What I learned",
+      "::: {.note .reflexive}\nHere I am speculating.\n:::",
+    ]) {
+      expect(found(markdown), markdown).toHaveLength(1);
+    }
+  });
+
+  it("skips numerals, initials, names and slogans", () => {
+    for (const markdown of [
+      "Additional *Protocol I* was adopted.",
+      "Additional Protocol I was adopted.",
+      "Pre-Trial Chamber I found that World War I and Part I agree.",
+      "See vol. I, chap. 3, and Parts I and II.",
+      "A type I, or phase I, trial.",
+      "Under Elizabeth I, it changed.",
+      "I. Introduction",
+      "A.I. and I. F. Stone and J. I. Packer.",
+      "Take I-95.",
+      "Buber's I–It and I-Thou relations.",
+      "# APPENDIX I — Why",
+      "## **I.3 Pandemics**",
+      "### Framework I (Developed)",
+      "## I.",
+      "An error in meiosis I spoils every gamete; in meiosis II, half.",
+      "Diamminesilver(I) is linear.",
+      "They carried signs reading I AM A MAN.",
+      "The My Lai massacre and the Me Too movement.",
+      "My Lai was a village.",
+      "A coal mine.",
+    ]) {
+      expect(found(markdown), markdown).toEqual([]);
+    }
+  });
+
+  it("skips quotations, titles, and what isn't prose", () => {
+    for (const markdown of [
+      'The nurse said, "I felt like I was leaving my own children behind."',
+      "The nurse said, “I felt like I was leaving\nmy own children behind.”",
+      "She said ‘I can’t leave my children’ and stayed.",
+      "She said 'I can't leave my children' and stayed.",
+      '"I began in one paragraph.\n\n"I ended in the next."',
+      "> I am a block quote\nthat continues, as I do.",
+      "::: {.epigraph}\nI flatter myself.\n:::",
+      "She wrote *I, Claudius* and *My Struggle* and ***I and Thou***.",
+      "Ask: *who or what governs my choices?*",
+      "Liberty answers a different question: who or what governs my choices?",
+      "- **Thoreau:** What is this law asking me to do?",
+      "An order (*Get me a coffee!*) or a hedge (*I'm sorry, but...*).",
+      String.raw`She said \"I agree\" and \'I do\' twice.`,
+      "`I` and <!-- I --> and $I$.",
+      "```\nI am code\n```",
+      "It holds [@smith2020, vol. I, my translation].",
+      "A [link](http://x.example/I/my).",
+      "## References\n\nSmith, J. What I saw. 2020.",
+    ]) {
+      expect(found(markdown), markdown).toEqual([]);
+    }
+  });
+
+  it("quotes the sentence it means, and in a long one the part around the word", () => {
+    const [short] = findFirstPerson('He called it "reduced".[^1] The fit is my own observation. (Smith 1994) Then more.');
+    expect(short.excerpt).toBe("The fit is my own observation.");
+    const [long] = findFirstPerson(`${"The gap in law is real and wide, ".repeat(5)}but as I read it, ${"it is no accident, ".repeat(9)}so.`);
+    expect(long.excerpt).toMatch(/^….*but as I read it, .*…$/);
+    expect(long.excerpt.length).toBeLessThanOrEqual(141);
+  });
+
+  it("reads on after the reference list ends", () => {
+    expect(found("## References\n\nWhat I saw.\n\n## Afterword\n\nI agree.")).toEqual(["I agree."]);
   });
 });
