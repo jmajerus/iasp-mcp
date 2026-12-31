@@ -1,0 +1,331 @@
+# Design: a shared editor, a resolved document and a publishing app
+
+**Status:** proposed. Nothing here is built yet, except where it says "today".
+
+Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
+
+1. **A resolved document**: one output-neutral form between the IASP source and every output.
+2. **`<iasp-editor>`**: a source editor that iasp-mcp owns and any application can put on a page.
+3. **Save rules**: what an application must do when it stores a document, whoever is saving it.
+4. **A publishing app**: a small application that keeps essays or blog posts, and takes them through review to Ghost. Each site runs its own instance.
+
+## Why
+
+- **Ghost is in the core.** `src/ghost.ts` holds the general code for front matter, blocks, includes and stages, and validation, quote checks, provenance and AI credit all import from it. Clean Markdown is the Ghost renderer in another mode.
+- **IASP is implemented twice here, and again elsewhere.** Ghost and `md` go through TypeScript; HTML, PDF, EPUB, DOCX and RTF go through Pandoc and Lua. TeX math worked in one and printed dollar signs in the other until [#41](https://github.com/jmajerus/iasp-mcp/pull/41). Concept Clusters has a parser of its own (`modules/lessonBlocks.js` and `modules/safeMarkdown.js`) for the IASP blocks in introductory lessons.
+- **Essays can't be edited or reviewed at their source.** In Concept Clusters, an agent sends the whole essay with `save_essay`. A person can edit only the credits, or the rendered post in Ghost, and the next save replaces an edit made in Ghost.
+- **Concept Clusters won't be the only client.** Book manuscripts already use IASP from files in git, and blog posts need the same path from draft to Ghost as essays do.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| **Source** | The IASP Markdown an author writes. The only thing anyone edits |
+| **Resolved document** | The source with everything looked up and nothing specific to an output. Derived, never edited |
+| **Output** | Ghost Markdown, clean Markdown, HTML, PDF and so on, made from a resolved document |
+| **Version** | One saved state of a source |
+| **Snapshot** | A resolved document kept with the version it came from and the outputs made from it |
+
+## Who owns what
+
+| Concern | Owner |
+|---|---|
+| Parsing, checking, resolving, rendering | iasp-mcp, which stores no documents |
+| The editor element | iasp-mcp |
+| Credit, and its editor | provenance-mcp (`<provenance-editor>`, shown beside this one) |
+| Storage, history, sign-in, review, who may publish | The application: an instance of the publishing app for essays or blog posts, Concept Clusters for puzzles and their introductory lessons |
+| Posting to Ghost | A client of the Ghost output. Neither the editor nor the resolved document knows about it |
+
+## Who saves what, and when
+
+| Step | Who | What is saved |
+|---|---|---|
+| Draft | AI or human | Version 1 of the source |
+| Revise | Either | A new version: the source, who saved it, when, and the version it started from |
+| Preview | Either | Nothing |
+| Send for review | Either | A snapshot, and where each output went |
+| Request changes | Human | Nothing until the next version |
+| Approve | Human only | The version is marked approved |
+| Publish | Human only, usually together with approving | The version and its snapshot are marked published. See [Publishing](#publishing) |
+| Change a published piece | Either proposes it; a human approves | A new version and snapshot, marked published on approval. See [Changing a published piece](#changing-a-published-piece) |
+| Renderer changes | Automatic check, human approves | A new output from the same snapshot. No new version, and nobody is credited for one |
+
+Snapshots begin at review because that is when someone needs a record of exactly what was read and approved. Until the resolved document exists, a snapshot is the output that was sent, such as the Ghost body.
+
+## The resolved document
+
+Resolving a source:
+
+- replaces includes with their content, and `{{meta:…}}` with its value
+- leaves out what the stage hides
+- expands shorthand fences, and gives every block its delivery role and modifiers as IASP terms
+- replaces concept names with their identifiers
+- finds the bibliographic record for each citekey, and the saved quote for each quote marker
+- attaches the credit as data
+
+It does not choose badges, colours, footnotes or parentheses, or how to show math. Those belong to outputs.
+
+### Format
+
+The body is Pandoc's JSON document model, inside a small envelope:
+
+```json
+{
+  "format": "iasp-resolved",
+  "format_version": 1,
+  "source_sha256": "…",
+  "stage": "final",
+  "title": "…",
+  "metadata": {},
+  "iasp": { "vocabulary": { "log": "…", "through": 976 }, "renderer": "<commit>" },
+  "bibliography": [],
+  "quotes": {},
+  "credit": {},
+  "document": { "pandoc-api-version": [1, 23, 1], "meta": {}, "blocks": [] }
+}
+```
+
+Pandoc's model already keeps block classes and attributes, spans, footnotes, math as TeX, and citations by key. HTML, PDF and EPUB are made by Pandoc now, so they can read it directly.
+
+**Citations stay as keys.** `bibliography` holds their records (CSL JSON), and each output formats them in its own style: Ghost uses footnotes by default, and other outputs use author-date. An output can therefore be made again later without another lookup.
+
+### Why it isn't editable
+
+Resolving loses information on purpose: which passages were included from other files, and which were hidden. If both forms could be edited, they would drift apart with no safe way to merge them. A change goes into the source, which is then resolved again.
+
+### When things change
+
+| What changed | What to redo |
+|---|---|
+| How one output looks | That output, from the snapshot |
+| How IASP is resolved | A new snapshot of the same version |
+| The words | A new version |
+
+## The editor
+
+`GET /elements/iasp-editor.js` serves `<iasp-editor>`. It follows [provenance-mcp's editor element](https://github.com/jmajerus/provenance-mcp/blob/main/docs/DESIGN.md): the application serves the script and the endpoints from its own origin, and the browser never talks to iasp-mcp.
+
+```html
+<iasp-editor name="iaspEdit" version="7"
+             blocks="epigraph note.insight note.definition sidebar.example"
+             check-endpoint="/admin/iasp/check"
+             preview-endpoint="/admin/iasp/preview">
+  <textarea>…the source…</textarea>
+</iasp-editor>
+```
+
+It offers:
+
+- the source as text
+- a menu that inserts IASP blocks, from the live vocabulary, or only those in `blocks` when the application allows a few
+- warnings from `validate_markdown`, each linked to its line
+- a preview, as HTML first and other outputs later
+
+The same script defines `<iasp-changes>`, a read-only view of what differs between two versions. It is what a person reads before approving. People will probably use the editor less to fix slips than to reword a claim, cut a paragraph or add their own voice, so seeing changes clearly matters as much as typing them.
+
+`<iasp-editor>` is form-associated. It posts one JSON field, `{source, base_version}`, and only when the text has changed. It never saves anything itself.
+
+**A failure never costs the author their text.** If the script doesn't load, the `<textarea>` inside still works. If iasp-mcp doesn't answer, checks and preview say so and saving still works. If a save is refused, the text stays in the editor.
+
+### Endpoints
+
+All are stateless. The application forwards requests to them.
+
+| Endpoint | Takes | Returns |
+|---|---|---|
+| `POST /api/editor/check` | `source`, `stage`, `files`, `quotes`, `blocks` | `issues`, `missing_files`, `missing_quotes` |
+| `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `missing_files`, `missing_quotes` |
+| `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link |
+
+**The application looks things up, and the endpoints don't.** `validate_markdown` asks quote-mcp for each saved quote, holdings-mcp whether a citekey that differs is an older key for the same work, and provenance-mcp about the credit. These endpoints ask none of them:
+
+- `quotes` holds the saved quotes, keyed by the ID in each quote marker: the kind, the words, the citekey, any older citekeys, and the locator. The application gets them from quote-mcp and holdings-mcp.
+- A marker whose quote wasn't sent comes back in `missing_quotes`, and a warning says its words and citation are **unchecked**. It is never reported as correct.
+- The credit is checked only for its shape. provenance-mcp's own editor checks the rest.
+
+An application can therefore send the source first, fetch what is missing, and send it again.
+
+### Safety
+
+A source can name files and contain raw HTML, so it is untrusted input even when its author is trusted.
+
+- **No file or network access.** These endpoints contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply.
+- **No shell.** Nothing from a source reaches a command line.
+- **An isolated preview.** The preview is shown in a sandboxed frame that can't run scripts, submit forms or reach the page around it.
+- **A preview that loads nothing.** Sandboxing alone would still let raw HTML, such as an `<img>`, make requests from the reviewer's browser. The frame's document therefore starts with a Content Security Policy, ahead of anything from the source: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. Styles are inline, and an image appears only if the application sent it in `files`. Any other image is shown as a placeholder with its address.
+- **Limits** on source size, include depth and rendering time.
+
+## Save rules
+
+These apply to every save, whether it comes from the editor, an MCP tool or a script.
+
+1. **Every save makes a new version, and earlier versions are kept.** Saving an unchanged source makes none.
+2. **A save names the version it started from** (`base_version`; `null` for a new document). If that isn't the current version, the save is refused and the answer carries the current version and source. Nothing is overwritten or merged silently. **Checking the version and adding the new one are a single atomic step**, such as one database transaction, or a lock held while a file is compared and replaced. Of two saves made at once from the same version, one succeeds and the other is refused.
+3. **The application says who saved**, from its sign-in or the MCP connection, never from anything the editor or agent claims.
+4. **The source is stored exactly as sent.** Nothing is reformatted or normalized.
+5. **Warnings don't block a save.** Work in progress is often invalid. Sending for review may require a clean check.
+6. **Saving contacts no output.** An unavailable Ghost can't stop a save.
+7. **A save sends either the whole source or only its changes, and an application accepts both.** `<iasp-editor>` sends the whole source, which is already in the browser. Agents should normally send changes: a list of `{old_text, new_text}`.
+   - Each `old_text` must be found exactly once in the version named by `base_version`. All of them are located in that unchanged text, never in the result of another change.
+   - If any is empty, missing, found more than once, or overlaps another, the whole save is refused.
+   - Otherwise they are applied together, so their order makes no difference. The result is an ordinary version.
+
+The last rule matters most for agents. Returning a whole essay to fix one word asks an agent to reproduce thousands of others exactly, which is the burden [The Integrity Burden](https://github.com/jmajerus/write-domain-scoping) argues agents shouldn't carry.
+
+`version` is opaque to the editor. A database can use a number, and a file store can use a hash of the file.
+
+iasp-mcp would publish these rules as test cases that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
+
+## Changing a published piece
+
+Today, changing anything in a published Ghost post means unpublishing it, saving again and republishing. That forces a review, but it takes the piece offline and shows the reviewer the whole text instead of what changed.
+
+Every change to a published piece, of any size and from any author, takes one path:
+
+1. **An agent or a person saves a new version**, usually by sending only the changes (rule 7), and sends it for review. The published piece stays up as it is.
+2. **A person sees what changed**, in the source and in the output. Changed numbers, quotations, citations and links are marked, because those are the changes most worth checking.
+3. **The person approves it.** The live output is updated in place, and the version and its snapshot are marked published. If they don't approve, nothing changes for readers.
+
+There is no shorter path for small changes. Typos are rare in text that agents write. The likelier corrections are a wrong figure, a citation that doesn't support its claim, or a sentence that says too much, and those need a person's judgment however few words they take.
+
+Approval updates the live output only if what the person saw is still what would happen. As with a save, the application checks the version and records the approval in one atomic step. Approval is refused, with the reason, when:
+
+- the live post was edited in Ghost
+- a newer version has been saved since the one under review
+- the output would also change somewhere the source didn't, for example because the renderer has changed. The post is rendered again first, as its own step
+
+**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. iasp-mcp needs a new operation that updates a published post, and it must accept only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
+
+## Essays and blog posts: the publishing app
+
+A catalogue essay, a puzzle's extended essay and a blog post are the same kind of thing: an IASP source, written by agents and people, reviewed by a person, and published as a Ghost post. One small application handles all of them. Each piece has a page with its source, versions, proposals, changes, credit and publishing state, and there is a list of everything awaiting review.
+
+### One app, one instance per site
+
+Essays and blog posts are published on separate Ghost sites, and each site runs its own instance of the app:
+
+| | Essays | Blog |
+|---|---|---|
+| Ghost site | The essay site | The blog |
+| Database | Its own | Its own |
+| What a piece is for | A catalogue or a puzzle (`for`) | Nothing |
+| Concept Clusters connection | On | Off |
+| Agents connect to | Its own MCP endpoint | Its own MCP endpoint |
+
+**An instance serves exactly one site**, set in its configuration. A piece has no site field, and the code never filters by site. One instance for both would have to keep them apart everywhere: in search, counts, tag suggestions, defaults, the review list and the agents' tools. Any place missed would mix drafts, or send a piece to the wrong site.
+
+The Concept Clusters connection is optional, and the app must work fully without it.
+
+The cost is a second service to run, and no single review list. A small page could show what is waiting in both if that is missed. Moving a piece between sites is an export and an import.
+
+### Review
+
+It works like puzzle review in Concept Clusters: an agent proposes a change, a person sees it and accepts or rejects it, and only a person publishes. The puzzle process itself can't be used, because it belongs to puzzles. Catalogues have no proposals or draft history today, and they are where most essays will be.
+
+### Publishing
+
+Each piece has its own publishing state, separate from whatever it is for:
+
+- **`approved_version`**: the last version a person approved, or none.
+- **`published_version`**: the version readers see, or none.
+
+This serves as the publish flag, and also says which version is live. **Approve and publish** does both at once and is the usual choice. **Approve only** holds a piece back, for example to release several together. Unpublishing clears `published_version` and keeps everything else.
+
+The flag matters because most catalogues are already published. Their essays have nothing to wait for, so publishing one puts it in front of readers at once:
+
+| Catalogue or puzzle | Essay | What readers see |
+|---|---|---|
+| Published | Not published | The catalogue or puzzle, with no essay link |
+| Published | Published | The link, straight away |
+| Not published | Published | The essay at its own address. The link appears when the catalogue or puzzle is published |
+
+Publishing happens in the app, both the first time and for later changes, so a person doesn't approve in one place and publish in another. It uses the same protected iasp-mcp operation as a change to a published piece. Someone can still publish in Ghost directly. The app then records it, and says whether the body is the one it sent.
+
+### What Concept Clusters keeps
+
+- **The link.** Ghost's webhook already sets a catalogue's or puzzle's article from the post's `#cc-…` tag, and removes it when the post is unpublished. That goes on working as it is. Blog posts have no such tag, so Concept Clusters ignores them.
+- **The essay panel**, on the catalogue and puzzle pages. It becomes a summary with a link to the essay's page in the app.
+- **A reminder for catalogues.** Every catalogue should have an essay, so one without is listed as "Essay needed". It never blocks publishing the catalogue. A puzzle without an extended essay is normal, and nothing is said about it.
+- **The rules about targets**: the catalogue or puzzle must exist, and a puzzle needs an introductory lesson first. The app asks Concept Clusters.
+
+If the app is down, players notice nothing: the link is stored in Concept Clusters and the essay is on Ghost.
+
+### Why a separate app
+
+The alternative is to build essay pages in Concept Clusters, then build them again for the blog. The same review and publishing code would be written and maintained twice, and blog posts have nothing to do with puzzles.
+
+The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post IDs. `save_essay` can pass essays on to the app until agents use the app's own tool.
+
+### Two Ghost sites
+
+iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and its Ghost tools need to know which site a call is for. Each app instance has its own credential for the publishing operation, and iasp-mcp ties that credential to one site, so an instance can't publish to the other. The site stylesheet has to be deployed to each.
+
+## Checked against its clients
+
+| | Essays, as Concept Clusters keeps them today | Book manuscripts |
+|---|---|---|
+| Source kept in | Postgres | Files in git |
+| Version | The working copy's revision number | A hash of the file |
+| History | **Missing for drafts.** Each save replaces the last; only published revisions are kept | Commits |
+| Stale save refused | **No.** `save_essay` doesn't ask which version the agent started from | Compare the hash before writing. This also catches an edit made in VS Code |
+| Who saved | MCP connection or sign-in | Commit author |
+| Includes | None in the current drafts | Used in 16 files. The application sends the included files |
+| Final output | A Ghost post | `iasp-build`, which stays the builder. The preview is for one chapter, not the assembled book |
+| Saves without Ghost | **No.** `save_essay` renders to Ghost first | Yes |
+
+The publishing app would follow the rules from the start, and essays move into it. The manuscripts need a small local application to host the editor. Two needs changed the design: `files`, because manuscripts depend on includes, and an opaque `version`, because files have no revision number.
+
+### Introductory lessons in Concept Clusters
+
+A puzzle's introductory lesson (`learningIntroduction.content.text`) is already IASP source. It allows four kinds of block, and it is saved in the puzzle's `lesson` write domain, which already keeps draft history and refuses a save made from an outdated revision.
+
+It can also be reviewed there already. A person can read the lesson as players see it, edit it in a text field, accept or reject an agent's proposal, and publish. That stays, with one gap to fill: a changed lesson is shown as a block of its previous text, without marking what differs. `<iasp-changes>` fills it.
+
+**It stays in `lesson`; there is no `iasp` domain.** A write domain is justified by its own decisions, tools and failure modes. IASP is a format, and `lesson` already owns this work.
+
+What changes later:
+
+- iasp-mcp checks and renders the lesson, in place of the parser in Concept Clusters.
+- The rendered lesson is stored beside its source when the puzzle is saved or published, as derived data that no agent writes. Play reads the stored result and never calls iasp-mcp.
+- The stored result is safe to put on a page. Today's renderer never treats a lesson's text as HTML, and that has to stay true: raw HTML in a lesson fails the check, and the result is limited to a fixed list of elements and attributes.
+- `<iasp-editor>` can replace the text field, with `blocks` set to what a lesson allows. It comes after iasp-mcp renders lessons, so that its preview matches play.
+
+**Extended essays stay separate documents**, in the publishing app. They are published through Ghost on their own schedule, and their source would add weight to the puzzle data that players load.
+
+## Order of work
+
+Tracks A and B don't depend on each other.
+
+**A. Writing, review and publishing**
+
+1. Write the save rules as test cases.
+2. Build the check, preview and compare endpoints, and `<iasp-changes>`. Use it first in lesson review.
+3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
+4. Add the protected publishing operation to iasp-mcp, and publish from the app.
+5. Build `<iasp-editor>`, and use it in the app.
+6. Support a second Ghost site in iasp-mcp, and deploy a second instance of the app for the blog.
+7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
+8. Host the editor for files in git, with a manuscript as the test.
+
+**B. The resolved document**
+
+1. Move the general code out of `src/ghost.ts`, with no change in any output.
+2. Add `resolved` as a `render_document` format.
+3. Make Ghost and `md` from it.
+4. Keep resolved documents as the app's snapshots, and make outputs again from them.
+
+HTML, PDF and the rest stay on their current path until B3 has proved itself.
+
+## Risks
+
+- **B3 changes every Ghost body.** Ghost Markdown is now the author's text with parts replaced. Written from Pandoc's model, it would differ in line breaks and escapes even when it looks the same. The comparison has to be of the HTML that Ghost's renderer makes, for every stored essay, and every published post's fingerprint will need updating.
+- **Pandoc becomes required** for Ghost and `md`, which can run without it today.
+- **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
+- **One operation can change live posts.** It accepts only a publishing app's server, for that instance's own site, and every use is recorded with the person who approved it.
+- **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
+
+## Open questions
+
+1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
+2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
+3. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
