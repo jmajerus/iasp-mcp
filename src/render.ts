@@ -154,6 +154,12 @@ export function resolveOutputDir(rootDir: string, outputDir?: string): string {
   return target;
 }
 
+/** Pandoc's Lua functions can't read a folder's non-ASCII file names in the C locale, which a service may run in. */
+function pandocEnv(): NodeJS.ProcessEnv {
+  const locale = process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "";
+  return /utf-?8/i.test(locale) ? process.env : { ...process.env, LC_ALL: "C.UTF-8" };
+}
+
 export async function renderDocument(options: RenderDocumentOptions = {}) {
   const rootDir = options.rootDir ?? PROJECT_ROOT;
   const formats: RenderFormat[] = options.formats?.length ? options.formats : ["md", "html", "ghost"];
@@ -162,7 +168,6 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   mkdirSync(outDir, { recursive: true });
 
   let inputPath: string;
-  let tempInputPath: string | null = null;
   let tempBibPath: string | null = null;
   let tempFetchedBibPath: string | null = null;
   let tempProvenancePath: string | null = null;
@@ -171,12 +176,12 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   let aiMetadata: AiDisclosureMetadata | undefined = options.aiMetadata;
   let aiMetadataFromSidecar = false;
 
+  const inline = options.markdown !== undefined;
   if (options.markdown !== undefined) {
+    // Pandoc reads inline Markdown from stdin; this path only names the outputs.
     rawMarkdown = options.markdown;
     const stem = options.outputBasename ?? "inline-document";
-    tempInputPath = resolve(outDir, `.tmp-${stem}-${process.pid}.md`);
-    writeFileSync(tempInputPath, rawMarkdown, "utf8");
-    inputPath = tempInputPath;
+    inputPath = resolve(outDir, `.tmp-${stem}-${process.pid}.md`);
   } else {
     const srcSpec = options.source?.trim() || "demo";
     inputPath =
@@ -210,6 +215,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
     writeFileSync(tempBibPath, `${cleanedBib}\n`, "utf8");
   }
 
+  // Inline Markdown has no folder of its own, so its paths start from the project root, as in validate_markdown.
+  const sourceDir = inline ? rootDir : dirname(inputPath);
   const { frontmatter } = extractFrontmatter(rawMarkdown);
   const baseStem =
     options.outputBasename ??
@@ -261,7 +268,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   let bibliographyReport: BibliographyReport | undefined;
   // An output named like the source (`output_dir` = the source's folder) gets `-rendered` so the source is never overwritten.
   // Compared as files, not path strings: on a case-insensitive filesystem the lower-cased stem of `Review.md` is the same file.
-  const sourceStat = tempInputPath ? null : statSync(inputPath);
+  const sourceStat = inline ? null : statSync(inputPath);
   const isSource = (path: string) => {
     if (!sourceStat) return false;
     if (path === resolve(inputPath)) return true;
@@ -296,7 +303,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       if (!existsSync(bibliographyPath)) throw new ToolError(`Bibliography file not found: ${options.bibliography}`);
     } else if (frontmatter.bibliography) {
       bibliographyPath = [
-        resolve(dirname(inputPath), frontmatter.bibliography),
+        resolve(sourceDir, frontmatter.bibliography),
         resolve(rootDir, frontmatter.bibliography),
         resolve(rootDir, "demo", frontmatter.bibliography),
       ].find((p) => existsSync(p));
@@ -346,7 +353,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         const cited = resolveCitations(
           renderCleanMarkdown(rawMarkdown, {
             rootDir,
-            baseDir: dirname(inputPath),
+            baseDir: sourceDir,
             stage,
             disclosure: disclosureBlock,
             provenanceManifest,
@@ -372,7 +379,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         const cited = resolveCitations(
           renderGhostMarkdown(rawMarkdown, {
             rootDir,
-            baseDir: dirname(inputPath),
+            baseDir: sourceDir,
             stage,
             disclosure: disclosureBlock,
             provenanceManifest,
@@ -410,7 +417,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       const { outPath, renamed } = outputFor(extMap[format]);
 
       const args: string[] = [
-        inputPath,
+        inline ? "-" : inputPath,
         "-f",
         PANDOC_READER,
         `--lua-filter=${LUA_AI_DISCLOSURE_FILTER}`,
@@ -484,6 +491,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       try {
         const res = spawnSync("pandoc", args, {
           cwd: rootDir,
+          env: pandocEnv(),
+          ...(inline ? { input: rawMarkdown } : {}),
           encoding: "utf8",
           timeout: 120_000,
         });
@@ -534,7 +543,6 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       }
     }
   } finally {
-    if (tempInputPath) rmSync(tempInputPath, { force: true });
     if (tempBibPath) rmSync(tempBibPath, { force: true });
     if (tempFetchedBibPath) rmSync(tempFetchedBibPath, { force: true });
     if (tempProvenancePath) rmSync(tempProvenancePath, { force: true });
