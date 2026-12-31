@@ -308,6 +308,18 @@ export function compareSources(before: string, after: string, files: SentFiles, 
     });
   };
 
+  const oldEnds = before.match(/\r?\n/g) ?? [];
+  const newEnds = after.match(/\r?\n/g) ?? [];
+  // With the same lines on both sides, their endings are all that can differ.
+  let endsChanged = before.replaceAll("\r\n", "\n") === after.replaceAll("\r\n", "\n");
+  /** Compares the endings of `count` lines, up to and with these two. The last line may have none, which is no change. */
+  const compareEnds = (oldLine: number, newLine: number, count: number) => {
+    for (let n = 1; n <= count && !endsChanged; n++) {
+      const [o, w] = [oldEnds[oldLine - n], newEnds[newLine - n]];
+      endsChanged = o !== undefined && w !== undefined && o !== w;
+    }
+  };
+
   const gaps: number[] = [];
   /** The last pair of passages that stand for each other. */
   let pair: [number, number] = [-1, -1];
@@ -315,6 +327,9 @@ export function compareSources(before: string, after: string, files: SentFiles, 
     // Beside a passage that came or went, the blank lines around it did too.
     if (pair[0] === x - 1 && pair[1] === y - 1 && old[x].gap !== now[y].gap) gaps.push(now[y].start);
     pair = [x, y];
+    // Lines that came or went have no ending to compare with, so only passages of one length are compared.
+    const [o, n] = [old[x], now[y]];
+    if (o.end - o.start === n.end - n.start) compareEnds(o.end, n.end, n.end - n.start + 1 + (o.gap === n.gap ? n.gap : 0));
   };
 
   let i = 0;
@@ -338,5 +353,5 @@ export function compareSources(before: string, after: string, files: SentFiles, 
   }
   const windows = (s: string) => (s.match(/\r\n/g) ?? []).length;
   const ends = (s: string) => [windows(s) > 0, windows(s) < (s.match(/\n/g) ?? []).length].join();
-  return { identical: false, changes, blank_lines_changed_at: gaps, line_endings_changed: ends(before) !== ends(after), missing_files };
+  return { identical: false, changes, blank_lines_changed_at: gaps, line_endings_changed: endsChanged || ends(before) !== ends(after), missing_files };
 }

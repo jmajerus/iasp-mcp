@@ -86,6 +86,14 @@ describe("compareSources", () => {
   it("reports blank lines and line endings apart from passages", () => {
     expect(compare("A.\n\nB.\n\nC.\n", "A.\n\n\n\nB.\n\nC.\n")).toMatchObject({ identical: false, changes: [], blank_lines_changed_at: [5] });
     expect(compare("A.\n\nB.\n", "A.\r\n\r\nB.\r\n")).toMatchObject({ identical: false, changes: [], line_endings_changed: true });
+    const endings = (before: string, after: string) => compare(before, after).line_endings_changed;
+    expect(endings("A.\r\nB.\n", "A.\nB.\r\n")).toBe(true); // the same mixture, on other lines
+    expect(endings("A.\r\n\nB.\n\nC.\n", "A.\n\r\nB.\n\nC now.\n")).toBe(true);
+    expect(endings("A here.\r\n\nB.\n", "A there.\n\nB.\r\n")).toBe(true);
+    // A line that comes or goes isn't a change of endings, nor is a last line that gets one.
+    expect(endings("A.\r\n\nB.\n", "A.\r\n\nNew.\n\nB.\n")).toBe(false);
+    expect(endings("A.\r\n\nB.\n\nC.\n", "A.\r\n\nC.\n")).toBe(false);
+    expect(endings("A.\n\nB.", "A.\n\nB.\n")).toBe(false);
     expect(compare("Text here.\n\n::: note\nB.\n:::\n", "Text here now.\n::: note\nB.\n:::\n").blank_lines_changed_at).toEqual([2]);
   });
 
