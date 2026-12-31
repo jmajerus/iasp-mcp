@@ -7,12 +7,22 @@ export type SentFile = string | { base64: string };
 /** Why a path can never be read, however many files are sent. */
 export const OUTSIDE = "is hidden, or outside the project folder";
 
+/** Whether a path is written from a folder: not absolute, not a web address, and with `/` only. */
+const isRelative = (path: string) =>
+  path !== "" && !path.includes("\0") && !path.includes("\\") && !path.startsWith("/") && !/^[a-z][a-z0-9+.-]*:/i.test(path);
+
+/** The paths inside the project that `target` can mean: from the project root, and then from `folder`. */
+function candidates(target: string, folder = "."): string[] {
+  if (!isRelative(target)) return []; // joined to a folder, it would look like a path inside it
+  return [projectPath(target), projectPath(posix.join(folder, target))].filter((path) => path !== null);
+}
+
 /**
  * A path as the project's files are keyed: from the project root, with `/`, and no `.` or `..`. Null for one that is
  * absolute, leaves the project, or is hidden (a name that starts with `.`), as in include-path.ts.
  */
 export function projectPath(path: string): string | null {
-  if (!path || path.includes("\0") || path.includes("\\") || path.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(path)) return null;
+  if (!isRelative(path)) return null;
   const normal = posix.normalize(path).replace(/\/$/, "");
   return normal.split("/").some((part) => part.startsWith(".")) ? null : normal;
 }
@@ -37,11 +47,8 @@ export class SentFiles {
   }
 
   /** The key of the file or folder `target` names, looked up from the project root and then from `folder`. */
-  find(target: string, folder = "."): string | null {
-    for (const path of [projectPath(target), projectPath(posix.join(folder, target))]) {
-      if (path && (this.files.has(path) || this.folders.has(path))) return path;
-    }
-    return null;
+  find(target: string, folder?: string): string | null {
+    return candidates(target, folder).find((path) => this.files.has(path) || this.folders.has(path)) ?? null;
   }
 
   isFolder(path: string): boolean {
@@ -120,8 +127,11 @@ function imageTargets(line: string): string[] {
   return found.filter((t) => t && !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(t));
 }
 
-/** The sent file an image address names, which may be percent-encoded or end in a query. */
-export function findImage(target: string, files: SentFiles, folder?: string): string | null {
+/**
+ * The sent file an image address names, which may be percent-encoded or end in a query. It is looked up from the project
+ * root only, even in an included file, because that is where every output looks.
+ */
+export function findImage(target: string, files: SentFiles): string | null {
   let decoded = target;
   try {
     decoded = decodeURIComponent(target);
@@ -129,7 +139,7 @@ export function findImage(target: string, files: SentFiles, folder?: string): st
     // not percent-encoded
   }
   for (const candidate of [target, decoded, decoded.replace(/[?#].*$/, "")]) {
-    const path = candidate && files.find(candidate, folder);
+    const path = candidate && files.find(candidate);
     if (path && !files.isFolder(path)) return path;
   }
   return null;
@@ -154,7 +164,7 @@ export function scanSource(source: string, files: SentFiles, stage: "final" | "d
           continue;
         }
         for (const target of imageTargets(node.text)) {
-          if (findImage(target, files, from ? posix.dirname(from) : undefined)) continue;
+          if (findImage(target, files)) continue;
           // An address outside the project isn't asked for: no application should be led to send it.
           if (projectPath(target)) missing.add(target);
         }
@@ -176,7 +186,7 @@ export function scanSource(source: string, files: SentFiles, stage: "final" | "d
     const lookUp = (target: string): string | null => {
       const path = files.find(target, folder);
       if (path) return path;
-      const possible = projectPath(target) ?? (folder && projectPath(posix.join(folder, target)));
+      const possible = candidates(target, folder).length > 0;
       if (possible) missing.add(target);
       problem(target, possible ? "not-sent" : "outside");
       return null;

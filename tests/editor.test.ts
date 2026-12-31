@@ -1,11 +1,11 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { openDb } from "../src/db.js";
-import { EditorWorkers, MAX_BODY } from "../src/editor-api.js";
+import { EditorWorkers, editorRoutes, MAX_BODY } from "../src/editor-api.js";
 import { PREVIEW_POLICY } from "../src/editor-preview.js";
 import { detectToolchain } from "../src/render.js";
 import { serveHttp, servePublic } from "../src/server.js";
@@ -23,6 +23,8 @@ interface Answer {
 
 // The first job starts a thread, and each preview starts Pandoc.
 vi.setConfig({ testTimeout: 30_000 });
+
+const PNG = "iVBORw0KGgo=";
 
 let server: http.Server;
 let base: string;
@@ -89,6 +91,25 @@ describe("POST /api/editor/check", () => {
     expect(await call("check", { source, files: { ...files, "ch/d.md": "D." } })).toMatchObject({ missing_files: [], issues: [] });
   });
 
+  it("doesn't take an absolute path or web address in an included file for one in its folder", async () => {
+    const answer = await call("check", {
+      source: '::: {.include path="ch/a.md"}\n:::\n',
+      files: { "ch/a.md": '::: {.include path="/etc/b.md"}\n:::\n\n::: {.include path="https://a.example/b.md"}\n:::\n', "ch/etc/b.md": "Wrong.", "ch/https:/a.example/b.md": "Wrong." },
+    });
+    expect(codes(answer)).toEqual(["1 missing-include", "1 missing-include"]);
+    expect(answer.missing_files).toEqual([]);
+  });
+
+  it("looks for an included file's images from the project root, as every output does", async () => {
+    const files = { "ch/a.md": "![x](pic.png)\n\n![y](ch/pic.png)\n", "ch/pic.png": { base64: PNG } };
+    const request = { source: '::: {.include path="ch/a.md"}\n:::\n', files };
+    expect((await call("check", request)).missing_files).toEqual(["pic.png"]);
+    if (!detectToolchain().pandoc.available) return;
+    const { html, missing_files } = await call("preview", request);
+    expect(missing_files).toEqual(["pic.png"]);
+    expect(html.match(/<img src="data:image\/png/g)).toHaveLength(1);
+  });
+
   it("includes a folder and a list file", async () => {
     const source = '::: {.include dir="parts"}\n:::\n\n::: {.include list-file="order.txt"}\n:::\n';
     expect((await call("check", { source })).missing_files).toEqual(["parts", "order.txt"]);
@@ -150,7 +171,6 @@ describe("POST /api/editor/check", () => {
 });
 
 describe.skipIf(!detectToolchain().pandoc.available)("POST /api/editor/preview", () => {
-  const PNG = "iVBORw0KGgo=";
   const bodyOf = (html: string) => html.slice(html.indexOf("<body>"));
 
   it("shows the source with what the application sent", async () => {
@@ -269,6 +289,7 @@ describe("the editor's routes", () => {
     expect((await status("check", { source: "x", surprise: 1 }))[0]).toBe(400);
     expect((await status("check", { source: "x".repeat(500_001) }))[1]).toMatch(/^source: /);
     expect((await status("check", { source: "x", quotes: { x: {} } }))[0]).toBe(400);
+    expect((await status("check", { source: "x", quotes: { 12: { text: "y", author: "z" } } }))[1]).toMatch(/^quotes\.12: .*author/);
     for (const path of ["/etc/passwd", "../x.md", ".env", "a/.git/config", "C:\\x.md", "a/../../x", ""]) {
       expect(await status("check", { source: "x", files: { [path]: "y" } })).toEqual([400, `files: '${path}' is not a path inside the project`]);
     }
@@ -281,6 +302,44 @@ describe("the editor's routes", () => {
   it("refuses a request that is too large", async () => {
     const res = await post("check", JSON.stringify({ source: "x", files: { "a.md": "y".repeat(MAX_BODY) } })).catch(() => null);
     if (res) expect(res.status).toBe(413); // or the connection closes while the rest is still being sent
+  });
+
+  it("stops waiting for a request that doesn't arrive", async () => {
+    const { handle, close } = editorRoutes(openDb(":memory:"), undefined, 300);
+    const slow = http.createServer((req, res) => void handle(req, res, req.url!));
+    await listen(slow);
+    const socket = net.connect((slow.address() as AddressInfo).port, "127.0.0.1");
+    socket.write('POST /api/editor/check HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n{"source"');
+    let answer = "";
+    for await (const chunk of socket) answer += chunk; // ends when the server closes the connection
+    expect(answer).toMatch(/^HTTP\/1\.1 408 /);
+    expect(answer).toContain("took more than 0.3 seconds to arrive");
+    slow.close();
+    await close();
+  });
+
+  it("runs four jobs at once and no more, whoever is waiting", async () => {
+    const workers = new EditorWorkers(":memory:");
+    const inside = workers as unknown as { start(): { postMessage(m: unknown): void; on(e: "message", f: () => void): void } };
+    const start = inside.start.bind(workers);
+    let now = 0;
+    let most = 0;
+    inside.start = () => {
+      const worker = start();
+      const send = worker.postMessage.bind(worker);
+      worker.postMessage = (m) => {
+        most = Math.max(most, ++now);
+        send(m);
+      };
+      worker.on("message", () => now--);
+      return worker;
+    };
+    const job = () => workers.run("check", JSON.stringify({ source: "word ".repeat(2000) }));
+    // Each of twelve asks again as soon as it is answered, so new jobs arrive while others wait.
+    const answers = await Promise.all(Array.from({ length: 12 }, async () => [await job(), await job(), await job()]));
+    expect(answers.flat().every((a) => a.status === 200)).toBe(true);
+    expect(most).toBe(4);
+    await workers.close();
   });
 
   it("needs sign-in through the tunnel, and isn't on the public port", async () => {

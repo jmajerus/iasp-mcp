@@ -20,6 +20,8 @@ const EDITOR_ELEMENT_FILE = resolve(PROJECT_ROOT, "assets/elements/iasp-editor.j
 
 export const MAX_BODY = 16 * 1024 * 1024;
 export const JOB_LIMIT_MS = 30_000;
+/** How long a request may take to arrive. Node's own limit is 5 minutes. */
+export const BODY_LIMIT_MS = 30_000;
 const MAX_WORKERS = 4;
 const MAX_WAITING = 40;
 
@@ -60,7 +62,7 @@ export class EditorWorkers {
   async run(job: EditorJob, json: string): Promise<Answer> {
     if (this.busy >= MAX_WORKERS) {
       if (this.waiting.length >= MAX_WAITING) return refusal(503, "The editor service is busy; try again in a moment.");
-      await new Promise<void>((ready) => this.waiting.push(ready)); // whoever finishes hands over its place
+      await new Promise<void>((ready) => this.waiting.push(ready)); // whoever finishes hands over its place, still counted in `busy`
     } else this.busy++;
     const worker = this.idle.pop() ?? this.start();
     try {
@@ -94,16 +96,26 @@ export class EditorWorkers {
 }
 
 /** The request's JSON text, or why it can't be taken. */
-async function readBody(req: IncomingMessage): Promise<{ json: string } | { refused: Answer }> {
+async function readBody(req: IncomingMessage, limitMs: number): Promise<{ json: string } | { refused: Answer }> {
   // Also what keeps a page elsewhere from posting here: a browser asks permission before it sends this type, and gets none.
   if (!/^application\/json\s*(?:;|$)/i.test(req.headers["content-type"] ?? "")) return { refused: refusal(415, "Send application/json.") };
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_BODY) return { refused: refusal(413, `The request is larger than ${MAX_BODY / 1024 / 1024} MB.`) };
-    chunks.push(chunk);
-  }
+  let timer: NodeJS.Timeout | undefined;
+  // Listeners, not `for await`, which closes the connection when it stops early: the refusal has to be sent first.
+  const refused = await new Promise<Answer | null>((done, fail) => {
+    timer = setTimeout(() => done(refusal(408, `The request took more than ${limitMs / 1000} seconds to arrive.`)), limitMs);
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY) done(refusal(413, `The request is larger than ${MAX_BODY / 1024 / 1024} MB.`));
+      else chunks.push(chunk);
+    });
+    req.on("end", () => done(null)).on("error", fail).on("close", () => fail(new Error("The connection closed before the request had arrived.")));
+  }).finally(() => {
+    clearTimeout(timer);
+    req.pause().removeAllListeners("data");
+  });
+  if (refused) return { refused };
   try {
     return { json: new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)) };
   } catch {
@@ -114,7 +126,7 @@ async function readBody(req: IncomingMessage): Promise<{ json: string } | { refu
 const NO_SNIFF = { "x-content-type-options": "nosniff" };
 
 /** A handler for the editor's paths. It answers false, and does nothing, for any other. */
-export function editorRoutes(db: DB, workers = new EditorWorkers(db.name)) {
+export function editorRoutes(db: DB, workers = new EditorWorkers(db.name), bodyLimitMs = BODY_LIMIT_MS) {
   const handle = async (req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> => {
     if (pathname === EDITOR_ELEMENT_PATH) {
       if (req.method !== "GET" && req.method !== "HEAD") res.writeHead(405, { allow: "GET, HEAD" }).end();
@@ -132,7 +144,7 @@ export function editorRoutes(db: DB, workers = new EditorWorkers(db.name)) {
       void res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...NO_SNIFF, ...headers }).end(json);
     if (req.method !== "POST") send(refusal(405, "Use POST."), { allow: "POST" });
     else {
-      const body = await readBody(req);
+      const body = await readBody(req, bodyLimitMs);
       if ("refused" in body) send(body.refused, { connection: "close" });
       else send(await workers.run(job, body.json));
     }

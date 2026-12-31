@@ -9,7 +9,7 @@ For applications that let people edit IASP. The application's own server calls t
 | `POST /api/editor/compare` | What differs between two versions |
 | `GET /elements/iasp-editor.js` | The browser module, which defines `<iasp-changes>`. `<iasp-editor>` isn't built yet |
 
-They answer on the main port only: on the LAN, or through the tunnel with a Cloudflare Access token. Requests are JSON (`content-type: application/json`), and an unknown field is refused. An error is `{"error": "…"}` with status 400 (a wrong request), 413 (over 16 MB), 415, 422 (a source that can't be read or rendered) or 503 (busy).
+They answer on the main port only: on the LAN, or through the tunnel with a Cloudflare Access token. Requests are JSON (`content-type: application/json`), and an unknown field is refused. An error is `{"error": "…"}` with status 400 (a wrong request), 408 (it took over 30 seconds to arrive), 413 (over 16 MB), 415, 422 (a source that can't be read or rendered) or 503 (busy).
 
 Nothing is kept between requests, no other service is asked, and nothing that a source names is opened. What a source needs, the application sends. What is missing comes back in `missing_files` and `missing_quotes`, so an application can send the source first, look up what is missing, and send it again.
 
@@ -40,7 +40,7 @@ Nothing is kept between requests, no other service is asked, and nothing that a 
 <iframe sandbox="" srcdoc="…the html, escaped as an attribute…"></iframe>
 ```
 
-The page starts with a policy that lets it load nothing, and the empty `sandbox` stops scripts, forms and access to the page around it. Use both. An image that wasn't sent shows as a placeholder with its address, and so does every web image.
+The page starts with a policy that lets it load nothing, and the empty `sandbox` stops scripts, forms and access to the page around it. Use both. An image that wasn't sent shows as a placeholder with its address, and so does every web image. An image's path is always read from the project root, even in an included file, as in every output.
 
 **compare:** `identical`, `changes`, `blank_lines_changed_at`, `line_endings_changed` and `missing_files`. Each change is a passage: a paragraph, heading, code block, fence line or front-matter key.
 

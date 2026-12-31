@@ -28,7 +28,7 @@ const stage = z.enum(["final", "draft"]).default("final");
 const quotes = z
   .record(
     z.string().regex(/^[1-9]\d{0,14}$/, "must be a quote's id"),
-    z.object({
+    z.strictObject({
       kind: z.enum(["quote", "note"]).optional(),
       text: z.string().optional(),
       citekey: z.string().optional(),
