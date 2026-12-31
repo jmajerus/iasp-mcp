@@ -2,11 +2,15 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
-import { type AiPlacement, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
-import { findCitations } from "./citeproc.js";
-import type { DB } from "./db.js";
-import { type CheckInput, type CheckResult, checkSource, quoteLookup } from "./editor-check.js";
+import { type AiPlacement, type CreditLookup, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
+import { bibliographyFileKeys } from "./bibliography.js";
+import { citedKeys, findCitations } from "./citeproc.js";
+import { bundledCslNames, DEFAULT_GHOST_CSL, ghostCsl, resolveCslPath } from "./csl.js";
+import { type DB, PROJECT_ROOT } from "./db.js";
+import { type CheckInput, type CheckResult, checkSource } from "./editor-check.js";
+import { type Lookups, lookups, webImages } from "./editor-lookup.js";
 import { MIME_TYPES } from "./embed-resources.js";
+import { extractFrontmatter } from "./ghost.js";
 import type { ValidationIssue } from "./markdown.js";
 import { buildProvenanceManifest, terminologyPublicBase } from "./provenance.js";
 import {
@@ -25,8 +29,14 @@ import { findImage, projectPath, type SentFiles } from "./sent-files.js";
 export interface PreviewInput extends CheckInput {
   /** CSL JSON records for the works cited. */
   bibliography: Record<string, unknown>[];
-  /** The credit line as provenance-mcp made it, and where to print it. */
-  credit?: { line: string; placement?: AiPlacement };
+  /** More records, as BibTeX. */
+  bibtex_content?: string;
+  /** A bundled citation style, by name. Without it, the source's own if that was sent, or else the one Ghost posts get. */
+  csl?: string;
+  /** The credit line as provenance-mcp made it, or with `look_up` who contributed, and where to print it. */
+  credit?: ({ line: string } | { provenance: Record<string, unknown> }) & { placement?: AiPlacement };
+  /** Asks this suite's services for the quotes, records and credit line that weren't sent, and the web for images. */
+  look_up?: boolean;
 }
 
 export interface PreviewResult extends CheckResult {
@@ -107,7 +117,7 @@ function runPandoc(args: string[], source: string, cwd: string, timeoutMs: numbe
       clearTimeout(timer);
       const messages = Buffer.concat(err).toString("utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       if (stopped) fail(new PreviewError(stopped));
-      else if (code !== 0) fail(new PreviewError(`The source could not be rendered: ${messages.join(" ").replaceAll(`${cwd}/`, "") || `Pandoc ended with ${code}`}`));
+      else if (code !== 0) fail(new PreviewError(`The source could not be rendered: ${messages.join(" ").replaceAll(`${cwd}/`, "").replaceAll(`${dirname(cwd)}/`, "") || `Pandoc ended with ${code}`}`));
       else done({ html: Buffer.concat(out).toString("utf8"), messages });
     });
     child.stdin.end(source);
@@ -124,15 +134,15 @@ const attributeOf = (tag: string, name: string) => {
   return m ? unescapeHtml(m[1] ?? m[2] ?? m[3]) : "";
 };
 
-/** Each image as data, where it was sent, or as a placeholder that gives its address. Adds what wasn't sent to `missing`. */
-function placeImages(html: string, files: SentFiles, missing: Set<string>): string {
+/** Each image as data, where it was sent or fetched, or as a placeholder that gives its address. Adds what wasn't sent to `missing`. */
+function placeImages(html: string, files: SentFiles, missing: Set<string>, fetched: Map<string, string>): string {
   return html.replace(IMG_RE, (tag) => {
     const src = attributeOf(tag, "src");
     if (/^data:image\//i.test(src)) return tag;
     const path = findImage(src, files);
     const alt = attributeOf(tag, "alt");
-    if (path) {
-      const uri = `data:${MIME_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream"};base64,${files.bytes(path).toString("base64")}`;
+    const uri = path ? `data:${MIME_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream"};base64,${files.bytes(path).toString("base64")}` : fetched.get(src);
+    if (uri) {
       const size = ["width", "height"].map((name) => [name, attributeOf(tag, name)]).filter(([, value]) => value);
       const style = attributeOf(tag, "style");
       return `<img src="${uri}" alt="${escapeHtml(alt)}"${size.map(([n, v]) => ` ${n}="${escapeHtml(v)}"`).join("")}${style ? ` style="${escapeHtml(style)}"` : ""}>`;
@@ -174,14 +184,24 @@ ${body}
 }
 
 /**
- * The source as the HTML output shows it, from only what the application sent. Pandoc runs in a new folder that holds
+ * The source as the HTML output shows it, from only what the application sent, or with `look_up` what this suite's
+ * services say of it. Pandoc runs in a new folder that holds
  * the sent files and nothing else, with no environment of ours, no other program to call, and no path or option taken
  * from the source on its command line. It is stopped before `deadline`, so that whoever is waiting can clean up after it.
  */
 export async function previewSource(db: DB, input: PreviewInput, deadline = Infinity): Promise<PreviewResult> {
   const { source, files, bibliography } = input;
   const stage = input.stage ?? "final";
-  const { scan, issues, missing_files, missing_quotes } = await checkSource(db, input);
+  const services = input.look_up ? lookups() : undefined;
+  const { credit } = input;
+  // Started now, to run beside the check, which waits for the quotes.
+  const creditLookup: Promise<CreditLookup | Lookups["credit"]> = (async () => {
+    if (credit && "line" in credit) return { response: { creditLine: credit.line, warnings: [], errors: [] } };
+    if (!services) return { unavailable: "the application sent no credit" };
+    // Without a credit, the source may name who contributed, and that lookup has the same limit.
+    return credit ? services.credit(credit.provenance) : services.credit;
+  })();
+  const { scan, issues, missing_files, missing_quotes, lookup } = await checkSource(db, input, services);
   const missing = new Set(missing_files);
   const warnings: string[] = [];
 
@@ -197,15 +217,11 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
 
   // No service is asked: concepts get the addresses their names give, without labels.
   const env = { TERMINOLOGY_BASE: "off", TERMINOLOGY_PUBLIC_URL: process.env.TERMINOLOGY_PUBLIC_URL };
-  const manifest = await buildProvenanceManifest(source, env, quoteLookup(input.quotes));
+  const manifest = await buildProvenanceManifest(source, env, lookup);
   const disclosure = await resolveAiDisclosure({
     markdown: source,
-    ...(input.credit
-      ? {
-          credit: { provenance: {}, ...(input.credit.placement ? { placement: input.credit.placement } : {}) },
-          creditLookup: { response: { creditLine: input.credit.line, warnings: [], errors: [] } },
-        }
-      : { creditLookup: { unavailable: "the application sent no credit" } }),
+    ...(credit ? { credit: { provenance: {}, ...(credit.placement ? { placement: credit.placement } : {}) } } : {}),
+    creditLookup: await creditLookup,
   });
   warnings.push(...disclosure.warnings);
 
@@ -243,9 +259,19 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
         return file;
       });
     // The resources filter checks the citation style's path, so this copy goes with the sent files, under a name none of them has.
-    const style = named("csl")[0];
-    const csl = style && join(root, `${basename(work)}.csl`);
-    if (csl) writeFileSync(csl, files.bytes(style));
+    const csl = join(root, `${basename(work)}.csl`);
+    const style = styleOf(input.csl, named("csl")[0], files, warnings);
+    if (style) writeFileSync(csl, style);
+
+    // The author's records first: only what they lack is looked up.
+    const authors = copies("bibliography");
+    if (input.bibtex_content) {
+      const file = join(work, "sent.bib");
+      writeFileSync(file, input.bibtex_content);
+      authors.push(file);
+    }
+    const records = [...bibliography];
+    if (services) records.push(...(await lookedUp(source, services, bibliography, authors, warnings)));
 
     const args = [
       "+RTS", "-M1g", "-RTS",
@@ -257,9 +283,9 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
       ...[LUA_AI_DISCLOSURE_FILTER, LUA_SEMANTICS_FILTER, LUA_TITLE_FILTER, LUA_RUNNING_HEADERS_FILTER, LUA_RESOURCES_FILTER].map((f) => `--lua-filter=${f}`),
       "--citeproc",
       // Always given, so that a path in the source's own metadata is never read.
-      `--bibliography=${own("bibliography.json", bibliography)}`,
-      ...copies("bibliography").map((file) => `--bibliography=${file}`),
-      ...(csl ? [`--csl=${csl}`] : []),
+      `--bibliography=${own("bibliography.json", records)}`,
+      ...authors.map((file) => `--bibliography=${file}`),
+      ...(style ? [`--csl=${csl}`] : []),
       `--metadata-file=${own("defaults.json", { lang: "en", pagetitle: "Preview" })}`,
       "-M", `build-stage=${stage}`,
       "-M", `provenance-manifest=${own("provenance.json", manifest)}`,
@@ -272,7 +298,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
     html = rendered.html;
     for (const message of rendered.messages) {
       const key = /Citeproc: citation (\S+) not found/.exec(message)?.[1];
-      if (key) issues.push(unresolvedCitation(source, key));
+      if (key) issues.push(unresolvedCitation(source, key, Boolean(services)));
       else if (isAboutPandocData(message)) continue;
       // What these say about files is in `issues` and `missing_files`.
       else if (!/^\[(?:include|resources)\]/.test(message)) warnings.push(message.replaceAll(`${root}/`, "").replaceAll(`${work}/`, ""));
@@ -280,18 +306,63 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  const body = withoutPageTags(placeImages(html, files, missing));
+  const addresses = input.look_up ? [...html.matchAll(IMG_RE)].map(([tag]) => attributeOf(tag, "src")) : [];
+  const fetched = await webImages(addresses, Math.min(6000, deadline - Date.now() - 2000));
+  const body = withoutPageTags(placeImages(html, files, missing, fetched));
   return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings };
 }
 
-function unresolvedCitation(source: string, key: string): ValidationIssue {
+/** The citation style to use, as its file's content; undefined for Pandoc's own. */
+function styleOf(name: string | undefined, fromSource: string | undefined, files: SentFiles, warnings: string[]): Buffer | undefined {
+  const known = bundledCslNames();
+  const bundled = (style: string) => {
+    const plain = style.trim().replace(/\.csl$/i, "");
+    return known.includes(plain) ? readFileSync(resolveCslPath(plain, ASSETS_DIR)) : undefined;
+  };
+  if (name?.trim()) {
+    const style = bundled(name);
+    if (style) return style;
+    warnings.push(`There is no citation style named '${name}', so the usual one is shown. There are: ${known.join(", ")}.`);
+  }
+  if (fromSource) return files.bytes(fromSource);
+  const usual = ghostCsl(undefined);
+  if (!usual) return undefined;
+  try {
+    return readFileSync(resolveCslPath(usual, PROJECT_ROOT)); // as the Ghost render finds it
+  } catch {
+    warnings.push(`The citation style set for Ghost posts can't be read, so ${DEFAULT_GHOST_CSL} is shown.`);
+    return bundled(DEFAULT_GHOST_CSL);
+  }
+}
+
+/** Library records for the works that the source cites and the author's own records lack. */
+async function lookedUp(source: string, services: Lookups, sent: Record<string, unknown>[], authors: string[], warnings: string[]): Promise<Record<string, unknown>[]> {
+  const { bracketed, narrative } = citedKeys(extractFrontmatter(source).bodyLines.join("\n"));
+  if (!bracketed.size && !narrative.size) return [];
+  const own = new Set(sent.map((item) => String(item.id)));
+  for (const file of authors) {
+    // Other kinds would take Pandoc to read, outside its isolation.
+    const keys = /\.(?:bib|bibtex|biblatex|json)$/i.test(file) ? bibliographyFileKeys(file) : null;
+    if (!keys) {
+      warnings.push("The source's own bibliography can't be read for its keys, so no library records were looked up.");
+      return [];
+    }
+    for (const key of keys) own.add(key);
+  }
+  const { items, report } = await services.bibliography([...bracketed, ...narrative], own, bracketed);
+  // The first says which were found nowhere, and each of those is an issue with its line.
+  warnings.push(...report.warnings.slice(report.missing.length ? 1 : 0));
+  return items;
+}
+
+function unresolvedCitation(source: string, key: string, looked: boolean): ValidationIssue {
   const at = findCitations(source).find((c) => c.keys.includes(key))?.start;
   const line = at === undefined ? 1 : source.slice(0, at).split("\n").length;
   return {
     severity: "warning",
     code: "citation-unresolved",
     line,
-    message: `No record was sent for @${key}${at === undefined ? "" : ` (line ${line})`}, so the preview shows its key.`,
+    message: `No record was ${looked ? "found" : "sent"} for @${key}${at === undefined ? "" : ` (line ${line})`}, so the preview shows its key.`,
     suggestion: "Check the citekey, or add the work to the bibliography.",
   };
 }

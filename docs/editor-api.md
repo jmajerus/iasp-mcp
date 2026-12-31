@@ -11,7 +11,7 @@ For applications that let people edit IASP. The application's own server calls t
 
 They answer on the main port only: on the LAN, or through the tunnel with a Cloudflare Access token. Requests are JSON (`content-type: application/json`), and an unknown field is refused. An error is `{"error": "…"}` with status 400 (a wrong request), 408 (it took over 30 seconds to arrive), 413 (over 16 MB), 415, 422 (a source that can't be read or rendered) or 503 (busy).
 
-Nothing is kept between requests, no other service is asked, and nothing that a source names is opened. What a source needs, the application sends. What is missing comes back in `missing_files` and `missing_quotes`, so an application can send the source first, look up what is missing, and send it again.
+Nothing is kept between requests. Unless a preview asks for [lookups](#lookups), no other service is asked and nothing that a source names is opened. What a source needs, the application sends. What is missing comes back in `missing_files` and `missing_quotes`, so an application can send the source first, look up what is missing, and send it again.
 
 ## What to send
 
@@ -24,9 +24,29 @@ Nothing is kept between requests, no other service is asked, and nothing that a 
 | `quotes` | check, preview | Saved quotes by ID: `{"12": {"kind": "quote", "text": "…", "citekey": "…", "former_citekeys": ["…"], "locator": "p. 3"}}` |
 | `blocks` | check, preview | The only blocks allowed, such as `"epigraph note.insight"` or a list. Any other is an error in `issues` |
 | `bibliography` | preview | CSL JSON records |
-| `credit` | preview | `{"line": "…", "placement": "titlepage"}`: the credit line as provenance-mcp made it. Without it, the source's own `ai-disclosure` statement is used |
+| `bibtex_content` | preview | More records, as BibTeX |
+| `csl` | preview | A bundled citation style by name, such as `chicago-author-date`. Without it, the source's own is used if that file was sent, or else the style that Ghost posts get. An unknown name is a warning |
+| `credit` | preview | `{"line": "…", "placement": "titlepage"}`: the credit line as provenance-mcp made it. With `look_up`, `{"provenance": {…}}` has the line made. Without `credit`, the source's own `ai-disclosure` statement is used |
+| `look_up` | preview | `true` to have iasp-mcp look up what wasn't sent. See [Lookups](#lookups) |
 
 **Before supplying a file from `missing_files`, check that the author may read it.** The names come from the source. Paths that are absolute, hidden or outside the project are never listed, and are refused in `files`.
+
+## Lookups
+
+With `"look_up": true`, a preview asks this suite's own services, as `render_document` does:
+
+| What | From | Limit |
+|---|---|---|
+| Saved quotes, by the ID in each marker, and whether an older citekey is the same work | quote-mcp, holdings-mcp | 200 quotes |
+| Records for the works cited | holdings-mcp (Zotero), corpus-mcp (Calibre) | |
+| The credit line, from `credit.provenance` or the source's own | provenance-mcp | |
+| Web images | Public addresses only, as in the HTML output | 30 images of 5 MB, 20 MB in all (counting downloads under way), 3 seconds each and 6 in all |
+
+- **What was sent wins**, and is never asked for again.
+- **A lookup that fails costs only itself.** The services share 10 seconds. The quotes and works that weren't found show as unchecked or unresolved, and `warnings` or the issue says why.
+- **The renderer still reaches nothing.** The answers are handed to it as if the application had sent them. Included files and images in the project folder are never looked up.
+
+`check` and `compare` never look anything up.
 
 ## What comes back
 
@@ -40,7 +60,7 @@ Nothing is kept between requests, no other service is asked, and nothing that a 
 <iframe sandbox="" srcdoc="…the html, escaped as an attribute…"></iframe>
 ```
 
-The page starts with a policy that lets it load nothing, and the empty `sandbox` stops scripts, forms and access to the page around it. Use both. An image that wasn't sent shows as a placeholder with its address, and so does every web image. An image's path is always read from the project root, even in an included file, as in every output.
+The page starts with a policy that lets it load nothing, and the empty `sandbox` stops scripts, forms and access to the page around it. Use both. An image that wasn't sent shows as a placeholder with its address, and so does a web image that wasn't looked up. An image's path is always read from the project root, even in an included file, as in every output.
 
 **compare:** `identical`, `changes`, `blank_lines_changed_at`, `line_endings_changed` and `missing_files`. Each change is a passage: a paragraph, heading, code block, fence line or front-matter key.
 
@@ -74,4 +94,4 @@ It posts `{before, after}` to `compare-endpoint`, the application's own route, w
 
 Each request runs in a thread of its own and is stopped after 30 seconds, or 20 for the rendering. Four run at once and 40 can wait. Includes may nest 8 deep and number 1,000 in all.
 
-The preview runs Pandoc in a new folder that holds only the files sent, without this server's environment and with no other program within reach. It uses the same filters as the HTML output, apart from [the one that finds files](../assets/lua/preview/iasp/paths.lua).
+The preview runs Pandoc in a new folder that holds only the files sent, without this server's environment and with no other program within reach. It uses the same filters as the HTML output, apart from [the one that finds files](../assets/lua/preview/iasp/paths.lua). Its default citation style is that of Ghost posts.

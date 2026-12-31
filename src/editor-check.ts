@@ -3,6 +3,7 @@ import { pairKey, type SameWorkResolver } from "./citekey-aliases.js";
 import type { DB } from "./db.js";
 import { type AstNode, documentNodes, parseFenceHeader } from "./ghost.js";
 import { classifyClasses, parseHeadingLine, type ValidationIssue, validateMarkdown } from "./markdown.js";
+import type { Lookups } from "./editor-lookup.js";
 import type { FetchedQuote, QuoteLookup } from "./provenance.js";
 import { checkQuotes, scanQuotePassages } from "./quote-check.js";
 import { type IncludeProblem, isHidden, MAX_INCLUDE_DEPTH, MAX_INCLUDES, OUTSIDE, scanSource, type SentFiles, type SourceScan } from "./sent-files.js";
@@ -112,25 +113,35 @@ function blockIssues(db: DB, source: string, allowed: string[]): ValidationIssue
 
 /**
  * What validate_markdown checks, from only what the application sent: no other service is asked and no file is opened.
- * Files and quotes that the stage leaves out aren't asked for.
+ * With `services`, saved quotes that weren't sent are looked up. Files and quotes that the stage leaves out aren't
+ * asked for.
  */
-export async function checkSource(db: DB, input: CheckInput): Promise<CheckResult & { scan: SourceScan }> {
+export async function checkSource(db: DB, input: CheckInput, services?: Lookups): Promise<CheckResult & { scan: SourceScan; lookup: QuoteLookup }> {
   const { source, files } = input;
   const scan = scanSource(source, files, input.stage ?? "final");
-  const lookup = quoteLookup(input.quotes);
+  const sent = quoteLookup(input.quotes);
+  const needed = new Set<number>();
+  for (const p of scanQuotePassages(source).passages) {
+    if (!p.legacy && p.kind !== "none" && !sent.quotes.has(p.id) && !isHidden(scan, p.line)) needed.add(p.id);
+  }
+  const found = services && (await services.quotes([...needed]));
+  // Those that were sent win, and are used even when quote-mcp can't be asked for the rest.
+  const lookup: QuoteLookup = !found
+    ? sent
+    : { quotes: new Map([...found.quotes, ...sent.quotes]), errors: found.errors, ...(found.unavailable ? { notFound: found.unavailable } : {}) };
 
   const sameWork: SameWorkResolver = async (pairs) => {
     const former = new Set<string>();
     for (const { citekey, former_citekeys } of Object.values(input.quotes)) {
       for (const old of (citekey && former_citekeys) || []) former.add(pairKey(old, citekey!));
     }
-    return { same: new Set(pairs.map(([cited, saved]) => pairKey(cited, saved)).filter((pair) => former.has(pair))) };
+    const same = new Set(pairs.map(([cited, saved]) => pairKey(cited, saved)).filter((pair) => former.has(pair)));
+    const rest = pairs.filter(([cited, saved]) => !same.has(pairKey(cited, saved)));
+    if (!services || !rest.length) return { same };
+    const asked = await services.sameWork(rest);
+    return { ...asked, same: new Set([...same, ...asked.same]) };
   };
   const quotes = await checkQuotes(source, { lookup, sameWork });
-  const missingQuotes = new Set<number>();
-  for (const p of scanQuotePassages(source).passages) {
-    if (!p.legacy && p.kind !== "none" && !lookup.quotes.has(p.id) && !isHidden(scan, p.line)) missingQuotes.add(p.id);
-  }
   const hiddenUnchecked = (i: ValidationIssue) => i.code === "quote-text-unchecked" && isHidden(scan, i.line);
 
   const issues = [
@@ -140,5 +151,5 @@ export async function checkSource(db: DB, input: CheckInput): Promise<CheckResul
     ...(await checkAiDisclosure(source, { creditLookup: { unavailable: "the provenance editor checks the rest" } })),
     ...(input.blocks ? blockIssues(db, source, input.blocks) : []),
   ].sort((a, b) => a.line - b.line);
-  return { issues, missing_files: scan.missing, missing_quotes: [...missingQuotes], scan };
+  return { issues, missing_files: scan.missing, missing_quotes: [...needed].filter((id) => !lookup.quotes.has(id)), scan, lookup };
 }
