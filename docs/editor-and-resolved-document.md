@@ -232,7 +232,7 @@ The containers are `essays` and `blog`. Adding a site means setting up another c
 
 - **The database is SQLite**, in a file in the container. The settings give its path. Each instance is one server process with few writers, so a separate database server would be one more thing to run for little gain. Checking the version and adding the new one is one transaction.
 - **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night, and a copy is kept outside the container. Restoring one is tested before essays move in.
-- **A deploy names its instance**, as in `npm run deploy -- essays`. It backs up the database before migrating it, and goes back to the previous release and that backup if the new release doesn't start. `/health` says which release is running, so one instance can be upgraded and tried before the other.
+- **A deploy names its instance**, as in `npm run deploy -- essays`. It stops the app, backs up the database, migrates it, starts the new release and checks `/health`. If any step after the backup fails, it goes back to the previous release and that backup. The app accepts no saves until the check has passed, so going back never loses one. `/health` says which release is running, so one instance can be upgraded and tried before the other.
 - **The save rules are checked in the app's own tests.** The repository keeps a copy of iasp-mcp's test cases, with a command to refresh it, as iasp-mcp does with the cases from `iasp`.
 - **The endpoints and elements stay in iasp-mcp.** Concept Clusters needs the same ones. The app passes on the elements' script and doesn't keep a copy, so it can't fall behind.
 
