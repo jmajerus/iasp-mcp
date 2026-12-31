@@ -231,7 +231,7 @@ The app's code is in its own repository, `iasp-publisher`. Each instance runs in
 The containers are `essays` and `blog`. Adding a site means setting up another container with its own settings, not changing the code.
 
 - **The database is SQLite**, in a file in the container. The settings give its path. Each instance is one server process with few writers, so a separate database server would be one more thing to run for little gain. Checking the version and adding the new one is one transaction.
-- **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night, and a copy is kept outside the container. Restoring one is tested before essays move in.
+- **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night. Proxmox Backup Server already backs up every container, which keeps copies outside it. Restoring an instance from both is tested before essays move in.
 - **A deploy names its instance**, as in `npm run deploy -- essays`. It stops the app, backs up the database, migrates it, starts the new release and checks `/health`. If any step after the backup fails, it goes back to the previous release and that backup. The app accepts no saves until the check has passed, so going back never loses one. `/health` says which release is running, so one instance can be upgraded and tried before the other.
 - **The save rules are checked in the app's own tests.** The repository keeps a copy of iasp-mcp's test cases, with a command to refresh it, as iasp-mcp does with the cases from `iasp`.
 - **The endpoints and elements stay in iasp-mcp.** Concept Clusters needs the same ones. The app passes on the elements' script and doesn't keep a copy, so it can't fall behind.
@@ -343,11 +343,10 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 - **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
 - **One operation can change live posts.** It accepts only a publishing app's server, for that instance's own site, and every use is recorded with the person who approved it.
 - **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
-- **Losing a container could lose the originals.** Published text is also on Ghost, but not its IASP source, drafts or history. The copy kept outside the container is what protects them.
+- **Losing a container could lose the originals.** Published text is also on Ghost, but not its IASP source, drafts or history. The copies on Proxmox Backup Server are what protects them.
 
 ## Open questions
 
 1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
 2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
 3. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
-4. **Where the outside copy of each backup goes.** Proposed: the Proxmox backup of the whole container, taken after the instance's own nightly one, so that it always includes a complete copy of the database.
