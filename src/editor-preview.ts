@@ -5,8 +5,8 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from
 import { type AiPlacement, type CreditLookup, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
 import { bibliographyFileKeys } from "./bibliography.js";
 import { citedKeys, findCitations } from "./citeproc.js";
-import { bundledCslNames, ghostCsl, resolveCslPath } from "./csl.js";
-import type { DB } from "./db.js";
+import { bundledCslNames, DEFAULT_GHOST_CSL, ghostCsl, resolveCslPath } from "./csl.js";
+import { type DB, PROJECT_ROOT } from "./db.js";
 import { type CheckInput, type CheckResult, checkSource } from "./editor-check.js";
 import { type Lookups, lookups, webImages } from "./editor-lookup.js";
 import { MIME_TYPES } from "./embed-resources.js";
@@ -195,10 +195,11 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
   const services = input.look_up ? lookups() : undefined;
   const { credit } = input;
   // Started now, to run beside the check, which waits for the quotes.
-  const creditLookup: Promise<CreditLookup | undefined> = (async () => {
+  const creditLookup: Promise<CreditLookup | Lookups["credit"]> = (async () => {
     if (credit && "line" in credit) return { response: { creditLine: credit.line, warnings: [], errors: [] } };
     if (!services) return { unavailable: "the application sent no credit" };
-    return credit && services.credit(credit.provenance);
+    // Without a credit, the source may name who contributed, and that lookup has the same limit.
+    return credit ? services.credit(credit.provenance) : services.credit;
   })();
   const { scan, issues, missing_files, missing_quotes, lookup } = await checkSource(db, input, services);
   const missing = new Set(missing_files);
@@ -324,7 +325,14 @@ function styleOf(name: string | undefined, fromSource: string | undefined, files
     warnings.push(`There is no citation style named '${name}', so the usual one is shown. There are: ${known.join(", ")}.`);
   }
   if (fromSource) return files.bytes(fromSource);
-  return bundled(ghostCsl(undefined) ?? "");
+  const usual = ghostCsl(undefined);
+  if (!usual) return undefined;
+  try {
+    return readFileSync(resolveCslPath(usual, PROJECT_ROOT)); // as the Ghost render finds it
+  } catch {
+    warnings.push(`The citation style set for Ghost posts can't be read, so ${DEFAULT_GHOST_CSL} is shown.`);
+    return bundled(DEFAULT_GHOST_CSL);
+  }
 }
 
 /** Library records for the works that the source cites and the author's own records lack. */

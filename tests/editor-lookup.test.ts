@@ -1,10 +1,13 @@
 import { once } from "node:events";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { resolveAiDisclosure } from "../src/ai-credit.js";
+import { BUNDLED_CSL_DIR } from "../src/csl.js";
 import { openDb } from "../src/db.js";
 import { runEditorJob } from "../src/editor-jobs.js";
 import { lookups, webImages } from "../src/editor-lookup.js";
@@ -23,6 +26,8 @@ let server: http.Server;
 let base: string;
 let heard: string[];
 let credited: unknown;
+let open = 0;
+let mostOpen = 0;
 const reply = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
 beforeAll(async () => {
@@ -51,7 +56,13 @@ beforeAll(async () => {
       credited = JSON.parse(body);
       return void res.end(JSON.stringify({ creditLine: "By Claude, with <Ana>", warnings: [], errors: [] }));
     }
-    if (url === "/slow.png") return; // never answers
+    if (url.startsWith("/slow.png")) return; // never answers
+    if (url.startsWith("/large")) {
+      open++;
+      mostOpen = Math.max(mostOpen, open);
+      setTimeout(() => (open--, res.writeHead(200, { "content-type": "image/png" }).end(Buffer.alloc(4.5 * 1024 * 1024))), 50);
+      return;
+    }
     if (url.endsWith(".png")) return void res.writeHead(200, { "content-type": "image/png" }).end(url === "/big.png" ? Buffer.alloc(6 * 1024 * 1024) : PNG);
     res.writeHead(200, { "content-type": "text/html" }).end("<p>A page</p>");
   });
@@ -91,6 +102,21 @@ describe.skipIf(!detectToolchain().pandoc.available)("the preview with look_up",
     expect(credited).toEqual({ provenance, params: { mixedDefault: "humanPrimary" } });
     expect(got.html).toContain(`<img src="data:image/png;base64,${PNG.toString("base64")}" alt="A tide">`);
     expect(got.html).toContain(`Image not shown: Gone <code>${base}/page</code>`);
+  });
+
+  it("asks for the credit that the source itself names, within the same limits", async () => {
+    const source = "---\nauthor: Ana\nprovenance:\n  contributors: [Claude, Ana]\nai-disclosure:\n  placement: titlepage\n---\n\nText.\n";
+    expect((await run({ source, look_up: true })).html).toContain("By Claude, with &lt;Ana&gt;");
+    expect(credited).toEqual({ provenance: { contributors: ["Claude", "Ana"] }, params: { mixedDefault: "humanPrimary", authors: ["Ana"] } });
+    heard = [];
+    expect((await run({ source })).html).not.toContain("By Claude");
+    expect(heard).toEqual([]);
+
+    const asked: unknown[] = [];
+    const none = await resolveAiDisclosure({ markdown: source, creditLookup: async (...args) => (asked.push(args), { unavailable: "the lookup took too long" }) });
+    expect(asked).toEqual([[{ contributors: ["Claude", "Ana"] }, ["Ana"]]]);
+    expect(none.warnings).toEqual(["No credit line: the lookup took too long."]);
+    expect(heard).toEqual([]);
   });
 
   it("finds a misquote and a former citekey", async () => {
@@ -143,6 +169,22 @@ describe.skipIf(!detectToolchain().pandoc.available)("the preview with look_up",
     }
   });
 
+  it("uses the style set for Ghost posts, also when it is a file", async () => {
+    const source = "So it is [@sea2021tides, p. 4].\n";
+    try {
+      process.env.IASP_GHOST_CSL = join(BUNDLED_CSL_DIR, "chicago-author-date.csl");
+      const file = await run({ source, look_up: true });
+      expect([file.warnings, file.html]).toEqual([[], expect.stringMatching(/\(Sea\s+2021,\s+4\)/)]);
+      process.env.IASP_GHOST_CSL = "/nowhere/my.csl";
+      const gone = await run({ source, look_up: true });
+      expect(gone.warnings).toEqual([expect.stringContaining("set for Ghost posts can't be read")]);
+      expect(gone.warnings[0]).not.toContain("/nowhere");
+      expect(gone.html).toMatch(/Ann Sea, <em>The Sea Book<\/em>\s+\(2021\), 4/);
+    } finally {
+      delete process.env.IASP_GHOST_CSL;
+    }
+  });
+
   it("explains BibTeX that can't be read, without saying where it was kept", async () => {
     const got = await run({ source: "[@a]\n", bibtex_content: "@book{a, title={x" });
     expect([got.status, got.error]).toEqual([422, expect.stringContaining("could not be rendered")]);
@@ -179,5 +221,17 @@ describe("the limits on looking up", () => {
     process.env.IASP_MEDIA_HOSTS = new URL(base).host;
     await webImages(Array.from({ length: 40 }, (_, i) => `${base}/${i}.png`));
     expect(heard).toHaveLength(30);
+  });
+
+  it("never has more than 20 MB of images, counting those on their way", async () => {
+    mostOpen = 0;
+    const found = await webImages(Array.from({ length: 8 }, (_, i) => `${base}/large${i}`));
+    expect(mostOpen).toBe(4); // of up to 5 MB each
+    expect(found.size).toBe(4); // of 4.5 MB each
+  });
+
+  it("goes on to the other images when some servers never answer", async () => {
+    const slow = Array.from({ length: 4 }, (_, i) => `${base}/slow.png?${i}`);
+    expect([...(await webImages([...slow, `${base}/a.png`])).keys()]).toEqual([`${base}/a.png`]);
   });
 });

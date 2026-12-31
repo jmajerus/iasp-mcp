@@ -40,7 +40,7 @@ With `"look_up": true`, a preview asks this suite's own services, as `render_doc
 | Saved quotes, by the ID in each marker, and whether an older citekey is the same work | quote-mcp, holdings-mcp | 200 quotes |
 | Records for the works cited | holdings-mcp (Zotero), corpus-mcp (Calibre) | |
 | The credit line, from `credit.provenance` or the source's own | provenance-mcp | |
-| Web images | Public addresses only, as in the HTML output | 30 images of 5 MB, 20 MB in all, 6 seconds |
+| Web images | Public addresses only, as in the HTML output | 30 images of 5 MB, 20 MB in all (counting downloads under way), 3 seconds each and 6 in all |
 
 - **What was sent wins**, and is never asked for again.
 - **A lookup that fails costs only itself.** The services share 10 seconds. The quotes and works that weren't found show as unchecked or unresolved, and `warnings` or the issue says why.

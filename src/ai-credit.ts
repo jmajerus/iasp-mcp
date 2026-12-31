@@ -198,8 +198,8 @@ export interface ResolveDisclosureInput {
   /** True when `legacy` came from a sidecar file (it then gets a deprecation warning). */
   legacyFromSidecar?: boolean;
   env?: NodeJS.ProcessEnv;
-  /** For tests: skip the network and use this answer. */
-  creditLookup?: CreditLookup;
+  /** The answer to use, or what to ask for it, in place of provenance-mcp. */
+  creditLookup?: CreditLookup | ((provenance: unknown, authors: string[]) => Promise<CreditLookup>);
   /**
    * Who contributed, from whoever keeps the source (Concept Clusters' stamped record), with where to print
    * it. Given, it is the whole disclosure: the source's own `provenance` and `ai-disclosure` are not read.
@@ -237,7 +237,11 @@ async function creditLineFor(
   input: ResolveDisclosureInput,
   warnings: string[],
 ): Promise<{ line?: string; credit?: CreditResponse }> {
-  const lookup = input.creditLookup ?? (await fetchCreditLine(provenance, { authors, env: input.env }));
+  const { creditLookup } = input;
+  const lookup =
+    typeof creditLookup === "function"
+      ? await creditLookup(provenance, authors)
+      : (creditLookup ?? (await fetchCreditLine(provenance, { authors, env: input.env })));
   if (lookup.unavailable) {
     warnings.push(`No credit line: ${lookup.unavailable}.`);
     return {};
