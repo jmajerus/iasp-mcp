@@ -6,6 +6,7 @@ import type { JWTVerifyGetKey } from "jose";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { type DB, PROJECT_ROOT } from "./db.js";
+import { editorRoutes } from "./editor-api.js";
 import { FAVICON } from "./favicon.js";
 import { healthStatus } from "./health.js";
 import { adminPage, homePage } from "./home.js";
@@ -183,6 +184,7 @@ export function servePublic(db: DB, options: { host: string; port: number }): Pr
 
 export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const access = options.access ?? requestAccessConfig(process.env, ["iasp-mcp", "iasp-mcp.localdomain"]);
+  const editor = editorRoutes(db);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
@@ -221,6 +223,8 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
         return serveRender(req, res, url.pathname);
       }
 
+      if (await editor.handle(req, res, url.pathname)) return;
+
       if (url.pathname !== "/mcp" && !rootMcp) {
         res.writeHead(404).end();
         return;
@@ -258,6 +262,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
     }
   });
 
+  server.on("close", () => void editor.close());
   return new Promise((resolveServer) =>
     server.listen(options.port, options.host, () => {
       const a = server.address();

@@ -1,0 +1,290 @@
+import { spawn } from "node:child_process";
+import { accessSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { type AiPlacement, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
+import { findCitations } from "./citeproc.js";
+import type { DB } from "./db.js";
+import { type CheckInput, type CheckResult, checkSource, quoteLookup } from "./editor-check.js";
+import { MIME_TYPES } from "./embed-resources.js";
+import type { ValidationIssue } from "./markdown.js";
+import { buildProvenanceManifest, terminologyPublicBase } from "./provenance.js";
+import {
+  ASSETS_DIR,
+  CSS_HTML,
+  CSS_SHARED,
+  LUA_AI_DISCLOSURE_FILTER,
+  LUA_RESOURCES_FILTER,
+  LUA_RUNNING_HEADERS_FILTER,
+  LUA_SEMANTICS_FILTER,
+  LUA_TITLE_FILTER,
+  PANDOC_READER,
+} from "./render.js";
+import { findImage, projectPath, type SentFiles } from "./sent-files.js";
+
+export interface PreviewInput extends CheckInput {
+  /** CSL JSON records for the works cited. */
+  bibliography: Record<string, unknown>[];
+  /** The credit line as provenance-mcp made it, and where to print it. */
+  credit?: { line: string; placement?: AiPlacement };
+}
+
+export interface PreviewResult extends CheckResult {
+  html: string;
+  /** What the renderer said that belongs to no line. */
+  warnings: string[];
+}
+
+/** The preview could not be made, for a reason worth showing the person. */
+export class PreviewError extends Error {
+  constructor(
+    message: string,
+    readonly status: 422 | 503 = 422,
+  ) {
+    super(message);
+  }
+}
+
+/** The first thing in the page. An image shows only as data already in the page, and nothing else loads or runs. */
+export const PREVIEW_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
+
+const TIMEOUT_MS = 20_000;
+const MAX_HTML = 40 * 1024 * 1024;
+
+/** Pandoc's own path: it runs with an empty PATH, so that no filter can start another program. */
+function pandocPath(): string {
+  for (const folder of (process.env.PATH ?? "").split(delimiter)) {
+    if (!folder || !isAbsolute(folder)) continue;
+    const file = join(folder, "pandoc");
+    try {
+      accessSync(file, constants.X_OK);
+      return file;
+    } catch {
+      // not in this folder
+    }
+  }
+  throw new PreviewError("Pandoc is not installed, so there is no preview.", 503);
+}
+
+function runPandoc(args: string[], source: string, cwd: string, timeoutMs: number): Promise<{ html: string; messages: string[] }> {
+  const command = pandocPath();
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, {
+      cwd,
+      // Nothing of this server's environment, such as its keys, is passed on.
+      env: { PATH: "/nonexistent", HOME: cwd, LC_ALL: "C.UTF-8", LUA_PATH: `${resolve(ASSETS_DIR, "lua/preview")}/?.lua;;` },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    let size = 0;
+    let stopped: string | undefined;
+    const stop = (why: string) => {
+      stopped ??= why;
+      child.kill("SIGKILL");
+    };
+    const timer = setTimeout(() => stop("The preview took too long, so it was stopped."), timeoutMs);
+    const take = (into: Buffer[]) => (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_HTML) stop("The preview is too large to show.");
+      else into.push(chunk);
+    };
+    child.stdout.on("data", take(out));
+    child.stderr.on("data", take(err));
+    child.stdin.on("error", () => {}); // it stopped before reading everything; its exit says why
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      fail(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const messages = Buffer.concat(err).toString("utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (stopped) fail(new PreviewError(stopped));
+      else if (code !== 0) fail(new PreviewError(`The source could not be rendered: ${messages.join(" ").replaceAll(`${cwd}/`, "") || `Pandoc ended with ${code}`}`));
+      else done({ html: Buffer.concat(out).toString("utf8"), messages });
+    });
+    child.stdin.end(source);
+  });
+}
+
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const unescapeHtml = (text: string) =>
+  text.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+
+const IMG_RE = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+const attributeOf = (tag: string, name: string) => {
+  const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'<>]+))`, "i").exec(tag);
+  return m ? unescapeHtml(m[1] ?? m[2] ?? m[3]) : "";
+};
+
+/** Each image as data, where it was sent, or as a placeholder that gives its address. Adds what wasn't sent to `missing`. */
+function placeImages(html: string, files: SentFiles, missing: Set<string>): string {
+  return html.replace(IMG_RE, (tag) => {
+    const src = attributeOf(tag, "src");
+    if (/^data:image\//i.test(src)) return tag;
+    const path = findImage(src, files);
+    const alt = attributeOf(tag, "alt");
+    if (path) {
+      const uri = `data:${MIME_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream"};base64,${files.bytes(path).toString("base64")}`;
+      const size = ["width", "height"].map((name) => [name, attributeOf(tag, name)]).filter(([, value]) => value);
+      const style = attributeOf(tag, "style");
+      return `<img src="${uri}" alt="${escapeHtml(alt)}"${size.map(([n, v]) => ` ${n}="${escapeHtml(v)}"`).join("")}${style ? ` style="${escapeHtml(style)}"` : ""}>`;
+    }
+    if (projectPath(src)) missing.add(src);
+    return `<span class="iasp-image-not-shown">Image not shown${alt ? `: ${escapeHtml(alt)}` : ""} <code>${escapeHtml(src || "(no address)")}</code></span>`;
+  });
+}
+
+/**
+ * The tags that can make a browser look something up, or change where a page points, without loading what the policy
+ * covers. Written as text, wherever they stand.
+ */
+const withoutPageTags = (html: string) => html.replace(/<(?=\/?(?:link|meta|base)\b)/gi, "&lt;");
+
+const PREVIEW_STYLE = `.iasp-image-not-shown { display: inline-block; padding: 0.5em 0.75em; border: 1px dashed #999; color: #555; font-size: 0.9em; }
+.iasp-image-not-shown code { overflow-wrap: anywhere; }`;
+
+/** The whole page. Everything from the source is in `body`, after the policy. */
+function page(body: string): string {
+  const styles = [CSS_SHARED, CSS_HTML].map((file) => readFileSync(file, "utf8")).join("\n");
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${PREVIEW_POLICY}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<style>
+${styles}
+${PREVIEW_STYLE}
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+}
+
+/**
+ * The source as the HTML output shows it, from only what the application sent. Pandoc runs in a new folder that holds
+ * the sent files and nothing else, with no environment of ours, no other program to call, and no path or option taken
+ * from the source on its command line. It is stopped before `deadline`, so that whoever is waiting can clean up after it.
+ */
+export async function previewSource(db: DB, input: PreviewInput, deadline = Infinity): Promise<PreviewResult> {
+  const { source, files, bibliography } = input;
+  const stage = input.stage ?? "final";
+  const { scan, issues, missing_files, missing_quotes } = await checkSource(db, input);
+  const missing = new Set(missing_files);
+  const warnings: string[] = [];
+
+  for (const { line, target, from } of scan.nested) {
+    issues.push({
+      severity: "warning",
+      code: "nested-include",
+      line,
+      message: `'${from}' (line ${line}) includes '${target}', which this preview leaves out, as HTML, PDF and EPUB do. Ghost shows it.`,
+      suggestion: "Include it from the source itself if every output should have it.",
+    });
+  }
+
+  // No service is asked: concepts get the addresses their names give, without labels.
+  const env = { TERMINOLOGY_BASE: "off", TERMINOLOGY_PUBLIC_URL: process.env.TERMINOLOGY_PUBLIC_URL };
+  const manifest = await buildProvenanceManifest(source, env, quoteLookup(input.quotes));
+  const disclosure = await resolveAiDisclosure({
+    markdown: source,
+    ...(input.credit
+      ? {
+          credit: { provenance: {}, ...(input.credit.placement ? { placement: input.credit.placement } : {}) },
+          creditLookup: { response: { creditLine: input.credit.line, warnings: [], errors: [] } },
+        }
+      : { creditLookup: { unavailable: "the application sent no credit" } }),
+  });
+  warnings.push(...disclosure.warnings);
+
+  const metadata = readFrontMatter(source).data;
+  const named = (key: string) => {
+    const value = metadata[key];
+    const paths = (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+    return paths.flatMap((target) => {
+      const path = files.find(target.trim());
+      if (path && !files.isFolder(path)) return [path];
+      if (projectPath(target.trim())) missing.add(target.trim());
+      return [];
+    });
+  };
+
+  let html: string;
+  const work = mkdtempSync(join(tmpdir(), "iasp-preview-"));
+  try {
+    const root = join(work, "project");
+    const own = (name: string, content: unknown) => {
+      const file = join(work, name);
+      writeFileSync(file, JSON.stringify(content), "utf8");
+      return file;
+    };
+    mkdirSync(root);
+    for (const [path, bytes] of files.entries()) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), bytes);
+    }
+    // Copies under our own names, so that a path from the source isn't on the command line.
+    const copies = (key: string) =>
+      named(key).map((path, i) => {
+        const file = join(work, `${key}-${i}${/^\.[a-z]+$/i.test(extname(path)) ? extname(path) : ""}`);
+        writeFileSync(file, files.bytes(path));
+        return file;
+      });
+    // The resources filter checks the citation style's path, so this copy goes with the sent files, under a name none of them has.
+    const style = named("csl")[0];
+    const csl = style && join(root, `${basename(work)}.csl`);
+    if (csl) writeFileSync(csl, files.bytes(style));
+
+    const args = [
+      "+RTS", "-M1g", "-RTS",
+      "-",
+      "--sandbox",
+      "-f", PANDOC_READER,
+      "-t", "html",
+      `--template=${resolve(ASSETS_DIR, "templates/preview.html")}`,
+      ...[LUA_AI_DISCLOSURE_FILTER, LUA_SEMANTICS_FILTER, LUA_TITLE_FILTER, LUA_RUNNING_HEADERS_FILTER, LUA_RESOURCES_FILTER].map((f) => `--lua-filter=${f}`),
+      "--citeproc",
+      // Always given, so that a path in the source's own metadata is never read.
+      `--bibliography=${own("bibliography.json", bibliography)}`,
+      ...copies("bibliography").map((file) => `--bibliography=${file}`),
+      ...(csl ? [`--csl=${csl}`] : []),
+      `--metadata-file=${own("defaults.json", { lang: "en", pagetitle: "Preview" })}`,
+      "-M", `build-stage=${stage}`,
+      "-M", `provenance-manifest=${own("provenance.json", manifest)}`,
+      "-M", `iasp-ai-disclosure=${disclosure.position ? own("disclosure.json", { paragraphs: disclosure.paragraphs, variant: disclosure.variant, position: disclosure.position }) : ""}`,
+    ];
+    const termBase = terminologyPublicBase(env);
+    if (termBase) args.push("-M", `iasp-term-base=${termBase}`);
+
+    const rendered = await runPandoc(args, source, root, Math.max(1, Math.min(TIMEOUT_MS, deadline - Date.now() - 2000)));
+    html = rendered.html;
+    for (const message of rendered.messages) {
+      const key = /Citeproc: citation (\S+) not found/.exec(message)?.[1];
+      if (key) issues.push(unresolvedCitation(source, key));
+      // What these say about files is in `issues` and `missing_files`.
+      else if (!/^\[(?:include|resources)\]/.test(message)) warnings.push(message.replaceAll(`${root}/`, "").replaceAll(`${work}/`, ""));
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  const body = withoutPageTags(placeImages(html, files, missing));
+  return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings };
+}
+
+function unresolvedCitation(source: string, key: string): ValidationIssue {
+  const at = findCitations(source).find((c) => c.keys.includes(key))?.start;
+  const line = at === undefined ? 1 : source.slice(0, at).split("\n").length;
+  return {
+    severity: "warning",
+    code: "citation-unresolved",
+    line,
+    message: `No record was sent for @${key}${at === undefined ? "" : ` (line ${line})`}, so the preview shows its key.`,
+    suggestion: "Check the citekey, or add the work to the bibliography.",
+  };
+}
+

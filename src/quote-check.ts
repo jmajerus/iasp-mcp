@@ -405,6 +405,7 @@ function checkPassage(passage: QuotePassage, lookup: QuoteLookup, formerKeys: Se
     return unchecked("a corpus:quote marker holds a corpus-mcp id from before quotes moved to quote-mcp; save the quote with quote-mcp's add_quote and mark it <!-- quote <id> -->");
   }
   if (lookup.unavailable) return unchecked(lookup.unavailable);
+  if (!remote && lookup.notFound) return unchecked(lookup.notFound);
   if (!remote) return unchecked(`quote-mcp has no quote ${passage.id}${lookup.errors.has(passage.id) ? `: ${lookup.errors.get(passage.id)}` : ""}`);
 
   const text: TextResult =

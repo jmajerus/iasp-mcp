@@ -1,6 +1,6 @@
 # Design: a shared editor, a resolved document and a publishing app
 
-**Status:** proposed. Nothing here is built yet, except where it says "today".
+**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The rest is proposed, except where it says "today".
 
 Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
 
@@ -129,13 +129,13 @@ The same script defines `<iasp-changes>`, a read-only view of what differs betwe
 
 ### Endpoints
 
-All are stateless. The application forwards requests to them.
+All are stateless. The application forwards requests to them. [Editor endpoints and elements](editor-api.md) has the details.
 
 | Endpoint | Takes | Returns |
 |---|---|---|
 | `POST /api/editor/check` | `source`, `stage`, `files`, `quotes`, `blocks` | `issues`, `missing_files`, `missing_quotes` |
-| `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `missing_files`, `missing_quotes` |
-| `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link |
+| `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `warnings`, `missing_files`, `missing_quotes` |
+| `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link. Also changed blank lines and line endings, and `missing_files` |
 
 **The application looks things up, and the endpoints don't.** `validate_markdown` asks quote-mcp for each saved quote, holdings-mcp whether a citekey that differs is an older key for the same work, and provenance-mcp about the credit. These endpoints ask none of them:
 
@@ -149,11 +149,11 @@ An application can therefore send the source first, fetch what is missing, and s
 
 A source can name files and contain raw HTML, so it is untrusted input even when its author is trusted.
 
-- **No file or network access.** These endpoints contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply.
+- **No file or network access.** These endpoints contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply. A path outside the project isn't asked for at all.
 - **No shell.** Nothing from a source reaches a command line.
 - **An isolated preview.** The preview is shown in a sandboxed frame that can't run scripts, submit forms or reach the page around it.
 - **A preview that loads nothing.** Sandboxing alone would still let raw HTML, such as an `<img>`, make requests from the reviewer's browser. The frame's document therefore starts with a Content Security Policy, ahead of anything from the source: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. Styles are inline, and an image appears only if the application sent it in `files`. Any other image is shown as a placeholder with its address.
-- **Limits** on source size, include depth and rendering time.
+- **Limits** on source size, include depth and rendering time. Each request runs in a thread that can be stopped, so one awkward source can't hold up the server.
 
 ## Save rules
 
@@ -174,7 +174,7 @@ The last rule matters most for agents. Returning a whole essay to fix one word a
 
 `version` is opaque to the editor. A database can use a number, and a file store can use a hash of the file.
 
-iasp-mcp would publish these rules as test cases that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
+iasp-mcp publishes these rules as [test cases](../conformance/README.md) that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
 
 ## Changing a published piece
 
@@ -298,8 +298,8 @@ Tracks A and B don't depend on each other.
 
 **A. Writing, review and publishing**
 
-1. Write the save rules as test cases.
-2. Build the check, preview and compare endpoints, and `<iasp-changes>`. Use it first in lesson review.
+1. Write the save rules as test cases. **Done.**
+2. Build the check, preview and compare endpoints, and `<iasp-changes>`. **Done.** Use it first in lesson review.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
 4. Add the protected publishing operation to iasp-mcp, and publish from the app.
 5. Build `<iasp-editor>`, and use it in the app.

@@ -283,6 +283,31 @@ describe("placing the block", () => {
   });
 });
 
+describe("the disclosure and references that the output leaves out", () => {
+  const refs = (attributes: string, list = "In a block.") => `::: {${attributes}}\n## References\n\n${list}\n:::\n`;
+  const cases: [name: string, stage: "final" | "draft", body: string, order: string[]][] = [
+    ["a hidden block", "final", refs(".draft"), ["Body.", "With care."]],
+    ["a hidden block, before the real ones", "final", `${refs(".draft")}\n## References\n\nReal.\n`, ["Body.", "With care.", "Real."]],
+    ["a block the stage shows", "final", `${refs(".final")}\nAfter.\n`, ["Body.", "With care.", "In a block.", "After."]],
+    ["the draft stage", "draft", `${refs(".final")}\n${refs(".draft", "Draft list.")}`, ["Body.", "With care.", "Draft list."]],
+    ["an include", "final", refs('.include path="demo/fragments/lexical-precision-sidebar.md"'), ["Body.", "With care."]],
+    ["a hidden heading", "final", "## References {.draft}\n\nMore.\n\n## References\n\nReal.\n", ["Body.", "More.", "With care.", "Real."]],
+  ];
+  it.each(cases)("%s (%s)", async (_, stage, body, order) => {
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-ai-credit-"));
+    try {
+      const markdown = `---\ntitle: T\nai-disclosure:\n  placement: inline\n  statement: "With care."\n---\n\n# T\n\nBody.\n\n${body}`;
+      const { artifacts } = await renderDocument({ markdown, formats: ["html", "ghost"], stage, outputDir: tmp, returnContent: true, env: OFF });
+      for (const { format, content } of artifacts) {
+        const found = [...content!.matchAll(/Body\.|With care\.|In a block\.|After\.|Draft list\.|More\.|Real\./g)].map((m) => m[0]);
+        expect(found, format).toEqual(order);
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("ai_disclosure tool", () => {
   it("migrates a legacy sidecar into front matter, keeping the article body and comments", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "iasp-ai-migrate-"));

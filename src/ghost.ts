@@ -167,27 +167,33 @@ function hasCloser(lines: string[], isCode: boolean[], start: number): boolean {
  * when a closing `:::` follows for it; otherwise it is an empty block.
  */
 export function normalizeFenceLines(lines: string[]): string[] {
-  const result: string[] = [];
+  return normalizeFences(lines).map(([line]) => line);
+}
+
+/** As normalizeFenceLines, giving each line with the index of the line it came from. */
+export function normalizeFences(lines: string[]): [line: string, from: number][] {
+  const result: [string, number][] = [];
   const isCode = fencedCodeLines(lines);
   for (const [i, line] of lines.entries()) {
+    const push = (...added: string[]) => result.push(...added.map((l): [string, number] => [l, i]));
     if (isCode[i]) {
-      result.push(line);
+      push(line);
       continue;
     }
     const stripped = line.trim();
     const mSingle = SINGLE_LINE_FENCE_RE.exec(stripped);
     if (mSingle) {
       const content = mSingle[2].trim();
-      if (content) result.push(mSingle[1], content, ":::");
-      else result.push(mSingle[1], ...(hasCloser(lines, isCode, i) ? [] : [":::"]));
+      if (content) push(mSingle[1], content, ":::");
+      else push(mSingle[1], ...(hasCloser(lines, isCode, i) ? [] : [":::"]));
       continue;
     }
     const mInline = INLINE_CONTENT_FENCE_RE.exec(stripped);
     if (mInline && mInline[2].trim()) {
-      result.push(mInline[1], mInline[2].trim());
+      push(mInline[1], mInline[2].trim());
       continue;
     }
-    result.push(line);
+    push(line);
   }
   return result;
 }
@@ -281,6 +287,17 @@ export function parseMarkdownFences(lines: string[], startIndex = 0, lineOffset 
   return { nodes, nextIndex: i, closed: false, extraClosers };
 }
 
+/** A document's blocks and lines, each with its line in the text as written. */
+export function documentNodes(text: string): AstNode[] {
+  const { bodyStartLine, bodyLines } = extractFrontmatter(text);
+  const normal = normalizeFences(bodyLines);
+  const lineOf = (i: number) => bodyStartLine + (normal[Math.min(i, normal.length - 1)]?.[1] ?? 0);
+  const place = (node: AstNode): AstNode =>
+    node.kind === "text"
+      ? { ...node, line: lineOf(node.line) }
+      : { ...node, startLine: lineOf(node.startLine), endLine: lineOf(node.endLine), children: node.children.map(place) };
+  return parseMarkdownFences(normal.map(([line]) => line), 0, 0).nodes.map(place);
+}
 
 const GHOST_DELIVERY_SLUGS: Record<string, string> = {
   "front-matter": "front-matter",
