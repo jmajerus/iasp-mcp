@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  ghostAdminApi,
   ghostAdminToken,
   ghostConfigFromEnv,
   ghostPostDetails,
@@ -329,6 +330,34 @@ describe("publish_to_ghost", () => {
       for (const { calls } of [tagged, titled]) expect(calls.map((c) => c.method)).toEqual(["GET"]);
     }
     await expect(publishToGhost({ markdown: ARTICLE, postId: "p9", createOnly: true, env: ENV, fetchImpl: fresh.fetchImpl })).rejects.toThrow("not both");
+    await expect(publishToGhost({ markdown: ARTICLE, postId: "", createOnly: true, env: ENV, fetchImpl: fresh.fetchImpl })).rejects.toThrow("not both");
+  });
+
+  it("makes one draft when two saves of a new essay come at once", async () => {
+    // A Ghost that keeps what it is sent, and is slow enough for two saves to overlap.
+    const posts: Record<string, unknown>[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      await new Promise((r) => setTimeout(r, 20));
+      if (url.includes("/settings/")) return new Response("{}", { status: 403 });
+      if (init.method === "GET") return new Response(JSON.stringify({ posts }), { status: posts.length ? 200 : url.includes("/slug/") ? 404 : 200 });
+      const sent = JSON.parse(String(init.body)).posts[0];
+      const saved = { ...sent, id: `p${posts.length + 1}`, slug: "reading-images", updated_at: "x" };
+      if (init.method === "POST") posts.push(saved);
+      return new Response(JSON.stringify({ posts: [saved] }), { status: init.method === "POST" ? 201 : 200 });
+    }) as unknown as typeof fetch;
+    const save = () => publishToGhost({ markdown: ARTICLE, for: { kind: "catalogue", id: "images" }, createOnly: true, env: ENV, fetchImpl });
+    const results = await Promise.allSettled([save(), save(), save()]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected", "rejected"]);
+    expect(posts).toHaveLength(1);
+    // A refusal doesn't hold up the next save.
+    expect((await publishToGhost({ markdown: ARTICLE, for: { kind: "catalogue", id: "images" }, env: ENV, fetchImpl })).action).toBe("updated");
+  });
+
+  it("gives up on a Ghost that doesn't answer, and says when a post may have been saved", async () => {
+    const silent = ((_: string, init: RequestInit) => new Promise((_, fail) => init.signal!.addEventListener("abort", () => fail(init.signal!.reason)))) as unknown as typeof fetch;
+    const { api } = ghostAdminApi(ghostConfigFromEnv(ENV), silent, 50);
+    await expect(api("/posts/")).rejects.toThrow(/didn't answer within 0\.05 seconds\.$/);
+    await expect(api("/posts/", { method: "POST", body: {} })).rejects.toThrow("may or may not have been saved");
   });
 
   it("refuses to change a published or scheduled post", async () => {

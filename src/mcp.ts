@@ -282,7 +282,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         create_only: z
           .boolean()
           .optional()
-          .describe("Make a new draft or none: when a post for the same 'for' or title exists, refuse and name it instead of revising it. For an application's first save of a source it keeps (default false)"),
+          .describe("Make a new draft or none: when a post for the same 'for' or title exists, refuse and name it instead of revising it. Can't be given with post_id. For an application's first save of a source it keeps (default false)"),
         excerpt: z.string().optional().describe("Custom excerpt, at most 300 characters (default: front-matter summary or description)"),
         tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags ([] removes them all). Omit to use front-matter tags, or to leave an existing post's tags alone"),
         for: z
