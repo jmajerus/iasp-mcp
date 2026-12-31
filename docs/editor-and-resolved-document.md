@@ -225,14 +225,14 @@ The app's code is in its own repository, `iasp-publisher`. Each instance runs in
 | Where | What it holds |
 |---|---|
 | `iasp-publisher` repository | The code, the database migrations, the scripts that set up and deploy an instance, and an example settings file. No site's settings or keys |
-| Each container | One site's settings and keys, its database and its backups |
+| Each container | One site's settings and keys, and its database |
 | iasp-mcp | Checking, previewing, comparing and rendering, the elements, the agents' tools for pieces, and the protected publishing operation. It still stores no documents |
 
 The instances are `essay` and `blog`, in the containers `iasp-essay` and `iasp-blog`. Adding a site means setting up another container with its own settings, not changing the code.
 
 - **The database is SQLite**, in a file in the container. The settings give its path. Each instance is one server process with few writers, so a separate database server would be one more thing to run for little gain. Checking the version and adding the new one is one transaction.
-- **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night. Proxmox Backup Server already backs up every container, which keeps copies outside it. Restoring an instance from both is tested before essays move in.
-- **A deploy names its instance**, as in `npm run deploy -- essay`. It stops the app, backs up the database, migrates it, starts the new release and checks `/health`. If any step after the backup fails, it goes back to the previous release and that backup. The app accepts no saves until the check has passed, so going back never loses one. `/health` says which release is running, so one instance can be upgraded and tried before the other.
+- **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Proxmox Backup Server already backs up every container, so the app makes no backups of its own. Whatever was saved since the last backup is lost with a container, so its schedule should match how much work that may be. Restoring an instance from it is tested before essays move in.
+- **A deploy names its instance**, as in `npm run deploy -- essay`. It stops the app, copies the database, starts the new release, which upgrades the database, and checks `/health`. If the release doesn't answer, the previous one comes back, with the copy if the database had been upgraded. `/health` says which release is running, so one instance can be upgraded and tried before the other.
 - **The save rules are checked in the app's own tests.** The repository keeps a copy of iasp-mcp's test cases, with a command to refresh it, as iasp-mcp does with the cases from `iasp`.
 - **The endpoints and elements stay in iasp-mcp.** Concept Clusters needs the same ones. The app passes on the elements' script and doesn't keep a copy, so it can't fall behind.
 
