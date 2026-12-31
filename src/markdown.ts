@@ -437,7 +437,7 @@ export function validateMarkdown(
               severity: "error",
               code: "missing-include",
               line: node.startLine,
-              message: `Include target '${target}' on line ${node.startLine} does not exist, or is outside the project folder and the document's folder.`,
+              message: `Include target '${target}' on line ${node.startLine} does not exist, is hidden, or is outside the project folder and the document's folder.`,
               suggestion: `Verify the path relative to ${rootDir} or ${baseDir}.`,
             });
           }

@@ -90,8 +90,16 @@ Pull external Markdown fragments at build time:
 
 - Always use brace syntax `::: {.include ...}` when nested inside an outer wrapper (such as `::: {.article}` or `::: {.chapter}`).
 - Adding `.nobadge` or `.noglyph` to the `.include` div transfers that modifier to the included sidebar or note block.
-- Write paths from the project root, which is the only place the Pandoc formats look a relative path up from. (`md`, `ghost` and validation also try the including file's own folder.) The file must be in the project folder or in the folder of the document being rendered, after `..` and symbolic links are resolved; anything else is treated as a missing file. Inline Markdown has no folder of its own, so only the project folder counts.
+- Write paths from the project root, which is the only place the Pandoc formats look a relative path up from. (`md`, `ghost` and validation also try the including file's own folder.) The file must be in the project folder or in the folder of the document being rendered, after `..` and symbolic links are resolved, and not be hidden there (in a file or folder whose name starts with `.`); anything else is treated as a missing file. Inline Markdown has no folder of its own, so only the project folder counts.
 - The Pandoc formats need the standard `realpath` and `xargs` commands to check this (on Windows, symbolic links are not resolved).
+
+## Images and other files
+
+The other files a document names follow the same rule as includes: images, the `src` and `poster` of raw HTML tags, and the front matter's `bibliography`, `csl`, `citation-abbreviations`, and `cover-image`. Image paths start from the project root.
+
+- An image that can't be read is replaced by its description in EPUB, DOCX, RTF, and PDF, and stays a link in HTML. The render gives a warning.
+- HTML pages have their local files and web images, audio, and video embedded. Other web resources, such as scripts and frames, stay links.
+- In a PDF, raw TeX can read files in the project folder by relative path (`\input{tables/one.tex}`). TeX that names another file stops the render.
 
 ## Stage visibility (`.draft` and `.final`)
 

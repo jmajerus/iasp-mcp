@@ -1016,7 +1016,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
 
     const incPath = resolveIncludePath(pathStr, { rootDir, sourceDir: baseDir, currentDir: currentBaseDir });
     if (!incPath) {
-      options.onWarning?.(`The include '${pathStr}' was not found, or is outside the project folder and the document's folder.`);
+      options.onWarning?.(`The include '${pathStr}' was not found, is hidden, or is outside the project folder and the document's folder.`);
       return `<!-- include not found: ${pathStr} -->`;
     }
     if (includeStack.has(incPath)) return `<!-- recursive include blocked: ${pathStr} -->`;

@@ -18,16 +18,17 @@ function realPathOf(path: string): string | null {
   }
 }
 
+/** Whether `path` is in `folder`, and not in a hidden file or folder there (a name that starts with `.`, as `..` does). */
 function isWithin(folder: string, path: string): boolean {
   const rel = relative(folder, path);
-  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  return !isAbsolute(rel) && !rel.split(sep).some((part) => part.startsWith("."));
 }
 
 /**
  * The real path of the file or folder an `.include` target names, looked up from the project root and then from the including
  * file's folder; null when there is none. A target must be under the project root or the document's folder once
- * `..` and symbolic links are resolved, and one elsewhere is treated as missing (assets/lua/iasp/include.lua
- * has the same rule for the Pandoc formats).
+ * `..` and symbolic links are resolved, and not hidden there; any other is treated as missing. The other files a
+ * document names follow the same rule. assets/lua/iasp/paths.lua has it for the Pandoc formats.
  */
 export function resolveIncludePath(target: string, folders: IncludeFolders): string | null {
   const { rootDir, sourceDir = rootDir, currentDir = sourceDir } = folders;

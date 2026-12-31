@@ -1,6 +1,7 @@
 local utils = pandoc.utils
 local path = pandoc.path
 local system = pandoc.system
+local paths = require("iasp.paths")
 
 local M = {}
 
@@ -46,111 +47,9 @@ local function include_error_blocks(target, reason)
   return { pandoc.Para({ pandoc.Str(message) }) }
 end
 
-local function resolve_include_path(target)
-  if not target or target == "" then
-    return nil
-  end
-
-  if path and path.is_absolute and path.is_absolute(target) then
-    return target
-  end
-
-  local cwd = system.get_working_directory()
-  if path and path.normalize then
-    return path.normalize(cwd .. "/" .. target)
-  end
-  return cwd .. "/" .. target
-end
-
--- Pandoc 3.1 has no function that resolves symbolic links, so realpath does it.
--- The path goes to xargs on stdin because pandoc.pipe cannot pass a non-ASCII argument in the C
--- locale.
-local function real_path(target)
-  if target:find("\0", 1, true) then
-    return nil
-  end
-  local ok, output = pcall(pandoc.pipe, "xargs", { "-0", "realpath", "-q" }, target)
-  if not ok then
-    return nil
-  end
-  local real = output:gsub("\n$", "")
-  if real == "" then
-    return nil
-  end
-  return real
-end
-
--- Windows has no realpath: '.' and '..' are worked out from the text, and links are not followed.
-local function collapse_path(target)
-  local parts = {}
-  for _, part in ipairs(path.split(path.normalize(target))) do
-    if part == ".." then
-      if #parts > 1 then
-        table.remove(parts)
-      end
-    elseif part ~= "." then
-      table.insert(parts, part)
-    end
-  end
-  return path.join(parts)
-end
-
-local ON_WINDOWS = system.os == "mingw32"
-local canonical_path = ON_WINDOWS and collapse_path or real_path
-
-local function is_within(folder, target)
-  local prefix = folder:sub(-1) == path.separator and folder or folder .. path.separator
-  if ON_WINDOWS then -- File names there ignore case.
-    folder, prefix, target = folder:lower(), prefix:lower(), target:lower()
-  end
-  return target == folder or target:sub(1, #prefix) == prefix
-end
-
-local include_roots = nil
-
--- The folders an include may read from: the project root (Pandoc's working directory) and the
--- folder of each input file. A file included by an included file is under one of these too.
-local function get_include_roots()
-  if include_roots then
-    return include_roots
-  end
-  include_roots = {}
-  local cwd = system.get_working_directory()
-  local folders = { cwd }
-  for _, input in ipairs(PANDOC_STATE and PANDOC_STATE.input_files or {}) do
-    if input ~= "-" then
-      table.insert(folders, path.directory(resolve_include_path(input)))
-    end
-  end
-  for _, folder in ipairs(folders) do
-    local real = canonical_path(folder)
-    if real then
-      table.insert(include_roots, real)
-    end
-  end
-  if #include_roots == 0 then
-    io.stderr:write("[include] cannot check include paths: the realpath and xargs commands are needed\n")
-  end
-  return include_roots
-end
-
--- The real path of an include target, or nil when it is outside the folders above or does not
--- resolve. Every file and folder an include names is read through the path returned here.
-local function allowed_path(target)
-  local roots = get_include_roots()
-  local real = #roots > 0 and canonical_path(target)
-  if not real then
-    return nil
-  end
-  for _, root in ipairs(roots) do
-    if is_within(root, real) then
-      return real
-    end
-  end
-  return nil
-end
-
-local NOT_ALLOWED = "not found, or outside the project folder"
+local resolve_include_path = paths.resolve
+local allowed_path = paths.allowed
+local NOT_ALLOWED = paths.NOT_ALLOWED
 
 local function path_is_dir(target)
   local real = allowed_path(target)
