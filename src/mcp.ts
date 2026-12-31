@@ -279,6 +279,10 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         markdown: z.string().optional().describe("Inline Markdown source instead of a file"),
         title: z.string().optional().describe("Post title (default: front-matter title, then the leading H1)"),
         post_id: z.string().optional().describe("The 'id' from an earlier publish_to_ghost result, to revise that draft"),
+        create_only: z
+          .boolean()
+          .optional()
+          .describe("Make a new draft or none: when a post for the same 'for' or title exists, refuse and name it instead of revising it. Can't be given with post_id. For an application's first save of a source it keeps (default false)"),
         excerpt: z.string().optional().describe("Custom excerpt, at most 300 characters (default: front-matter summary or description)"),
         tags: z.array(z.string()).optional().describe("Tag names; replaces the post's tags ([] removes them all). Omit to use front-matter tags, or to leave an existing post's tags alone"),
         for: z
@@ -308,11 +312,11 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ bibtex_content, post_id, ...rest }) =>
+    ({ bibtex_content, post_id, create_only, ...rest }) =>
       runAsync(async () => {
         // Read before rendering: the terminology sync can move the vocabulary while Ghost is awaited.
         const iasp = iaspEdition(db);
-        return { ...(await publishToGhost({ ...rest, postId: post_id, bibtexContent: bibtex_content })), iasp };
+        return { ...(await publishToGhost({ ...rest, postId: post_id, createOnly: create_only, bibtexContent: bibtex_content })), iasp };
       }),
   );
 

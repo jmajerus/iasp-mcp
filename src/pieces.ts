@@ -112,9 +112,9 @@ async function callSite(sites: Map<string, PublisherSite>, { site, path, body, a
 
 const NEXT: Record<string, string> = {
   saved: "Pass this version as base_version for the next save.",
-  unchanged: "The source is the same as the current version, so no new version was made.",
+  unchanged: "Nothing differs from the current version, so no new version was made.",
   stale:
-    "Nothing was saved: the piece has changed since base_version. 'current' has its newest version and source. Work your changes into that source, keep what others changed, and save with its version as base_version. If 'current' is null, there is no such piece: use base_version null to start it.",
+    "Nothing was saved: the piece has changed since base_version. 'current' has its newest version, source and settings. Work your changes into that source, keep what others changed, and save with its version as base_version. If 'current' is null, there is no such piece: use base_version null to start it.",
   "bad-changes": "Nothing was saved: these changes don't fit the source. Each old_text must be in it exactly once, and changes may not overlap.",
 };
 
@@ -132,6 +132,10 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .max(100)
     .describe("The piece's permanent name, as in a web address: 'why-tides-turn'");
+  const target = z.object({
+    kind: z.string().max(100).describe("On the essay site 'catalogue' (a Concept Clusters catalogue's essay) or 'puzzle' (a puzzle's extended lesson)"),
+    id: z.string().max(200).describe("The catalogue's or puzzle's id"),
+  });
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
   server.registerTool(
@@ -139,18 +143,19 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
     {
       title: "List a site's essays or posts",
       description:
-        "List the pieces (essays or blog posts) kept for one site, the latest saved first: name, title, current version, how many versions, and who saved it last and when. 'query' looks for text in names and sources.",
+        "List the pieces (essays or blog posts) kept for one site, the latest saved first: name, title, current version, how many versions, what it is for, and who saved it last and when. 'query' looks for text in names and sources; 'for' finds the piece for one catalogue or puzzle.",
       inputSchema: {
         site,
         query: z.string().max(200).optional().describe("Text to look for in names and sources"),
+        for: target.optional().describe("Only the piece written for this"),
         limit: z.number().int().min(1).max(200).optional().describe("Most pieces to return (default 50)"),
         offset: z.number().int().min(0).optional().describe("How many to skip, for the next part of a long list ('total' says how many there are)"),
       },
       annotations: readOnly,
     },
-    ({ site, ...filters }) =>
+    ({ site, for: written, ...filters }) =>
       runAsync(() => {
-        const query = new URLSearchParams(Object.entries(filters).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])));
+        const query = new URLSearchParams(Object.entries({ ...filters, for: written && `${written.kind}:${written.id}` }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])));
         return callSite(sites, { site, path: `pieces?${query}` });
       }),
   );
@@ -160,7 +165,7 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
     {
       title: "Read an essay or post",
       description:
-        "Read one piece's IASP Markdown source, with its version, which save_piece needs as base_version. Pass 'version' for an earlier one, and 'include_history' for the list of versions with who saved each and when.",
+        "Read one piece's IASP Markdown source, with what it is for, its citation settings, who is credited, and its version, which save_piece needs as base_version. Pass 'version' for an earlier one, and 'include_history' for the list of versions with who saved each and when.",
       inputSchema: {
         site,
         name,
@@ -183,7 +188,7 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
     {
       title: "Save an essay or post",
       description:
-        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. Check the source with validate_markdown first. 'result' says what happened: 'saved'; 'unchanged' (same source, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
+        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. With neither, only the settings you give change: 'for', 'stage', 'csl', 'bibtex_content'. One left out stays as it is, and null takes it out. The title, summary and tags are the source's front matter. Who is credited can't be set here. Check the source with validate_markdown first. 'result' says what happened: 'saved'; 'unchanged' (nothing differs, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
       inputSchema: {
         site,
         name,
@@ -200,12 +205,19 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
           .max(500)
           .optional()
           .describe("Replacements, all matched against the base version"),
+        for: target.nullable().optional().describe("What the piece is written for, on a site whose pieces are for something. Only one piece can be for the same thing"),
+        stage: z.enum(["final", "draft"]).nullable().optional().describe("IASP build stage to render it with (default 'final')"),
+        csl: z.string().max(100).nullable().optional().describe("Citation style by name, such as 'chicago-author-date', if not the site's own. Not a path"),
+        bibtex_content: z.string().nullable().optional().describe("BibTeX for works that the library doesn't hold"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     ({ site, name, ...save }) =>
       runAsync(async () => {
-        if ((save.source === undefined) === (save.changes === undefined)) throw new ToolError("Send either 'source' or 'changes'.");
+        if (save.source !== undefined && save.changes !== undefined) throw new ToolError("Send either 'source' or 'changes', not both.");
+        const { base_version, ...content } = save;
+        if (Object.values(content).every((v) => v === undefined)) throw new ToolError("There is nothing to save: send 'source', 'changes' or a setting.");
+        if (base_version === null && save.source === undefined) throw new ToolError("A new piece needs its 'source'.");
         const answer = await callSite(sites, { site, path: `pieces/${name}`, body: { ...save, saved_by: savedBy }, accept: [409, 422] });
         const next = NEXT[String(answer.result)];
         return { ...answer, ...(next ? { next } : {}) };

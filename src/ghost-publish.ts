@@ -178,11 +178,23 @@ type GhostApiBody = { posts?: GhostPost[]; errors?: { message?: string; context?
 export type GhostApiResult = { status: number; body: GhostApiBody; text: string };
 
 /** Admin API calls with a fresh token each time, and a ToolError that says what failed and why. */
-export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch) {
+/** Saves wait for one another, so one that Ghost never answers must end. */
+const GHOST_TIMEOUT_MS = 30_000;
+
+export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch, timeoutMs = GHOST_TIMEOUT_MS) {
   async function api(path: string, init: { method?: string; body?: unknown } = {}) {
+    try {
+      return await ask(path, init);
+    } catch (error) {
+      if ((error as Error | null)?.name !== "TimeoutError") throw error;
+      throw new ToolError(`Ghost didn't answer within ${timeoutMs / 1000} seconds.${init.body ? " The post may or may not have been saved: look in Ghost before trying again." : ""}`);
+    }
+  }
+  async function ask(path: string, init: { method?: string; body?: unknown }) {
     const res = await doFetch(`${config.apiUrl}/ghost/api/admin${path}`, {
       method: init.method ?? "GET",
       redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         ...config.apiHeaders,
         Authorization: `Ghost ${ghostAdminToken(config.key)}`,
@@ -242,6 +254,8 @@ export interface PublishToGhostOptions
   title?: string;
   /** The draft to update, as returned by an earlier save; without it a draft is found by its title's slug. */
   postId?: string;
+  /** Only ever make a new post: an existing one for this target or title is left alone, and named in the refusal. */
+  createOnly?: boolean;
   excerpt?: string;
   tags?: string[];
   /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag to the tags the post gets anyway. */
@@ -287,13 +301,35 @@ export async function renderGhostBody(
   return { rendered, artifact: artifact as typeof artifact & { content: string } };
 }
 
+/**
+ * One save at a time looks for its post and writes it. Two at once for a new essay would each find none, and make two.
+ * This is the only process that writes drafts for the site; Ghost itself has no way to say "only if there is none".
+ */
+let lastSave: Promise<unknown> = Promise.resolve();
+function inTurn<T>(save: () => Promise<T>): Promise<T> {
+  const mine = lastSave.then(save);
+  lastSave = mine.catch(() => {}); // the next one goes on after a failure
+  return mine;
+}
+
 export async function publishToGhost(options: PublishToGhostOptions) {
+  if (options.createOnly && options.postId !== undefined) throw new ToolError("Pass 'post_id' to revise a post, or 'create_only' to make a new one, not both.");
   const env = options.env ?? process.env;
   const config = ghostConfigFromEnv(env);
   const doFetch = options.fetchImpl ?? fetch;
 
   const { rendered, artifact } = await renderGhostBody({ ...options, env });
+  return inTurn(() => saveDraft(options, env, config, doFetch, rendered, artifact));
+}
 
+async function saveDraft(
+  options: PublishToGhostOptions,
+  env: NodeJS.ProcessEnv,
+  config: ReturnType<typeof ghostConfigFromEnv>,
+  doFetch: typeof fetch,
+  rendered: Awaited<ReturnType<typeof renderGhostBody>>["rendered"],
+  artifact: Awaited<ReturnType<typeof renderGhostBody>>["artifact"],
+) {
   // `source` in the render result is relative to the root, whatever the caller passed ("demo", a path, ...).
   const rawMarkdown = options.markdown ?? readFileSync(resolve(options.rootDir ?? PROJECT_ROOT, rendered.source), "utf8");
   const details = ghostPostDetails(rawMarkdown, options);
@@ -316,7 +352,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     if (found.status !== 200) throw failure("post lookup", found);
     const tagged = found.body?.posts ?? [];
     const drafts = tagged.filter((p) => !LIVE_STATUSES.has(p.status));
-    if (drafts.length > 1) {
+    if (drafts.length > 1 && !options.createOnly) {
       throw new ToolError(
         `Several Ghost drafts are tagged ${target} (${drafts.map((p) => `'${p.title}' id ${p.id}`).join(", ")}); pass the one to revise as post_id.`,
       );
@@ -327,6 +363,13 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
     if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
     existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+  }
+  if (existing && options.createOnly) {
+    const { id, title, status } = existing;
+    throw new ToolError(
+      `Ghost already has a post ${target && existing.tags?.some((t) => t.name.toLowerCase() === target) ? `tagged ${target}` : "with this title's address"}: '${title}' (${status}, id ${id}). ` +
+        "Nothing was changed. It may belong to someone else's source: check it in Ghost before revising it by its id.",
+    );
   }
   // Publishing is a person's step in Ghost; an agent never changes a live essay.
   if (existing && LIVE_STATUSES.has(existing.status)) {

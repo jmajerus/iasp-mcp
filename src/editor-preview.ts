@@ -66,6 +66,13 @@ function pandocPath(): string {
   throw new PreviewError("Pandoc is not installed, so there is no preview.", 503);
 }
 
+/**
+ * Debian's Pandoc has its translations in files, which --sandbox keeps from it, so it says this about every source.
+ * The author can't do anything about it, and only the name of an abstract's heading would come from there.
+ */
+export const isAboutPandocData = (message: string) =>
+  /^\[WARNING\] Could not load translations for |^data file translations\/\S+ not found$|^\[WARNING\] The term \S+ has no translation defined\.$/.test(message);
+
 function runPandoc(args: string[], source: string, cwd: string, timeoutMs: number): Promise<{ html: string; messages: string[] }> {
   const command = pandocPath();
   return new Promise((done, fail) => {
@@ -266,6 +273,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
     for (const message of rendered.messages) {
       const key = /Citeproc: citation (\S+) not found/.exec(message)?.[1];
       if (key) issues.push(unresolvedCitation(source, key));
+      else if (isAboutPandocData(message)) continue;
       // What these say about files is in `issues` and `missing_files`.
       else if (!/^\[(?:include|resources)\]/.test(message)) warnings.push(message.replaceAll(`${root}/`, "").replaceAll(`${work}/`, ""));
     }

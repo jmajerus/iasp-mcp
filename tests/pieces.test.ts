@@ -112,8 +112,19 @@ describe("the tools for pieces", () => {
     expect((await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", changes: [{ old_text: "a", new_text: "b" }] })).json).toMatchObject({ result: "bad-changes" });
   });
 
-  it("don't send a save that has both kinds of text, or neither", async () => {
-    for (const extra of [{}, { source: "x", changes: [{ old_text: "a", new_text: "b" }] }]) expect((await call("save_piece", { site: "essay", name: "tides", base_version: null, ...extra })).isError).toBe(true);
+  it("pass on what a piece is for and its citation settings, but no credit", async () => {
+    reply = answer(200, { site: "essay", total: 0, pieces: [] });
+    await call("list_pieces", { site: "essay", for: { kind: "catalogue", id: "sea" } });
+    expect(requests[0].url).toBe("/api/agent/pieces?for=catalogue%3Asea");
+    reply = answer(201, { site: "essay", name: "tides", result: "saved", version: "2-b" });
+    const settings = { for: { kind: "catalogue", id: "sea" }, stage: "draft", csl: null, bibtex_content: "@book{a}" };
+    const saved = await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", ...settings, credit: { contributors: ["Me"] } });
+    expect(saved.json.result).toBe("saved");
+    expect(requests[1].body).toEqual({ base_version: "1-a", ...settings, saved_by: "agent on the local network" });
+  });
+
+  it("don't send a save that has both kinds of text, or nothing to save", async () => {
+    for (const extra of [{}, { csl: "apa" }, { source: "x", changes: [{ old_text: "a", new_text: "b" }] }]) expect((await call("save_piece", { site: "essay", name: "tides", base_version: null, ...extra })).isError).toBe(true);
     expect(requests).toEqual([]);
   });
 

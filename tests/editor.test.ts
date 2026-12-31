@@ -1,3 +1,4 @@
+import { isAboutPandocData } from "../src/editor-preview.js";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net, { type AddressInfo } from "node:net";
@@ -258,6 +259,11 @@ ${[`${outside}/secret.md`, "../secret.md", "package.json", "/etc/passwd"].map((p
     const res = await post("preview", { source: "---\ntitle: [\n---\n\nText.\n" });
     expect(res.status).toBe(422);
     expect(((await res.json()) as Answer).error).toContain("could not be rendered");
+  });
+
+  it("says nothing of Pandoc's own files, which its sandbox hides on Debian", () => {
+    for (const line of ["[WARNING] Could not load translations for en", "data file translations/en.yaml not found", "[WARNING] The term Abstract has no translation defined."]) expect(isAboutPandocData(line), line).toBe(true);
+    for (const line of ["[WARNING] Could not fetch resource x.png", "[WARNING] The term is odd", "data file x.yaml not found"]) expect(isAboutPandocData(line), line).toBe(false);
   });
 
   it("asks no service and fetches nothing, and leaves no files behind", async () => {
