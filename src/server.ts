@@ -190,7 +190,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
-      const { via, client } = await authorizeRequest(req, access, options.accessKeys);
+      const { via, client, redirectUri } = await authorizeRequest(req, access, options.accessKeys);
       const rootMcp =
         url.pathname === "/" &&
         via === "access" &&
@@ -242,7 +242,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
         return;
       }
 
-      const mcp = createServer(db, { renderUrls: renderUrlsFromEnv(process.env, requestUrlBases(req, via, options.port)), savedBy: agentName(via, client) });
+      const mcp = createServer(db, { renderUrls: renderUrlsFromEnv(process.env, requestUrlBases(req, via, options.port)), savedBy: agentName(via, client), redirectUri });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => {
         void transport.close();

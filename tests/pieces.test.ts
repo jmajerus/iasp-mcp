@@ -6,7 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb } from "../src/db.js";
-import { agentName, publisherSites } from "../src/pieces.js";
+import { agentName, clientFrame, publisherSites } from "../src/pieces.js";
 import { serveHttp } from "../src/server.js";
 
 const KEY = "e".repeat(64);
@@ -120,7 +120,7 @@ describe("the tools for pieces", () => {
     const settings = { for: { kind: "catalogue", id: "sea" }, stage: "draft", csl: null, bibtex_content: "@book{a}" };
     const saved = await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", ...settings, credit: { contributors: ["Me"] } });
     expect(saved.json.result).toBe("saved");
-    expect(requests[1].body).toEqual({ base_version: "1-a", ...settings, saved_by: "agent on the local network" });
+    expect(requests[1].body).toEqual({ base_version: "1-a", ...settings, saved_by: "agent on the local network", client: expect.any(Object) });
   });
 
   it("don't send a save that has both kinds of text, or nothing to save", async () => {
@@ -195,10 +195,38 @@ describe("the settings", () => {
     }
   });
 
+  it("pass on what the connection shows of the agent's program, and nothing about the user", async () => {
+    reply = answer(201, { site: "essay", name: "tides", result: "saved", version: "1-a" });
+    const save = { name: "save_piece", arguments: { site: "essay", name: "tides", base_version: null, source: "x", client: { userAgent: "Forged" } } };
+    const account = "https://claude.ai/one/account-123/callback?user=ana";
+    const headers = { "user-agent": "Claude-User", "cf-ray": "1", "cf-access-jwt-assertion": await token({ email: "ana@example.org", oauth: { client_id: "c-9", client_redirect_uri: account } }) };
+    await withClient((c) => c.callTool({ ...save, _meta: { progressToken: 1, "com.anthropic/session": "s-1" } }), headers);
+    const codex = { name: "codex-mcp-client", version: "1", secret: "s-2" };
+    await withClient((c) => c.callTool({ ...save, _meta: { "io.modelcontextprotocol/clientInfo": codex, "x-codex-turn-metadata": { model: "gpt-6", reasoning_effort: "high", cwd: "/home/ana" } } }), { "user-agent": "codex" });
+    expect(requests.map((r) => r.body.client)).toEqual([
+      { userAgent: "Claude-User", metaKeys: ["com.anthropic/session"], oauth: { redirectUri: "https://claude.ai" } },
+      {
+        clientInfo: { name: "codex-mcp-client", version: "1" },
+        userAgent: "codex",
+        metaKeys: ["io.modelcontextprotocol/clientInfo", "x-codex-turn-metadata"],
+        meta: { "x-codex-turn-metadata": { model: "gpt-6", reasoning_effort: "high" } },
+      },
+    ]);
+    expect(JSON.stringify(requests.map((r) => r.body))).not.toMatch(/ana|account-123|s-1|s-2|c-9|Forged/);
+  });
+
   it("are reported by the status tool", async () => {
     process.env.PUBLISHER_KEYS = `essay=${KEY}`;
     expect((await call("status", {})).json.publisher).toEqual({ sites: ["essay"], problems: ["PUBLISHER_KEYS: there is no key for 'blog'."] });
   });
+});
+
+it("describes a client that says little, or too much", () => {
+  expect(clientFrame({}, { redirectUri: null })).toEqual({});
+  expect(clientFrame({}, { redirectUri: null, connected: { name: "claude-code", version: 2 } })).toEqual({ clientInfo: { name: "claude-code" } }); // over stdio
+  const many = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`k${i}`, i]));
+  const frame = clientFrame({ _meta: { ...many, "io.modelcontextprotocol/clientInfo": ["x"], ["k".repeat(101)]: 1 }, requestInfo: { headers: { "user-agent": "u".repeat(900) } } }, { redirectUri: null });
+  expect([frame.metaKeys?.length, frame.userAgent?.length, "clientInfo" in frame]).toEqual([50, 500, false]);
 });
 
 it("names an agent by its connection", () => {

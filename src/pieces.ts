@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
+import type { CallToolResult, ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { ToolError } from "./queries.js";
 
@@ -64,6 +65,40 @@ export function agentName(via: "lan" | "access" | "stdio", client?: string | nul
   return client === "localhost" || client === "[::1]" || (isIP(client) === 4 && client.startsWith("127.")) ? "agent through a local app" : `agent through ${client}`;
 }
 
+const CLIENT_INFO = "io.modelcontextprotocol/clientInfo";
+const CODEX_TURN = "x-codex-turn-metadata";
+
+const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+/** The named texts of an object, or undefined when it has none of them. */
+function texts(value: unknown, names: string[], limit = 500): Record<string, string> | undefined {
+  const from = record(value);
+  const found = names.flatMap((n) => (typeof from[n] === "string" && from[n] ? [[n, from[n].slice(0, limit)]] : []));
+  return found.length ? Object.fromEntries(found) : undefined;
+}
+
+/**
+ * What a call shows of the agent's program, in the form of provenance-mcp's `frame`, so that the site can credit it.
+ * Only what describes the program: no user, session, address or content. A client that names itself only when it
+ * connects isn't known by that name here, because no session is kept.
+ */
+export function clientFrame(
+  extra: Pick<RequestHandlerExtra<ServerRequest, ServerNotification>, "_meta" | "requestInfo">,
+  { redirectUri, connected }: { redirectUri: string | null; connected?: unknown },
+) {
+  const meta = record(extra._meta);
+  const clientInfo = texts(meta[CLIENT_INFO] ?? connected, ["name", "title", "version", "model"]);
+  const turn = texts(meta[CODEX_TURN], ["model", "reasoning_effort"]);
+  const metaKeys = Object.keys(meta).filter((k) => k !== "progressToken" && k.length <= 100).slice(0, 50);
+  const agent = extra.requestInfo?.headers["user-agent"];
+  return {
+    ...(clientInfo ? { clientInfo } : {}),
+    ...(typeof agent === "string" && agent ? { userAgent: agent.slice(0, 500) } : {}),
+    ...(metaKeys.length ? { metaKeys } : {}),
+    ...(turn ? { meta: { [CODEX_TURN]: turn } } : {}),
+    ...(redirectUri ? { oauth: { redirectUri: redirectUri.slice(0, 500) } } : {}),
+  };
+}
+
 const TIMEOUT_MS = 15_000;
 
 interface PieceRequest {
@@ -121,10 +156,11 @@ const NEXT: Record<string, string> = {
 export interface PieceToolOptions {
   sites: Map<string, PublisherSite>;
   savedBy: string;
+  redirectUri: string | null;
 }
 
 /** Adds the tools when there is a site for them to reach. */
-export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceToolOptions, runAsync: (body: () => Promise<unknown>) => Promise<CallToolResult>): void {
+export function registerPieceTools(server: McpServer, { sites, savedBy, redirectUri }: PieceToolOptions, runAsync: (body: () => Promise<unknown>) => Promise<CallToolResult>): void {
   if (!sites.size) return;
   const site = z.enum([...sites.keys()] as [string, ...string[]]).describe("Which site's pieces. There is no default: ask if it isn't clear which one is meant");
   const name = z
@@ -188,7 +224,7 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
     {
       title: "Save an essay or post",
       description:
-        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. With neither, only the settings you give change: 'for', 'stage', 'csl', 'bibtex_content'. One left out stays as it is, and null takes it out. The title, summary and tags are the source's front matter. Who is credited can't be set here. Check the source with validate_markdown first. 'result' says what happened: 'saved'; 'unchanged' (nothing differs, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
+        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. With neither, only the settings you give change: 'for', 'stage', 'csl', 'bibtex_content'. One left out stays as it is, and null takes it out. The title, summary and tags are the source's front matter. The site credits you by itself, for a new piece or a substantial change; you can't set who is credited, so leave credits out of the source. Check the source with validate_markdown first. 'result' says what happened: 'saved'; 'unchanged' (nothing differs, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
       inputSchema: {
         site,
         name,
@@ -212,13 +248,13 @@ export function registerPieceTools(server: McpServer, { sites, savedBy }: PieceT
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    ({ site, name, ...save }) =>
+    ({ site, name, ...save }, extra) =>
       runAsync(async () => {
         if (save.source !== undefined && save.changes !== undefined) throw new ToolError("Send either 'source' or 'changes', not both.");
         const { base_version, ...content } = save;
         if (Object.values(content).every((v) => v === undefined)) throw new ToolError("There is nothing to save: send 'source', 'changes' or a setting.");
         if (base_version === null && save.source === undefined) throw new ToolError("A new piece needs its 'source'.");
-        const answer = await callSite(sites, { site, path: `pieces/${name}`, body: { ...save, saved_by: savedBy }, accept: [409, 422] });
+        const answer = await callSite(sites, { site, path: `pieces/${name}`, body: { ...save, saved_by: savedBy, client: clientFrame(extra, { redirectUri, connected: server.server.getClientVersion() }) }, accept: [409, 422] });
         const next = NEXT[String(answer.result)];
         return { ...answer, ...(next ? { next } : {}) };
       }),

@@ -37,10 +37,10 @@ function privatePeer(address = "") {
   );
 }
 
-/** The host an MCP client signed in from, which Access puts in the token's `oauth` claim; null when it doesn't say. */
-function clientHost(oauth: unknown): string | null {
+/** Where an MCP client signed in from, which Access puts in the token's `oauth` claim; null when it doesn't say. */
+function clientAddress(oauth: unknown): URL | null {
   const uri = oauth && typeof oauth === "object" ? (oauth as Record<string, unknown>).client_redirect_uri : undefined;
-  return typeof uri === "string" && URL.canParse(uri) ? new URL(uri).hostname || null : null;
+  return typeof uri === "string" && URL.canParse(uri) && new URL(uri).hostname ? new URL(uri) : null;
 }
 
 const remoteKeys = new Map<string, JWTVerifyGetKey>();
@@ -67,7 +67,7 @@ export async function authorizeRequest(
   );
   const localHost =
     host === "localhost" || privatePeer(host) || config.lanHosts.some((h) => h.toLowerCase() === host);
-  if (!proxied && localHost && privatePeer(req.socket.remoteAddress)) return { via: "lan" as const, client: null };
+  if (!proxied && localHost && privatePeer(req.socket.remoteAddress)) return { via: "lan" as const, client: null, redirectUri: null };
   if (typeof token !== "string" || !token) {
     throw new AccessError(401, "Cloudflare Access authentication is required.");
   }
@@ -95,11 +95,14 @@ export async function authorizeRequest(
       requiredClaims: ["sub", "exp", "iat"],
     });
     if (typeof payload.sub !== "string" || !payload.sub.trim()) throw new Error();
+    const from = clientAddress(payload.oauth);
     return {
       via: "access" as const,
       subject: payload.sub,
       ...(typeof payload.email === "string" ? { email: payload.email } : {}),
-      client: clientHost(payload.oauth),
+      client: from?.hostname ?? null,
+      // The host is what names the product. The rest can hold account and session details.
+      redirectUri: from && `${from.protocol}//${from.host}`,
     };
   } catch {
     throw new AccessError(403, "Cloudflare Access token is invalid for this route.");

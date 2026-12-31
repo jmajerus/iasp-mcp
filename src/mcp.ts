@@ -73,6 +73,8 @@ export interface CreateServerOptions {
   renderUrls?: RenderUrlBases;
   /** Who is recorded as saving a piece, from the connection (`agentName`). */
   savedBy?: string;
+  /** Where the client signed in from, for telling which it is. */
+  redirectUri?: string | null;
 }
 
 /**
@@ -443,7 +445,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       }),
   );
 
-  registerPieceTools(server, { sites, savedBy: options.savedBy ?? agentName("lan") }, runAsync);
+  registerPieceTools(server, { sites, savedBy: options.savedBy ?? agentName("lan"), redirectUri: options.redirectUri ?? null }, runAsync);
 
   return server;
 }
