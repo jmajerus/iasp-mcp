@@ -218,6 +218,26 @@ The Concept Clusters connection is optional, and the app must work fully without
 
 The cost is a second service to run, and no single review list. A small page could show what is waiting in both if that is missed. Moving a piece between sites is an export and an import.
 
+### Its own repository, one container per instance
+
+The app's code is in its own repository, `iasp-publisher`. Each instance runs in its own LXC container, set up from that repository:
+
+| Where | What it holds |
+|---|---|
+| `iasp-publisher` repository | The code, the database migrations, the scripts that set up and deploy an instance, and an example settings file. No site's settings or keys |
+| Each container | One site's settings and keys, its database and its backups |
+| iasp-mcp | Checking, previewing, comparing and rendering, the elements, and the protected publishing operation. It still stores no documents |
+
+The containers are `essays` and `blog`. Adding a site means setting up another container with its own settings, not changing the code.
+
+- **The database is SQLite**, in a file in the container. The settings give its path. Each instance is one server process with few writers, so a separate database server would be one more thing to run for little gain. Checking the version and adding the new one is one transaction.
+- **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night, and a copy is kept outside the container. Restoring one is tested before essays move in.
+- **A deploy names its instance**, as in `npm run deploy -- essays`. It backs up the database before migrating it, and goes back to the previous release and that backup if the new release doesn't start. `/health` says which release is running, so one instance can be upgraded and tried before the other.
+- **The save rules are checked in the app's own tests.** The repository keeps a copy of iasp-mcp's test cases, with a command to refresh it, as iasp-mcp does with the cases from `iasp`.
+- **The endpoints and elements stay in iasp-mcp.** Concept Clusters needs the same ones. The app passes on the elements' script and doesn't keep a copy, so it can't fall behind.
+
+The cost is that a change to an endpoint can now break an app in another repository, and the two instances may be on different releases. So iasp-mcp only adds to an endpoint while an instance still uses what is there, and it is deployed before an app that needs the addition.
+
 ### Review
 
 It works like puzzle review in Concept Clusters: an agent proposes a change, a person sees it and accepts or rejects it, and only a person publishes. The puzzle process itself can't be used, because it belongs to puzzles. Catalogues have no proposals or draft history today, and they are where most essays will be.
@@ -303,7 +323,7 @@ Tracks A and B don't depend on each other.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
 4. Add the protected publishing operation to iasp-mcp, and publish from the app.
 5. Build `<iasp-editor>`, and use it in the app.
-6. Support a second Ghost site in iasp-mcp, and deploy a second instance of the app for the blog.
+6. Support a second Ghost site in iasp-mcp, and set up the `blog` container.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
 
@@ -323,9 +343,11 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 - **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
 - **One operation can change live posts.** It accepts only a publishing app's server, for that instance's own site, and every use is recorded with the person who approved it.
 - **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
+- **Losing a container could lose the originals.** Published text is also on Ghost, but not its IASP source, drafts or history. The copy kept outside the container is what protects them.
 
 ## Open questions
 
 1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
 2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
 3. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
+4. **Where the outside copy of each backup goes.** Proposed: the Proxmox backup of the whole container, taken after the instance's own nightly one, so that it always includes a complete copy of the database.
