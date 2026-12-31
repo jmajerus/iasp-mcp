@@ -242,6 +242,8 @@ export interface PublishToGhostOptions
   title?: string;
   /** The draft to update, as returned by an earlier save; without it a draft is found by its title's slug. */
   postId?: string;
+  /** Only ever make a new post: an existing one for this target or title is left alone, and named in the refusal. */
+  createOnly?: boolean;
   excerpt?: string;
   tags?: string[];
   /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag to the tags the post gets anyway. */
@@ -288,6 +290,7 @@ export async function renderGhostBody(
 }
 
 export async function publishToGhost(options: PublishToGhostOptions) {
+  if (options.createOnly && options.postId) throw new ToolError("Pass 'post_id' to revise a post, or 'create_only' to make a new one, not both.");
   const env = options.env ?? process.env;
   const config = ghostConfigFromEnv(env);
   const doFetch = options.fetchImpl ?? fetch;
@@ -316,7 +319,7 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     if (found.status !== 200) throw failure("post lookup", found);
     const tagged = found.body?.posts ?? [];
     const drafts = tagged.filter((p) => !LIVE_STATUSES.has(p.status));
-    if (drafts.length > 1) {
+    if (drafts.length > 1 && !options.createOnly) {
       throw new ToolError(
         `Several Ghost drafts are tagged ${target} (${drafts.map((p) => `'${p.title}' id ${p.id}`).join(", ")}); pass the one to revise as post_id.`,
       );
@@ -327,6 +330,13 @@ export async function publishToGhost(options: PublishToGhostOptions) {
     const found = await api(`/posts/slug/${encodeURIComponent(details.slug)}/${fields}`);
     if (found.status !== 200 && found.status !== 404) throw failure("post lookup", found);
     existing = found.status === 200 ? found.body?.posts?.[0] : undefined;
+  }
+  if (existing && options.createOnly) {
+    const { id, title, status } = existing;
+    throw new ToolError(
+      `Ghost already has a post ${target && existing.tags?.some((t) => t.name.toLowerCase() === target) ? `tagged ${target}` : "with this title's address"}: '${title}' (${status}, id ${id}). ` +
+        "Nothing was changed. It may belong to someone else's source: check it in Ghost before revising it by its id.",
+    );
   }
   // Publishing is a person's step in Ghost; an agent never changes a live essay.
   if (existing && LIVE_STATUSES.has(existing.status)) {

@@ -316,6 +316,21 @@ describe("publish_to_ghost", () => {
     ).rejects.toThrow(/unpublish it in Ghost .* then call again/);
   });
 
+  it("with create_only, makes a new draft and never touches one that is there", async () => {
+    const target = { kind: "catalogue", id: "images" } as const;
+    const fresh = stubGhost();
+    expect((await publishToGhost({ markdown: ARTICLE, for: target, createOnly: true, env: ENV, fetchImpl: fresh.fetchImpl })).action).toBe("created");
+    for (const status of ["draft", "published"]) {
+      const post = { id: "p9", title: "Theirs", slug: "reading-images", status, updated_at: "x" };
+      const tagged = stubGhost({ ...post, tags: [{ name: "#cc-catalogue-images" }] });
+      await expect(publishToGhost({ markdown: ARTICLE, for: target, createOnly: true, env: ENV, fetchImpl: tagged.fetchImpl })).rejects.toThrow(`tagged #cc-catalogue-images: 'Theirs' (${status}, id p9). Nothing was changed.`);
+      const titled = stubGhost(post);
+      await expect(publishToGhost({ markdown: ARTICLE, createOnly: true, env: ENV, fetchImpl: titled.fetchImpl })).rejects.toThrow("with this title's address: 'Theirs'");
+      for (const { calls } of [tagged, titled]) expect(calls.map((c) => c.method)).toEqual(["GET"]);
+    }
+    await expect(publishToGhost({ markdown: ARTICLE, postId: "p9", createOnly: true, env: ENV, fetchImpl: fresh.fetchImpl })).rejects.toThrow("not both");
+  });
+
   it("refuses to change a published or scheduled post", async () => {
     for (const status of ["published", "scheduled"]) {
       const { calls, fetchImpl } = stubGhost({ id: "p9", slug: "reading-images", status, updated_at: "x" });

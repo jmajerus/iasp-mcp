@@ -177,18 +177,18 @@ Essays and blog posts are kept by [iasp-publisher](https://github.com/jmajerus/i
 
 | Tool | Other inputs |
 |---|---|
-| `list_pieces` | `query` (text in names and sources), `limit` (default 50, at most 200), `offset` |
+| `list_pieces` | `query` (text in names and sources), `for` (`{kind, id}`: the piece for one catalogue or puzzle), `limit` (default 50, at most 200), `offset` |
 | `get_piece` | `version` (default: the current one), `include_history` |
-| `save_piece` | `base_version` (the version the text started from; `null` for a new piece), and either `source` or `changes`, a list of `{old_text, new_text}` |
+| `save_piece` | `base_version` (the version the text started from; `null` for a new piece); `source` or `changes`, a list of `{old_text, new_text}`; and the settings `for`, `stage`, `csl` and `bibtex_content`. A setting left out stays as it is, and `null` takes it out. With settings alone, the source stays |
 
 | `result` of a save | Meaning |
 |---|---|
 | `saved` | There is a new `version`; the next save starts from it |
-| `unchanged` | The source is the same as the current version's, so no new one was made |
-| `stale` | Someone saved since `base_version`. Nothing was stored; `current` has the newest version and its source |
+| `unchanged` | Nothing differs from the current version, so no new one was made |
+| `stale` | Someone saved since `base_version`. Nothing was stored; `current` has the newest version, its source and its settings |
 | `bad-changes` | Nothing was stored; `problems` says which changes don't fit |
 
-A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name. Only a person, signed in to the publishing app, can approve or publish.
+A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name, nor set who is credited. Only a person, signed in to the publishing app, can approve or publish.
 
 ### `publish_to_ghost`
 
@@ -202,6 +202,8 @@ Renders an article with the `ghost` format and saves it as a Ghost draft through
 | Tags | `tags` (`[]` removes them all), front-matter `tags` (a list or a comma-separated string) |
 
 To revise a draft, pass the `id` from the earlier result as `post_id`. Without it, an essay with `for` is found by its `#cc-…` tag (so a later conversation can revise it, even under a new title); otherwise a draft whose title makes the same slug is revised, and failing both a new draft is created. A revised draft has its body and title replaced, and its excerpt and tags when the article gives them (an excerpt or tags set only in Ghost's editor are left alone). Its slug follows a new title, as in Ghost's editor, unless a person gave it a custom slug in Ghost or it has ever been published: a published essay keeps its URL.
+
+**Only a new post.** With `create_only: true`, an existing post for the same `for` or title is never revised: the call is refused, and names it. An application uses this the first time it sends a source it keeps, so that it can't replace a post made from someone else's. Afterwards it passes `post_id`.
 
 **Correcting a published essay.** A published or scheduled post is refused. To correct one, a person unpublishes it in Ghost (the webhook removes its Concept Clusters link), the agent calls again with the same `for` (the tag finds the essay; its URL is kept), and the person reviews and publishes it again (the link comes back).
 
