@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { PROJECT_ROOT } from "./db.js";
 import { type BibliographyReport, bibliographyFileKeys, bibtexKeys, fetchBibliography } from "./bibliography.js";
 import { citedKeys, resolveCitations } from "./citeproc.js";
 import { resolveCslPath } from "./csl.js";
+import { embedResources } from "./embed-resources.js";
+import { resolveIncludePath } from "./include-path.js";
 import { type DocumentCredit, resolveAiDisclosure } from "./ai-credit.js";
 import { type AiDisclosureMetadata, extractFrontmatter, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
 import {
@@ -23,10 +25,12 @@ export const LUA_SEMANTICS_FILTER = resolve(ASSETS_DIR, "lua/iasp-semantics.lua"
 export const LUA_TITLE_FILTER = resolve(ASSETS_DIR, "lua/title_from_first_heading.lua");
 export const LUA_RUNNING_HEADERS_FILTER = resolve(ASSETS_DIR, "lua/running_headers.lua");
 export const LUA_AI_DISCLOSURE_FILTER = resolve(ASSETS_DIR, "lua/ai_disclosure.lua");
+export const LUA_RESOURCES_FILTER = resolve(ASSETS_DIR, "lua/resources.lua");
 export const CSS_SHARED = resolve(ASSETS_DIR, "styles/styles-shared.css");
 export const CSS_HTML = resolve(ASSETS_DIR, "styles/styles.css");
 export const CSS_EPUB = resolve(ASSETS_DIR, "styles/styles-epub.css");
 export const LATEX_DIR = resolve(ASSETS_DIR, "latex");
+export const XDV_DRIVER = resolve(LATEX_DIR, "xdv-driver.mjs");
 export const PDF_HEADER = resolve(LATEX_DIR, "pdf-header.tex");
 export const BOX_BLOCKQUOTE = resolve(LATEX_DIR, "box-blockquote.tex");
 
@@ -158,6 +162,30 @@ export function resolveOutputDir(rootDir: string, outputDir?: string): string {
 function pandocEnv(): NodeJS.ProcessEnv {
   const locale = process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "";
   return /utf-?8/i.test(locale) ? process.env : { ...process.env, LC_ALL: "C.UTF-8" };
+}
+
+/**
+ * XeLaTeX's settings: TeX opens only files under the working directory and Pandoc's temporary folder, by paths
+ * without `..` or hidden names, and runs no commands. TEXINPUTS is where it finds our own `latex/` files.
+ * The driver makes the same check on what the PDF itself includes.
+ */
+function texEnv(rootDir: string): NodeJS.ProcessEnv {
+  return {
+    openin_any: "p",
+    openout_any: "p",
+    shell_escape: "f",
+    TEXINPUTS: `${ASSETS_DIR}${delimiter}${process.env.TEXINPUTS ?? ""}`,
+    IASP_RENDER_ROOT: rootDir,
+  };
+}
+
+/** The value of XeTeX's -output-driver, which it passes to a shell. It must start with an unquoted absolute path. */
+function xdvDriverCommand(): string {
+  if (process.platform === "win32") {
+    return `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\cmd.exe /c call "${process.execPath}" "${XDV_DRIVER}"`;
+  }
+  const quote = (path: string) => `'${path.replaceAll("'", "'\\''")}'`;
+  return `/usr/bin/env ${quote(process.execPath)} ${quote(XDV_DRIVER)}`;
 }
 
 export async function renderDocument(options: RenderDocumentOptions = {}) {
@@ -302,12 +330,14 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       bibliographyPath = resolve(rootDir, options.bibliography);
       if (!existsSync(bibliographyPath)) throw new ToolError(`Bibliography file not found: ${options.bibliography}`);
     } else if (frontmatter.bibliography) {
-      bibliographyPath = [
-        resolve(sourceDir, frontmatter.bibliography),
-        resolve(rootDir, frontmatter.bibliography),
-        resolve(rootDir, "demo", frontmatter.bibliography),
-      ].find((p) => existsSync(p));
-      if (!bibliographyPath) bibWarnings.push(`The frontmatter bibliography '${frontmatter.bibliography}' was not found.`);
+      for (const target of [resolve(sourceDir, frontmatter.bibliography), frontmatter.bibliography, join("demo", frontmatter.bibliography)]) {
+        bibliographyPath ??= resolveIncludePath(target, { rootDir, sourceDir }) ?? undefined;
+      }
+      if (!bibliographyPath) {
+        bibWarnings.push(
+          `The frontmatter bibliography '${frontmatter.bibliography}' was not found, is hidden, or is outside the project folder and the document's folder.`,
+        );
+      }
     }
 
     // Entries for cited keys the author's bibliography lacks, from holdings-mcp (Zotero) and corpus-mcp (Calibre).
@@ -424,6 +454,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         `--lua-filter=${LUA_SEMANTICS_FILTER}`,
         `--lua-filter=${LUA_TITLE_FILTER}`,
         `--lua-filter=${LUA_RUNNING_HEADERS_FILTER}`,
+        `--lua-filter=${LUA_RESOURCES_FILTER}`,
         "-M",
         `build-stage=${stage}`,
         "-M",
@@ -433,12 +464,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       ];
       const termBase = terminologyPublicBase(env);
       if (termBase) args.push("-M", `iasp-term-base=${termBase}`);
-      if (tempProvenancePath) {
-        args.push("-M", `provenance-manifest=${tempProvenancePath}`);
-      }
-      if (tempDisclosurePath) {
-        args.push("-M", `iasp-ai-disclosure=${tempDisclosurePath}`);
-      }
+      // Always set, so that a document's own metadata can't.
+      args.push("-M", `provenance-manifest=${tempProvenancePath ?? ""}`, "-M", `iasp-ai-disclosure=${tempDisclosurePath ?? ""}`);
 
       if (bibliographyPaths.length) {
         args.push("--citeproc", ...bibliographyPaths.map((b) => `--bibliography=${b}`));
@@ -452,7 +479,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       let tempLatexOverride: string | null = null;
 
       if (format === "html") {
-        args.push("-s", "--embed-resources", `--css=${CSS_SHARED}`, `--css=${CSS_HTML}`, "-o", outPath);
+        args.push("-s", `--css=${basename(CSS_SHARED)}`, `--css=${basename(CSS_HTML)}`, "-o", outPath);
       } else if (format === "epub") {
         args.push("--toc", `--css=${CSS_SHARED}`, `--css=${CSS_EPUB}`, "-o", outPath);
       } else if (format === "docx" || format === "rtf") {
@@ -463,11 +490,10 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         }
         const isPrint = format === "pdf-print";
         tempLatexOverride = resolve(outDir, `.tmp-latex-override-${process.pid}.tex`);
-        const latexDirForward = LATEX_DIR.replace(/\\/g, "/");
         writeFileSync(
           tempLatexOverride,
           [
-            `\\def\\IaspLatexDir{${latexDirForward}}`,
+            `\\def\\IaspLatexDir{${basename(LATEX_DIR)}}`,
             `\\def\\pdfmode{${isPrint ? "print" : "screen"}}`,
             "",
           ].join("\n"),
@@ -478,6 +504,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
           : "paperwidth=6in,paperheight=9in,margin=0.85in,twoside=false";
         args.push(
           "--pdf-engine=xelatex",
+          "--pdf-engine-opt=-no-shell-escape",
+          `--pdf-engine-opt=-output-driver=${xdvDriverCommand()}`,
           `-V`,
           `geometry:${geometry}`,
           `--include-in-header=${tempLatexOverride}`,
@@ -491,7 +519,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       try {
         const res = spawnSync("pandoc", args, {
           cwd: rootDir,
-          env: pandocEnv(),
+          env: { ...pandocEnv(), IASP_NODE: process.execPath, ...(tempLatexOverride ? texEnv(rootDir) : {}) },
           ...(inline ? { input: rawMarkdown } : {}),
           encoding: "utf8",
           timeout: 120_000,
@@ -505,6 +533,14 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
           .map((l) => l.trim())
           .filter(Boolean);
         if (renamed) warnings.unshift(renamed);
+        if (format === "html") {
+          const html = await embedResources(readFileSync(outPath, "utf8"), {
+            folders: { rootDir, sourceDir },
+            stylesheets: [CSS_SHARED, CSS_HTML],
+            onWarning: (message) => warnings.push(message),
+          });
+          writeFileSync(outPath, html, "utf8");
+        }
 
         let linearized = false;
         if ((format === "pdf" || format === "pdf-print") && (options.optimizePdf ?? true) && toolchain.qpdf.available) {

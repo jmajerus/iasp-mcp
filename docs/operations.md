@@ -26,6 +26,7 @@ Settings come from `.env` in your local checkout (see [.env.example](../.env.exa
 | Setting | Default | What it is |
 |---|---|---|
 | `IASP_DB` | `data/iasp.db` | Path to the SQLite database (`/var/lib/iasp-mcp/iasp.db` on the server). |
+| `IASP_MEDIA_HOSTS` | (none) | Servers on the local network that documents may take web images, audio, and video from, as `host:port` separated by commas. All other web media must be at a public address. |
 | `IASP_RENDER_DIR` | `build/renders` | Directory where rendered artifacts are written (`/var/lib/iasp-mcp/renders` on the server). |
 | `IASP_HOST`, `IASP_PORT` | `0.0.0.0`, `8000` | Address and port for the HTTP listener. |
 | `IASP_PUBLIC_PORT` | `8001` | Port for visitors: `/`, `/favicon.svg`, `/demo/*`, and `/interop/*`, and a 404 for everything else, whatever headers a request carries. `off` closes it. |
