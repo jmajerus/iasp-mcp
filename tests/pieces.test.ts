@@ -1,0 +1,180 @@
+import { once } from "node:events";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { openDb } from "../src/db.js";
+import { agentName, publisherSites } from "../src/pieces.js";
+import { serveHttp } from "../src/server.js";
+
+const KEY = "e".repeat(64);
+const TEAM = "https://team.example";
+const db = openDb(":memory:");
+let server: http.Server;
+let site: http.Server;
+let siteBase: string;
+let mcpUrl: URL;
+let token: (claims?: object) => Promise<string>;
+let requests: { method: string; url: string; authorization?: string; body: any }[] = [];
+let reply: (res: http.ServerResponse) => void;
+
+const answer = (status: number, body: unknown) => (res: http.ServerResponse) => void res.writeHead(status, { "content-type": "application/json" }).end(typeof body === "string" ? body : JSON.stringify(body));
+const listen = async (s: http.Server) => {
+  await once(s.listen(0, "127.0.0.1"), "listening");
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+};
+
+beforeAll(async () => {
+  site = http.createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push({ method: req.method!, url: req.url!, authorization: req.headers.authorization, body: body ? JSON.parse(body) : undefined });
+    reply(res);
+  });
+  siteBase = await listen(site);
+  const pair = await generateKeyPair("RS256");
+  const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(pair.publicKey)), alg: "RS256", kid: "one" }] });
+  token = (claims = {}) =>
+    new SignJWT({ sub: "subject", ...claims }).setProtectedHeader({ alg: "RS256", kid: "one" }).setIssuer(TEAM).setIssuedAt().setExpirationTime("1h").sign(pair.privateKey);
+  server = await serveHttp(db, { host: "127.0.0.1", port: 0, access: { teamDomain: TEAM, lanHosts: [] }, accessKeys: keys });
+  mcpUrl = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`);
+});
+beforeEach(() => {
+  requests = [];
+  process.env.PUBLISHER_SITES = `essay=${siteBase},blog=http://127.0.0.1:1`;
+  process.env.PUBLISHER_KEYS = `essay=${KEY},blog=${"b".repeat(64)}`;
+});
+afterEach(() => {
+  delete process.env.PUBLISHER_SITES;
+  delete process.env.PUBLISHER_KEYS;
+  vi.restoreAllMocks();
+});
+afterAll(() => {
+  server.close();
+  site.close();
+  db.close();
+});
+
+async function withClient<T>(body: (client: Client) => Promise<T>, headers: Record<string, string> = {}): Promise<T> {
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(mcpUrl, { requestInit: { headers } }));
+  try {
+    return await body(client);
+  } finally {
+    await client.close();
+  }
+}
+const call = (name: string, args: Record<string, unknown>, headers?: Record<string, string>) =>
+  withClient(async (client) => {
+    const result = await client.callTool({ name, arguments: args });
+    const text = (result.content as { text: string }[])[0].text;
+    return { isError: result.isError === true, text, json: result.isError ? undefined : JSON.parse(text) };
+  }, headers);
+
+describe("the tools for pieces", () => {
+  it("are offered only when there is a site, and name the sites", async () => {
+    const pieceTools = () => withClient(async (c) => (await c.listTools()).tools.filter((t) => t.name.endsWith("_piece") || t.name.endsWith("_pieces")));
+    const tools = await pieceTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(["get_piece", "list_pieces", "save_piece"]);
+    for (const tool of tools) {
+      expect(tool.inputSchema.required, tool.name).toContain("site");
+      expect((tool.inputSchema.properties as any).site.enum).toEqual(["essay", "blog"]);
+    }
+    delete process.env.PUBLISHER_SITES;
+    expect(await pieceTools()).toEqual([]);
+  });
+
+  it("need a site, and a known one", async () => {
+    for (const args of [{}, { site: "essays" }]) expect((await call("list_pieces", args)).isError).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it("list and read, with that site's key", async () => {
+    reply = answer(200, { site: "essay", total: 0, pieces: [] });
+    expect((await call("list_pieces", { site: "essay", query: "a&b", limit: 5 })).json).toEqual({ site: "essay", total: 0, pieces: [] });
+    reply = answer(200, { site: "essay", name: "tides", version: "1-a", source: "x", versions: [{ version: "1-a" }] });
+    expect((await call("get_piece", { site: "essay", name: "tides", version: "1-a", include_history: true })).json).toMatchObject({ source: "x", history: [{ version: "1-a" }] });
+    expect(requests.map((r) => r.url)).toEqual(["/api/agent/pieces?query=a%26b&limit=5", "/api/agent/pieces/tides?version=1-a", "/api/agent/pieces/tides/versions"]);
+    expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set([`Bearer ${KEY}`]));
+    expect((await call("get_piece", { site: "essay", name: "../../health" })).isError).toBe(true);
+  });
+
+  it("save, and say what to do next", async () => {
+    reply = answer(201, { site: "essay", name: "tides", result: "saved", version: "2-b" });
+    const saved = await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", changes: [{ old_text: "a", new_text: "b" }] });
+    expect(saved.json).toMatchObject({ site: "essay", result: "saved", version: "2-b", next: expect.stringContaining("base_version") });
+    expect(requests[0]).toMatchObject({ method: "POST", url: "/api/agent/pieces/tides", body: { base_version: "1-a", changes: [{ old_text: "a", new_text: "b" }], saved_by: "agent on the local network" } });
+    reply = answer(409, { site: "essay", name: "tides", result: "stale", current: { version: "3-c", source: "c" } });
+    expect((await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", source: "x" })).json).toMatchObject({ result: "stale", current: { version: "3-c", source: "c" } });
+    reply = answer(422, { site: "essay", name: "tides", result: "bad-changes", problems: [] });
+    expect((await call("save_piece", { site: "essay", name: "tides", base_version: "1-a", changes: [{ old_text: "a", new_text: "b" }] })).json).toMatchObject({ result: "bad-changes" });
+  });
+
+  it("don't send a save that has both kinds of text, or neither", async () => {
+    for (const extra of [{}, { source: "x", changes: [{ old_text: "a", new_text: "b" }] }]) expect((await call("save_piece", { site: "essay", name: "tides", base_version: null, ...extra })).isError).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it("record who saved from the connection, whatever the agent says", async () => {
+    reply = answer(201, { site: "essay", name: "tides", result: "saved", version: "1-a" });
+    const args = { site: "essay", name: "tides", base_version: null, source: "x", saved_by: "Ana", kind: "person" };
+    const through = async (claims: object) => ({ "cf-ray": "1", "cf-access-jwt-assertion": await token(claims) });
+    await call("save_piece", args);
+    await call("save_piece", args, await through({ email: "ana@example.org", oauth: { client_redirect_uri: "https://claude.ai/api/mcp/auth_callback" } }));
+    await call("save_piece", args, await through({ oauth: { client_redirect_uri: "http://127.0.0.1:3118/callback" } }));
+    await call("save_piece", args, await through({}));
+    expect(requests.map((r) => r.body.saved_by)).toEqual(["agent on the local network", "agent through claude.ai", "agent through a local app", "agent through Cloudflare Access"]);
+    expect(requests.every((r) => !("kind" in r.body))).toBe(true);
+  });
+
+  it("explain a failure without showing the key", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const save = { site: "essay", name: "tides", base_version: null, source: "x" };
+    const failures: [(res: http.ServerResponse) => void, RegExp, boolean][] = [
+      [answer(401, { error: "no" }), /doesn't accept iasp-mcp's key/, false],
+      [answer(400, { error: "The source would be too long." }), /^The source would be too long\.$/, false],
+      [answer(500, { error: "The server failed to answer." }), /failed to answer \(500\)/, true],
+      [answer(200, "<html>"), /failed to answer \(200\)/, true],
+      [answer(409, "null"), /failed to answer \(409\)/, true],
+      [answer(201, { site: "blog", result: "saved" }), /answered as 'blog'/, true],
+      [(res) => void res.writeHead(307, { location: `${siteBase}/elsewhere` }).end(), /can't be reached/, true],
+      [(res) => void res.destroy(), /can't be reached/, true],
+    ];
+    for (const [response, message, unsure] of failures) {
+      reply = response;
+      const result = await call("save_piece", save);
+      expect(result.isError).toBe(true);
+      expect(result.text).toMatch(message);
+      expect(result.text.includes("may or may not"), result.text).toBe(unsure);
+      expect(result.text).not.toContain(KEY);
+    }
+    expect(requests.some((r) => r.url === "/elsewhere")).toBe(false);
+    expect((await call("list_pieces", { site: "blog" })).text).toBe("The 'blog' site can't be reached.");
+  });
+});
+
+describe("the settings", () => {
+  it("leave out a site with a mistake, and never show a key", () => {
+    expect(publisherSites({})).toEqual({ sites: new Map(), problems: [] });
+    const { sites, problems } = publisherSites({
+      PUBLISHER_SITES: "essay=http://iasp-essay.localdomain:8000/, blog=iasp-blog:8000,news=http://news:8000",
+      PUBLISHER_KEYS: "essay=secret-one,blog=secret-two,secret-three,other=secret-four",
+    });
+    expect([...sites]).toEqual([["essay", { base: "http://iasp-essay.localdomain:8000", key: "secret-one" }]]);
+    expect(problems).toHaveLength(4);
+    expect(problems.join()).not.toContain("secret");
+  });
+
+  it("are reported by the status tool", async () => {
+    process.env.PUBLISHER_KEYS = `essay=${KEY}`;
+    expect((await call("status", {})).json.publisher).toEqual({ sites: ["essay"], problems: ["PUBLISHER_KEYS: there is no key for 'blog'."] });
+  });
+});
+
+it("names an agent by its connection", () => {
+  expect(agentName("stdio")).toBe("agent on iasp-mcp's own computer");
+  expect(agentName("access", "portal.example.org")).toBe("agent through portal.example.org");
+  expect(agentName("access", "[::1]")).toBe("agent through a local app");
+});

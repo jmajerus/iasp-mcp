@@ -30,6 +30,8 @@ const ENV_NAMES = [
   "GHOST_API_URL",
   "GHOST_ADMIN_API_KEY",
   "IASP_GHOST_CSL",
+  "PUBLISHER_SITES",
+  "PUBLISHER_KEYS",
 ];
 
 const USAGE = `Usage: npm run deploy -- [--provision | --env | --ghost-css] [--skip-tests]
