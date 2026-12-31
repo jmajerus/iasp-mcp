@@ -18,6 +18,7 @@
 | `list_pieces` | List a site's essays or posts | The pieces that iasp-publisher keeps for one `site`, with a text search |
 | `get_piece` | Read an essay or post | One piece's source and version, an earlier version, or its history |
 | `save_piece` | Save an essay or post | A new version, from the whole source or a list of changes. Never approves or publishes |
+| `send_piece_for_review` | Send an essay or post for review | Checks a piece's current version and puts it before a person, who decides |
 | `status` | IASP server status | Terminology sync cursor, term and concept-set counts, local toolchain status, and the sites the tools for pieces reach (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
 
 ## The typical flow
@@ -169,17 +170,18 @@ Each artifact written inside the render directory gets:
 
 An absolute `output_dir` outside the render directory gets no URL.
 
-### `list_pieces`, `get_piece`, `save_piece`
+### `list_pieces`, `get_piece`, `save_piece`, `send_piece_for_review`
 
 Essays and blog posts are kept by [iasp-publisher](https://github.com/jmajerus/iasp-publisher), with every version. These tools pass each call to the instance for the `site` named; iasp-mcp stores nothing. They are offered once [`PUBLISHER_SITES` and `PUBLISHER_KEYS`](operations.md#settings) are set.
 
-`site` is required in all three, and every answer names it. `name` is the piece's permanent name, such as `why-tides-turn`.
+`site` is required in all four, and every answer names it. `name` is the piece's permanent name, such as `why-tides-turn`.
 
 | Tool | Other inputs |
 |---|---|
 | `list_pieces` | `query` (text in names and sources), `for` (`{kind, id}`: the piece for one catalogue or puzzle), `limit` (default 50, at most 200), `offset` |
 | `get_piece` | `version` (default: the current one), `include_history` |
 | `save_piece` | `base_version` (the version the text started from; `null` for a new piece); `source` or `changes`, a list of `{old_text, new_text}`; and the settings `for`, `stage`, `csl` and `bibtex_content`. A setting left out stays as it is, and `null` takes it out. With settings alone, the source stays |
+| `send_piece_for_review` | `version`: the one to send, which has to be the current one |
 
 | `result` of a save | Meaning |
 |---|---|
@@ -188,7 +190,18 @@ Essays and blog posts are kept by [iasp-publisher](https://github.com/jmajerus/i
 | `stale` | Someone saved since `base_version`. Nothing was stored; `current` has the newest version, its source and its settings |
 | `bad-changes` | Nothing was stored; `problems` says which changes don't fit |
 
-A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name, nor set who is credited. The site credits the agent itself, with provenance-mcp, for a new piece or a substantial change. For that, `save_piece` passes on what the connection shows of the agent's program: the name, title, version and model it gives, its user agent, the names of its metadata fields, Codex's model and reasoning level, and the host it signed in from. It passes on nothing about the user. A Cloudflare MCP portal hides the agent, so a save through one is credited to an unnamed AI until a person names it. Only a person, signed in to the publishing app, can approve or publish.
+| `result` of a send | Meaning |
+|---|---|
+| `sent` | It waits for a person, at `review_page`. `preview_url` is its Ghost draft, on a site that makes them. `issues` and `warnings` are what the checks still say |
+| `in-review`, `approved` | This version was sent or approved already. Nothing was done |
+| `stale` | It isn't the current version, which is `current_version` |
+| `changes-requested` | A person asked for changes in this version. A new one has to be saved first |
+| `errors` | The checks found errors, which are in `issues` with their lines: for example, words that differ from the saved quote. A person can still send the piece |
+| `not-sent` | `reason` says why: for example, someone edited the draft in Ghost, or Ghost has another post for the same thing |
+
+A person sees what waits in the publishing app, and approves it or says what should change. An agent reads the answer in `get_piece`, under `review`: `state`, `approved_version` and `changes_requested`.
+
+A save or a send is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name, nor set who is credited. The site credits the agent itself, with provenance-mcp, for a new piece or a substantial change. For that, `save_piece` passes on what the connection shows of the agent's program: the name, title, version and model it gives, its user agent, the names of its metadata fields, Codex's model and reasoning level, and the host it signed in from. It passes on nothing about the user. A Cloudflare MCP portal hides the agent, so a save through one is credited to an unnamed AI until a person names it. Only a person, signed in to the publishing app, can approve or publish.
 
 ### `publish_to_ghost`
 
