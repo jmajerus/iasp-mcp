@@ -118,6 +118,8 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     const afterBlank = previousBlank;
     previousBlank = false;
     inContainer.length = Math.min(inContainer.length, depth + 1);
+    // A block quote at the margin ends the list or footnote before it, so indented lines after the quote are code.
+    if (afterBlank && depth > 0 && prefix.startsWith(">")) inContainer[0] = false;
     if (CONTAINER_RE.test(content)) inContainer[depth] = true;
     else if (afterBlank && !/^(?: {2,}|\t)/.test(content)) inContainer[depth] = false;
     const indentedCode = /^(?: {4}|\t)/.test(content) && !inContainer[depth] && (afterBlank || chunks[chunks.length - 1]?.kind === "verbatim");
