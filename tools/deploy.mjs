@@ -176,21 +176,21 @@ async function deploy({ skipTests }) {
 
   await runAsRoot(`
 set -euo pipefail
+umask 022 # the app can read a release, and only root can change it
 release=/opt/iasp-mcp/releases/${id}
 mkdir -p "$release"
 tar xzf /tmp/iasp-mcp-${id}.tgz -C "$release" --no-same-owner --no-same-permissions
 rm -f /tmp/iasp-mcp-${id}.tgz
 # Packages may run scripts of their own as they are installed. So that is done as the app's user, in a folder with
-# nothing else in it that root would use later. The release itself is root's, and only root can change it.
+# nothing else in it that root would use later. Root then makes a copy: new files of its own, with no hard links to
+# files elsewhere and no setuid bits.
 packages=$(mktemp -d)
 trap 'rm -rf "$packages"' EXIT
 cp "$release/package.json" "$release/package-lock.json" "$packages"
 chown -R iasp:iasp "$packages"
 (cd "$packages" && runuser -u iasp -- env HOME="$packages" npm ci --omit=dev --no-audit --no-fund --loglevel=error)
-mv "$packages/node_modules" "$release"
+cp -R "$packages/node_modules" "$release"
 rm -rf "$packages"
-chown -R root:root "$release"
-chmod -R go-w "$release"
 cd "$release"
 set -a; . /etc/iasp-mcp/env; set +a
 previous=$(readlink /opt/iasp-mcp/current || true)
