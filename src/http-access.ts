@@ -37,6 +37,12 @@ function privatePeer(address = "") {
   );
 }
 
+/** The host an MCP client signed in from, which Access puts in the token's `oauth` claim; null when it doesn't say. */
+function clientHost(oauth: unknown): string | null {
+  const uri = oauth && typeof oauth === "object" ? (oauth as Record<string, unknown>).client_redirect_uri : undefined;
+  return typeof uri === "string" && URL.canParse(uri) ? new URL(uri).hostname || null : null;
+}
+
 const remoteKeys = new Map<string, JWTVerifyGetKey>();
 
 /** The main listener only: the LAN, or a verified Access token. Visitors have a port of their own (servePublic). */
@@ -61,7 +67,7 @@ export async function authorizeRequest(
   );
   const localHost =
     host === "localhost" || privatePeer(host) || config.lanHosts.some((h) => h.toLowerCase() === host);
-  if (!proxied && localHost && privatePeer(req.socket.remoteAddress)) return { via: "lan" as const };
+  if (!proxied && localHost && privatePeer(req.socket.remoteAddress)) return { via: "lan" as const, client: null };
   if (typeof token !== "string" || !token) {
     throw new AccessError(401, "Cloudflare Access authentication is required.");
   }
@@ -93,6 +99,7 @@ export async function authorizeRequest(
       via: "access" as const,
       subject: payload.sub,
       ...(typeof payload.email === "string" ? { email: payload.email } : {}),
+      client: clientHost(payload.oauth),
     };
   } catch {
     throw new AccessError(403, "Cloudflare Access token is invalid for this route.");

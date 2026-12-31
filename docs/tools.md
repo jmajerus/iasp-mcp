@@ -15,7 +15,10 @@
 | `rerender_ghost_post` | Render a Ghost post again from its IASP source | After a renderer change, render one post again from the source its caller keeps; previews unless `apply: true`. Skips a post edited in Ghost, and changes a published post only when its words and links stay the same |
 | `wrap_by_directory` | Wrap Markdown files by directory | Preview or apply directory-based IASP wrapper fences (`chapters/`, `sidebars/`, `appendices/`, `articles/`) |
 | `ai_disclosure` | Manage an article's AI disclosure | Read or update front-matter `ai-disclosure` (placement, statement, technical-note), preview the block renders print, or `migrate` a legacy `.ai.json` sidecar into front matter |
-| `status` | IASP server status | Terminology sync cursor, term and concept-set counts, and local toolchain status (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
+| `list_pieces` | List a site's essays or posts | The pieces that iasp-publisher keeps for one `site`, with a text search |
+| `get_piece` | Read an essay or post | One piece's source and version, an earlier version, or its history |
+| `save_piece` | Save an essay or post | A new version, from the whole source or a list of changes. Never approves or publishes |
+| `status` | IASP server status | Terminology sync cursor, term and concept-set counts, local toolchain status, and the sites the tools for pieces reach (exposed as `iasp_status` when prefixed by the Cloudflare MCP Portal) |
 
 ## The typical flow
 
@@ -165,6 +168,27 @@ Each artifact written inside the render directory gets:
 - `public_url`: the tunnel address. The base is `IASP_PUBLIC_URL`, else `https://<host>` when the MCP request itself came through the tunnel (and its Host is the public name, not a rewritten `.localdomain` one).
 
 An absolute `output_dir` outside the render directory gets no URL.
+
+### `list_pieces`, `get_piece`, `save_piece`
+
+Essays and blog posts are kept by [iasp-publisher](https://github.com/jmajerus/iasp-publisher), with every version. These tools pass each call to the instance for the `site` named; iasp-mcp stores nothing. They are offered once [`PUBLISHER_SITES` and `PUBLISHER_KEYS`](operations.md#settings) are set.
+
+`site` is required in all three, and every answer names it. `name` is the piece's permanent name, such as `why-tides-turn`.
+
+| Tool | Other inputs |
+|---|---|
+| `list_pieces` | `query` (text in names and sources), `limit` (default 50, at most 200), `offset` |
+| `get_piece` | `version` (default: the current one), `include_history` |
+| `save_piece` | `base_version` (the version the text started from; `null` for a new piece), and either `source` or `changes`, a list of `{old_text, new_text}` |
+
+| `result` of a save | Meaning |
+|---|---|
+| `saved` | There is a new `version`; the next save starts from it |
+| `unchanged` | The source is the same as the current version's, so no new one was made |
+| `stale` | Someone saved since `base_version`. Nothing was stored; `current` has the newest version and its source |
+| `bad-changes` | Nothing was stored; `problems` says which changes don't fit |
+
+A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name. Only a person, signed in to the publishing app, can approve or publish.
 
 ### `publish_to_ghost`
 

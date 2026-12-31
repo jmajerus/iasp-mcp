@@ -12,6 +12,7 @@ import { healthStatus } from "./health.js";
 import { adminPage, homePage } from "./home.js";
 import { AccessError, authorizeRequest, requestAccessConfig, type RequestAccessConfig } from "./http-access.js";
 import { VERSION, createServer, renderUrlsFromEnv } from "./mcp.js";
+import { agentName, publisherSites } from "./pieces.js";
 import { renderBaseDir, renderDocument } from "./render.js";
 import type { TermSyncStatus } from "./terminology.js";
 
@@ -185,10 +186,11 @@ export function servePublic(db: DB, options: { host: string; port: number }): Pr
 export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const access = options.access ?? requestAccessConfig(process.env, ["iasp-mcp", "iasp-mcp.localdomain"]);
   const editor = editorRoutes(db);
+  for (const problem of publisherSites().problems) console.error(problem);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
-      const { via } = await authorizeRequest(req, access, options.accessKeys);
+      const { via, client } = await authorizeRequest(req, access, options.accessKeys);
       const rootMcp =
         url.pathname === "/" &&
         via === "access" &&
@@ -240,7 +242,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
         return;
       }
 
-      const mcp = createServer(db, { renderUrls: renderUrlsFromEnv(process.env, requestUrlBases(req, via, options.port)) });
+      const mcp = createServer(db, { renderUrls: renderUrlsFromEnv(process.env, requestUrlBases(req, via, options.port)), savedBy: agentName(via, client) });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => {
         void transport.close();
@@ -275,5 +277,5 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
 }
 
 export async function serveStdio(db: DB): Promise<void> {
-  await createServer(db, { renderUrls: renderUrlsFromEnv(process.env) }).connect(new StdioServerTransport());
+  await createServer(db, { renderUrls: renderUrlsFromEnv(process.env), savedBy: agentName("stdio") }).connect(new StdioServerTransport());
 }

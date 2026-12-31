@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { DB } from "./db.js";
 import { publishToGhost } from "./ghost-publish.js";
 import { getGhostPost, rerenderGhostPost } from "./ghost-rerender.js";
+import { agentName, publisherSites, registerPieceTools } from "./pieces.js";
 import { inspectMarkdown, manageAiDisclosure, wrapByDirectory } from "./markdown.js";
 import { validateMarkdownWithQuotes } from "./quote-check.js";
 import {
@@ -30,6 +31,9 @@ Typical flow:
 2. Check a draft with inspect_markdown and validate_markdown (catches unbalanced ::: fences, level-1 headers inside sidebars, missing .include files, and unknown/retired classes).
 3. Render end to end with render_document (formats: md, ghost, html, pdf, pdf-print, epub, docx, rtf; pass source: "demo" or "interop" to build the bundled showcase essays) or, in another portal, manage per-article AI disclosures with ai_disclosure.
 4. Save a finished article to the Ghost site with publish_to_ghost, in another portal. It is always a draft: a person reviews and publishes it in Ghost. For a Concept Clusters catalogue essay or a puzzle's extended lesson, use Concept Clusters' save_essay when the session has it: it keeps the essay's source, so the essay can be rendered again. Otherwise pass 'for'; publishing then links it there automatically. After the renderer changes, whoever keeps a post's source can bring it up to date with rerender_ghost_post (in another portal too).`;
+
+const PIECE_INSTRUCTIONS = `
+Essays and blog posts are kept, with every version, in a publishing app with one instance per site: list_pieces, get_piece and save_piece reach them, and 'site' always says which. Work on a piece there rather than sending it to Ghost: read it with get_piece, check it with validate_markdown, and save with the version it started from. Only a person approves and publishes a piece.`;
 
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -67,6 +71,8 @@ const readOnly = {
 export interface CreateServerOptions {
   /** Where rendered files are served (`/renders/...`); artifacts get `url` / `public_url` from these. */
   renderUrls?: RenderUrlBases;
+  /** Who is recorded as saving a piece, from the connection (`agentName`). */
+  savedBy?: string;
 }
 
 /**
@@ -84,7 +90,8 @@ export function renderUrlsFromEnv(env: NodeJS.ProcessEnv, fallback: RenderUrlBas
 }
 
 export function createServer(db: DB, options: CreateServerOptions = {}): McpServer {
-  const server = new McpServer({ name: "iasp-mcp", version: VERSION }, { instructions: INSTRUCTIONS });
+  const { sites } = publisherSites();
+  const server = new McpServer({ name: "iasp-mcp", version: VERSION }, { instructions: INSTRUCTIONS + (sites.size ? PIECE_INSTRUCTIONS : "") });
 
   server.registerTool(
     "list_terms",
@@ -421,12 +428,18 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
     {
       title: "IASP server status",
       description:
-        "Return terminology-mcp sync cursor status for the 'iasp' scheme, term and concept-set counts, and local Pandoc/XeLaTeX/qpdf/epubcheck availability.",
+        "Return terminology-mcp sync cursor status for the 'iasp' scheme, term and concept-set counts, local Pandoc/XeLaTeX/qpdf/epubcheck availability, and which sites the tools for pieces reach.",
       inputSchema: {},
       annotations: readOnly,
     },
-    () => run(() => iaspStatus(db)),
+    () =>
+      run(() => {
+        const { sites, problems } = publisherSites();
+        return { ...iaspStatus(db), publisher: { sites: [...sites.keys()], ...(problems.length ? { problems } : {}) } };
+      }),
   );
+
+  registerPieceTools(server, { sites, savedBy: options.savedBy ?? agentName("lan") }, runAsync);
 
   return server;
 }

@@ -9,3 +9,6 @@ delete process.env.IASP_PUBLIC_URL;
 delete process.env.IASP_GHOST_CSL;
 // Term links in rendered output use this base; a test that needs them left out deletes it.
 process.env.TERMINOLOGY_PUBLIC_URL = "https://vocabulary.example.org";
+// No test may reach a real site; those about pieces run a site of their own.
+delete process.env.PUBLISHER_SITES;
+delete process.env.PUBLISHER_KEYS;
