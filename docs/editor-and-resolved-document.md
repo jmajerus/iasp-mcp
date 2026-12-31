@@ -7,7 +7,7 @@ Any application should be able to let people and AI agents write IASP documents 
 1. **A resolved document**: one output-neutral form between the IASP source and every output.
 2. **`<iasp-editor>`**: a source editor that iasp-mcp owns and any application can put on a page.
 3. **Save rules**: what an application must do when it stores a document, whoever is saving it.
-4. **A publishing app**: a small application that keeps essays and blog posts, and takes them through review to Ghost.
+4. **A publishing app**: a small application that keeps essays or blog posts, and takes them through review to Ghost. Each site runs its own instance.
 
 ## Why
 
@@ -33,7 +33,7 @@ Any application should be able to let people and AI agents write IASP documents 
 | Parsing, checking, resolving, rendering | iasp-mcp, which stores no documents |
 | The editor element | iasp-mcp |
 | Credit, and its editor | provenance-mcp (`<provenance-editor>`, shown beside this one) |
-| Storage, history, sign-in, review, who may publish | The application: the publishing app for essays and blog posts, Concept Clusters for puzzles and their introductory lessons |
+| Storage, history, sign-in, review, who may publish | The application: an instance of the publishing app for essays or blog posts, Concept Clusters for puzzles and their introductory lessons |
 | Posting to Ghost | A client of the Ghost output. Neither the editor nor the resolved document knows about it |
 
 ## Who saves what, and when
@@ -186,15 +186,25 @@ Approval updates the live output only if what the person saw is still what would
 
 ## Essays and blog posts: the publishing app
 
-A catalogue essay, a puzzle's extended essay and a blog post are the same kind of thing: an IASP source, written by agents and people, reviewed by a person, and published as a Ghost post. They differ in two fields:
+A catalogue essay, a puzzle's extended essay and a blog post are the same kind of thing: an IASP source, written by agents and people, reviewed by a person, and published as a Ghost post. One small application handles all of them. Each piece has a page with its source, versions, proposals, changes, credit and publishing state, and there is a list of everything awaiting review.
 
-| | `for` | `site` |
+### One app, one instance per site
+
+Essays and blog posts are published on separate Ghost sites, and each site runs its own instance of the app:
+
+| | Essays | Blog |
 |---|---|---|
-| Catalogue essay | the catalogue | the essay site |
-| Extended essay | the puzzle | the essay site |
-| Blog post | nothing | the blog |
+| Ghost site | The essay site | The blog |
+| Database | Its own | Its own |
+| What a piece is for | A catalogue or a puzzle (`for`) | Nothing |
+| Concept Clusters connection | On | Off |
+| Agents connect to | Its own MCP endpoint | Its own MCP endpoint |
 
-One small application with its own database keeps all of them. Each piece has a page with its source, versions, proposals, changes, credit and publishing state, and there is one list of everything awaiting review.
+**An instance serves exactly one site**, set in its configuration. A piece has no site field, and the code never filters by site. One instance for both would have to keep them apart everywhere: in search, counts, tag suggestions, defaults, the review list and the agents' tools. Any place missed would mix drafts, or send a piece to the wrong site.
+
+The Concept Clusters connection is optional, and the app must work fully without it.
+
+The cost is a second service to run, and no single review list. A small page could show what is waiting in both if that is missed. Moving a piece between sites is an export and an import.
 
 ### Review
 
@@ -230,13 +240,13 @@ If the app is down, players notice nothing: the link is stored in Concept Cluste
 
 ### Why a separate app
 
-The alternative is to build essay pages in Concept Clusters, then build them again for the blog. That would mean two databases, two review lists and two places allowed to publish. Blog posts also have nothing to do with puzzles.
+The alternative is to build essay pages in Concept Clusters, then build them again for the blog. The same review and publishing code would be written and maintained twice, and blog posts have nothing to do with puzzles.
 
-The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post IDs, and one more service to run. `save_essay` can pass essays on to the app until agents use the app's own tool.
+The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post IDs. `save_essay` can pass essays on to the app until agents use the app's own tool.
 
 ### Two Ghost sites
 
-iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and `publish_to_ghost` needs a `site` argument. The site stylesheet has to be deployed to each.
+iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and its Ghost tools need to know which site a call is for. Each app instance has its own credential for the publishing operation, and iasp-mcp ties that credential to one site, so an instance can't publish to the other. The site stylesheet has to be deployed to each.
 
 ## Checked against its clients
 
@@ -278,10 +288,10 @@ Tracks A and B don't depend on each other.
 
 1. Write the save rules as test cases.
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. Use it first in lesson review.
-3. Build the publishing app: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
+3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
 4. Add the protected publishing operation to iasp-mcp, and publish from the app.
 5. Build `<iasp-editor>`, and use it in the app.
-6. Add the second Ghost site, and blog posts.
+6. Support a second Ghost site in iasp-mcp, and deploy a second instance of the app for the blog.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
 
@@ -299,12 +309,11 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 - **B3 changes every Ghost body.** Ghost Markdown is now the author's text with parts replaced. Written from Pandoc's model, it would differ in line breaks and escapes even when it looks the same. The comparison has to be of the HTML that Ghost's renderer makes, for every stored essay, and every published post's fingerprint will need updating.
 - **Pandoc becomes required** for Ghost and `md`, which can run without it today.
 - **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
-- **One operation can change live posts on two sites.** It accepts only the publishing app's server, and every use is recorded with the person who approved it.
+- **One operation can change live posts.** It accepts only a publishing app's server, for that instance's own site, and every use is recorded with the person who approved it.
 - **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
 
 ## Open questions
 
-1. **One app or two?** Proposed: one publishing app for essays and blog posts, as above. This is the choice to settle first, because it decides where essay review is built.
-2. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
-3. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
-4. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
+1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
+2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
+3. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
