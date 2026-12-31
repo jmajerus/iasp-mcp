@@ -210,7 +210,7 @@ Essays and blog posts are published on separate Ghost sites, and each site runs 
 | Database | Its own | Its own |
 | What a piece is for | A catalogue or a puzzle (`for`) | Nothing |
 | Concept Clusters connection | On | Off |
-| Agents connect to | Its own MCP endpoint | Its own MCP endpoint |
+| Agents reach it | Through iasp-mcp, as `essay` | Through iasp-mcp, as `blog` |
 
 **An instance serves exactly one site**, set in its configuration. A piece has no site field, and the code never filters by site. One instance for both would have to keep them apart everywhere: in search, counts, tag suggestions, defaults, the review list and the agents' tools. Any place missed would mix drafts, or send a piece to the wrong site.
 
@@ -226,17 +226,34 @@ The app's code is in its own repository, `iasp-publisher`. Each instance runs in
 |---|---|
 | `iasp-publisher` repository | The code, the database migrations, the scripts that set up and deploy an instance, and an example settings file. No site's settings or keys |
 | Each container | One site's settings and keys, its database and its backups |
-| iasp-mcp | Checking, previewing, comparing and rendering, the elements, and the protected publishing operation. It still stores no documents |
+| iasp-mcp | Checking, previewing, comparing and rendering, the elements, the agents' tools for pieces, and the protected publishing operation. It still stores no documents |
 
-The containers are `essays` and `blog`. Adding a site means setting up another container with its own settings, not changing the code.
+The instances are `essay` and `blog`, in the containers `iasp-essay` and `iasp-blog`. Adding a site means setting up another container with its own settings, not changing the code.
 
 - **The database is SQLite**, in a file in the container. The settings give its path. Each instance is one server process with few writers, so a separate database server would be one more thing to run for little gain. Checking the version and adding the new one is one transaction.
 - **Backups matter more than they do for iasp-mcp**, because these databases hold the originals. Each instance makes a backup every night. Proxmox Backup Server already backs up every container, which keeps copies outside it. Restoring an instance from both is tested before essays move in.
-- **A deploy names its instance**, as in `npm run deploy -- essays`. It stops the app, backs up the database, migrates it, starts the new release and checks `/health`. If any step after the backup fails, it goes back to the previous release and that backup. The app accepts no saves until the check has passed, so going back never loses one. `/health` says which release is running, so one instance can be upgraded and tried before the other.
+- **A deploy names its instance**, as in `npm run deploy -- essay`. It stops the app, backs up the database, migrates it, starts the new release and checks `/health`. If any step after the backup fails, it goes back to the previous release and that backup. The app accepts no saves until the check has passed, so going back never loses one. `/health` says which release is running, so one instance can be upgraded and tried before the other.
 - **The save rules are checked in the app's own tests.** The repository keeps a copy of iasp-mcp's test cases, with a command to refresh it, as iasp-mcp does with the cases from `iasp`.
 - **The endpoints and elements stay in iasp-mcp.** Concept Clusters needs the same ones. The app passes on the elements' script and doesn't keep a copy, so it can't fall behind.
 
 The cost is that a change to an endpoint can now break an app in another repository, and the two instances may be on different releases. So iasp-mcp only adds to an endpoint while an instance still uses what is there, and it is deployed before an app that needs the addition.
+
+### Agents reach it through iasp-mcp
+
+iasp-mcp has one set of tools for pieces, `list_pieces`, `get_piece` and `save_piece`, each with a required `site`. It passes a call to that site's instance over the local network, and waits for the answer. The instances have no MCP endpoint.
+
+The alternative, an MCP server in each instance, would show an agent the same tools once for every site, and need another connection for each new one.
+
+It also keeps agents further from approval:
+
+- **The instance's API for agents has no way to approve or publish**, and whatever comes through it is recorded as an agent's. It accepts only iasp-mcp's key for that instance, and only from the local network.
+- **The public address is for people.** Its Access application doesn't offer sign-in to MCP clients. If one got a token anyway, the token's `oauth` claim marks it as an agent's.
+- **iasp-mcp says who saved**, from the connection and never from an argument. It takes the host that the MCP client signed in from out of the token Access signed (`agent through claude.ai`). If the portal hides the client, the portal's own host is recorded. On the local network there is no sign-in, so the record says only `agent on the local network`.
+- **The key vouches for that name.** It travels in iasp-mcp's request, and an agent has no key with which to send one of its own. A wrong name could only credit the wrong agent: the instance itself marks the save as an agent's.
+
+`site` has no default, and every answer names the site, so that a piece doesn't go to the wrong one unnoticed. The keys differ, so a wrong address in iasp-mcp's settings is refused.
+
+The cost is that agents can't read or save pieces while iasp-mcp is down. People still can.
 
 ### Review
 
@@ -323,7 +340,7 @@ Tracks A and B don't depend on each other.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
 4. Add the protected publishing operation to iasp-mcp, and publish from the app.
 5. Build `<iasp-editor>`, and use it in the app.
-6. Support a second Ghost site in iasp-mcp, and set up the `blog` container.
+6. Support a second Ghost site in iasp-mcp, and publish from the `blog` instance.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
 
