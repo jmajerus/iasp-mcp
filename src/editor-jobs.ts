@@ -44,8 +44,16 @@ const blocks = z
 const CHECK = z.strictObject({ source, stage, files, quotes, blocks });
 const PREVIEW = CHECK.extend({
   bibliography: z.array(z.looseObject({ id: z.union([z.string(), z.number()]) })).default([]),
-  credit: z.strictObject({ line: z.string().min(1).max(2000), placement: z.enum(AI_PLACEMENTS).optional() }).optional(),
-});
+  bibtex_content: z.string().max(MAX_SOURCE).optional(),
+  csl: z.string().max(200).optional(),
+  credit: z
+    .union([
+      z.strictObject({ line: z.string().min(1).max(2000), placement: z.enum(AI_PLACEMENTS).optional() }),
+      z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(AI_PLACEMENTS).optional() }),
+    ])
+    .optional(),
+  look_up: z.boolean().default(false),
+}).refine((p) => p.look_up || !p.credit || "line" in p.credit, "credit: send its 'line', or 'look_up' to have it made from 'provenance'");
 const COMPARE = z.strictObject({ before: source, after: source, stage, files });
 
 class BadRequest extends Error {}
@@ -69,7 +77,7 @@ function sentFiles(record: z.infer<typeof files>): SentFiles {
 const JOBS: Record<EditorJob, (db: DB, body: unknown, deadline: number) => unknown> = {
   check: async (db, body) => {
     const input = parsed(CHECK, body);
-    const { scan: _scan, ...result } = await checkSource(db, { ...input, files: sentFiles(input.files) });
+    const { scan: _scan, lookup: _lookup, ...result } = await checkSource(db, { ...input, files: sentFiles(input.files) });
     return result;
   },
   preview: (db, body, deadline) => {

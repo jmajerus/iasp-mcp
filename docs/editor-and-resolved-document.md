@@ -137,22 +137,23 @@ All are stateless. The application forwards requests to them. [Editor endpoints 
 | `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `warnings`, `missing_files`, `missing_quotes` |
 | `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link. Also changed blank lines and line endings, and `missing_files` |
 
-**The application looks things up, and the endpoints don't.** `validate_markdown` asks quote-mcp for each saved quote, holdings-mcp whether a citekey that differs is an older key for the same work, and provenance-mcp about the credit. These endpoints ask none of them:
+**The application sends what it has, and the endpoints ask nobody unless told to.** `validate_markdown` asks quote-mcp for each saved quote, holdings-mcp whether a citekey that differs is an older key for the same work, and provenance-mcp about the credit. These endpoints ask none of them by themselves:
 
 - `quotes` holds the saved quotes, keyed by the ID in each quote marker: the kind, the words, the citekey, any older citekeys, and the locator. The application gets them from quote-mcp and holdings-mcp.
 - A marker whose quote wasn't sent comes back in `missing_quotes`, and a warning says its words and citation are **unchecked**. It is never reported as correct.
 - The credit is checked only for its shape. provenance-mcp's own editor checks the rest.
 
-An application can therefore send the source first, fetch what is missing, and send it again.
+An application can therefore send the source first, fetch what is missing, and send it again. Or it asks for `look_up` in a preview, and iasp-mcp does the fetching. The publishing app does that: its own lookups would repeat, for four services, the code that iasp-mcp has for every other output.
 
 ### Safety
 
 A source can name files and contain raw HTML, so it is untrusted input even when its author is trusted.
 
-- **No file or network access.** These endpoints contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply. A path outside the project isn't asked for at all.
+- **No file or network access.** The checks and the renderer contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply. A path outside the project isn't asked for at all.
 - **No shell.** Nothing from a source reaches a command line.
 - **An isolated preview.** The preview is shown in a sandboxed frame that can't run scripts, submit forms or reach the page around it.
 - **A preview that loads nothing.** Sandboxing alone would still let raw HTML, such as an `<img>`, make requests from the reviewer's browser. The frame's document therefore starts with a Content Security Policy, ahead of anything from the source: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. Styles are inline, and an image appears only if the application sent it in `files`. Any other image is shown as a placeholder with its address.
+- **Lookups stay outside the renderer.** With `look_up`, only quote IDs, citekeys and the credit go to the suite's own services, and only images are fetched from the web, from public addresses. Each has a limit, and the answers reach the renderer as data.
 - **Limits** on source size, include depth and rendering time. Each request runs in a thread that can be stopped, so one awkward source can't hold up the server.
 
 ## Save rules

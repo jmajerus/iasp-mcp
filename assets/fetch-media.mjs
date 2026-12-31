@@ -59,8 +59,8 @@ function get(url, signal) {
 }
 
 /** `{ type, bytes }`; throws when there is nothing to use. */
-export async function fetchMedia(address) {
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+export async function fetchMedia(address, { timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES } = {}) {
+  const signal = AbortSignal.timeout(timeoutMs);
   let url = new URL(address);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!/^https?:$/.test(url.protocol)) throw new Error("not a web address");
@@ -79,7 +79,7 @@ export async function fetchMedia(address) {
     let size = 0;
     for await (const chunk of res) {
       size += chunk.length;
-      if (size > MAX_BYTES) throw new Error("too large");
+      if (size > maxBytes) throw new Error("too large");
       chunks.push(chunk);
     }
     return { type, bytes: Buffer.concat(chunks) };
