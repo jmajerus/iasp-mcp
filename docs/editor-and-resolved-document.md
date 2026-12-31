@@ -248,7 +248,8 @@ It also keeps agents further from approval:
 
 - **The instance's API for agents has no way to approve or publish**, and whatever comes through it is recorded as an agent's. It accepts only iasp-mcp's key for that instance, and only from the local network.
 - **The public address is for people.** Its Access application doesn't offer sign-in to MCP clients. If one got a token anyway, the token's `oauth` claim marks it as an agent's.
-- **iasp-mcp says who saved**, from the connection and never from an argument: the host an MCP client signed in from, or the portal, which hides the client behind it.
+- **iasp-mcp says who saved**, from the connection and never from an argument. It takes the host that the MCP client signed in from out of the token Access signed (`agent through claude.ai`). If the portal hides the client, the portal's own host is recorded. On the local network there is no sign-in, so the record says only `agent on the local network`.
+- **The key vouches for that name.** It travels in iasp-mcp's request, and an agent has no key with which to send one of its own. A wrong name could only credit the wrong agent: the instance itself marks the save as an agent's.
 
 `site` has no default, and every answer names the site, so that a piece doesn't go to the wrong one unnoticed. The keys differ, so a wrong address in iasp-mcp's settings is refused.
 
