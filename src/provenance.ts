@@ -224,6 +224,8 @@ export interface QuoteLookup {
   unavailable?: string;
   /** Per-quote failures (e.g. an unknown id). */
   errors: Map<number, string>;
+  /** Why an id that isn't in `quotes` has no answer, when quote-mcp wasn't the one asked. */
+  notFound?: string;
 }
 
 export function quoteBaseFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {

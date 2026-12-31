@@ -28,8 +28,9 @@ The profile itself (IASP Core, the review of open questions, how to propose term
 | [SKOS & multi-server provenance](docs/semantic-output.md) | Retaining SKOS RDFa, `data-iasp-*` attributes, external `concepts="..."` tags, and `quote-mcp` provenance in HTML, EPUB, and Ghost |
 | [Six-server interoperability](docs/interoperability.md) | How `terminology-mcp`, `holdings-mcp`, `corpus-mcp`, `quote-mcp`, `zotero-mcp`, and `iasp-mcp` work together in `demo/interoperability-essay.md` |
 | [Operations](docs/operations.md) | Commands, settings, `iasp-mcp.localdomain`, deploying, and the VS Code status-bar widgets |
+| [Editor endpoints and elements](docs/editor-api.md) | For applications that let people edit IASP: checking, previewing and comparing a source, and `<iasp-changes>` |
 | [Save rule cases](conformance/README.md) | Test cases for any application that stores IASP documents |
-| [Shared editor, resolved document and publishing app](docs/editor-and-resolved-document.md) | Proposed design, not built: an output-neutral document between source and outputs, an `<iasp-editor>` any application can embed, the rules for saving, and an app that takes essays and blog posts to Ghost |
+| [Shared editor, resolved document and publishing app](docs/editor-and-resolved-document.md) | Design, partly built: an output-neutral document between source and outputs, an `<iasp-editor>` any application can embed, the rules for saving, and an app that takes essays and blog posts to Ghost |
 | [PLAN.md](PLAN.md) | The plan of record: audit of `iasp_tooling/`, architecture, data model, and phases |
 
 ## Quick start

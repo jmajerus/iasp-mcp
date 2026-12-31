@@ -1,0 +1,27 @@
+$-- The body of an editor preview. src/editor-preview.ts writes the page around it, so that nothing here comes before
+$-- that page's Content Security Policy.
+<div$if(lang)$ lang="$lang$"$endif$$if(dir)$ dir="$dir$"$endif$>
+$if(highlighting-css)$
+<style>
+$highlighting-css$
+</style>
+$endif$
+$if(title)$
+<header id="title-block-header">
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$for(author)$
+<p class="author">$author$</p>
+$endfor$
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+$if(abstract)$
+<div class="abstract">$abstract$</div>
+$endif$
+</header>
+$endif$
+$body$
+</div>

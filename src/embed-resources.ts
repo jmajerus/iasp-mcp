@@ -7,7 +7,7 @@ import { type IncludeFolders, resolveIncludePath } from "./include-path.js";
 /** Fetches web media from public addresses; resources.lua runs it for the other formats. */
 export const MEDIA_FETCHER = resolve(PROJECT_ROOT, "assets/fetch-media.mjs");
 
-const MIME_TYPES: Record<string, string> = {
+export const MIME_TYPES: Record<string, string> = {
   ".avif": "image/avif",
   ".bmp": "image/bmp",
   ".gif": "image/gif",

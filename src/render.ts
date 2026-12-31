@@ -127,7 +127,7 @@ export interface RenderedArtifact {
   content?: string;
 }
 
-const PANDOC_READER = "markdown+citations+fancy_lists+fenced_divs+header_attributes+link_attributes+smart";
+export const PANDOC_READER = "markdown+citations+fancy_lists+fenced_divs+header_attributes+link_attributes+smart";
 
 /**
  * Where renders are written. The base is IASP_RENDER_DIR (default `build/renders` under the project root).

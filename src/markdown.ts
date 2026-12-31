@@ -75,7 +75,10 @@ export interface ValidationIssue {
     | "provenance-invalid"
     | "provenance-error"
     | "provenance-warning"
-    | "provenance-unchecked";
+    | "provenance-unchecked"
+    | "block-not-allowed"
+    | "nested-include"
+    | "citation-unresolved";
   line: number;
   message: string;
   suggestion?: string;
@@ -176,7 +179,7 @@ function multipleDeliveryRolesIssue(roles: string[], line: number, what: string)
   };
 }
 
-function parseHeadingLine(line: string): { level: number; text: string; classes: string[] } | null {
+export function parseHeadingLine(line: string): { level: number; text: string; classes: string[] } | null {
   const m = /^(#{1,6})\s+(.+?)\s*$/.exec(line.trim());
   if (!m) return null;
   const level = m[1].length;
@@ -303,7 +306,13 @@ export function inspectMarkdown(
 
 export function validateMarkdown(
   db: DB,
-  input: { markdown?: string; path?: string; rootDir?: string },
+  input: {
+    markdown?: string;
+    path?: string;
+    rootDir?: string;
+    /** For a source whose files aren't on this machine: the caller checks what its includes name, and nothing is opened here. */
+    skipIncludes?: boolean;
+  },
 ) {
   const rootDir = input.rootDir ?? PROJECT_ROOT;
   let text: string;
@@ -420,7 +429,7 @@ export function validateMarkdown(
         }
       }
 
-      if (node.classes.includes("include")) {
+      if (node.classes.includes("include") && !input.skipIncludes) {
         const target =
           node.attrs.path ?? node.attrs.src ?? node.attrs.file ?? node.attrs.dir ?? node.attrs["data-dir"] ?? "";
         if (!target) {

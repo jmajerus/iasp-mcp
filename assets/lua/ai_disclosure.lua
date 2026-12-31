@@ -10,7 +10,8 @@ any other note.
   position "end": before the first level-2+ heading named Works Cited, References, or Bibliography
                   (case-insensitive), or at the end of the body.
 
-A fenced wrapper such as `::: {.article}` is searched too, so the block lands inside it.
+A fenced wrapper such as `::: {.article}` is searched too, so the block lands inside it. An include or a stage block
+is not a wrapper: what stands inside it is replaced, or may be left out.
 ]]
 
 local function read_block(meta)
@@ -55,10 +56,14 @@ local function insert_before_references(blocks, div)
   return false
 end
 
+local function is_wrapper(b)
+  return b.t == "Div" and not (b.classes:includes("include") or b.classes:includes("draft") or b.classes:includes("final"))
+end
+
 -- Insert after a leading level-1 heading, searching into a leading wrapper Div.
 local function insert_at_top(blocks, div)
   local first = blocks[1]
-  if first and first.t == "Div" then
+  if first and is_wrapper(first) then
     insert_at_top(first.content, div)
     return
   end
@@ -72,7 +77,7 @@ end
 -- Append at the end of the body: inside a single wrapper Div when the body is one.
 local function insert_at_end(blocks, div)
   local last = blocks[#blocks]
-  if #blocks == 1 and last.t == "Div" then
+  if #blocks == 1 and is_wrapper(last) then
     last.content:insert(div)
   else
     blocks:insert(div)
