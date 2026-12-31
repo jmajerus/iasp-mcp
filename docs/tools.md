@@ -188,7 +188,7 @@ Essays and blog posts are kept by [iasp-publisher](https://github.com/jmajerus/i
 | `stale` | Someone saved since `base_version`. Nothing was stored; `current` has the newest version, its source and its settings |
 | `bad-changes` | Nothing was stored; `problems` says which changes don't fit |
 
-A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name, nor set who is credited. Only a person, signed in to the publishing app, can approve or publish.
+A save is recorded as an agent's, by where it connected from: `agent through claude.ai`, or `agent on the local network`. An agent can't choose the name, nor set who is credited. The site credits the agent itself, with provenance-mcp, for a new piece or a substantial change. For that, `save_piece` passes on what the connection shows of the agent's program: the name, title, version and model it gives, its user agent, the names of its metadata fields, Codex's model and reasoning level, and the host it signed in from. It passes on nothing about the user. A Cloudflare MCP portal hides the agent, so a save through one is credited to an unnamed AI until a person names it. Only a person, signed in to the publishing app, can approve or publish.
 
 ### `publish_to_ghost`
 
