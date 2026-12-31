@@ -645,7 +645,7 @@ describe("bracketed spans in the Ghost and clean Markdown exporters", () => {
       "[one\n---\ntwo]{.x}",
       "> - [one\n> - two]{.x}",
       "[^1]: [one\n[^2]: two]{.x}",
-      "$\\sqrt[3]{.x}$ and \\sqrt[3]{.x}",
+      "\\sqrt[3]{.x}",
       "\\[a\\]{.x}",
       "[a]{b} and [a]{.5} and [a] {.x}",
       "[^1]{.x}",

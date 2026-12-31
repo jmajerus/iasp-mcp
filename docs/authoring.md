@@ -110,6 +110,17 @@ Pandoc's bracketed spans (`[text]{.class key="value"}`) mark words inside a para
 | Ghost | A `<span>` with its id, classes, `title`, `lang`, `dir` and `style`. Other attributes are dropped, as they are from blocks, and a span with nothing left is just its text |
 | Clean Markdown (`md`) | Its text |
 
+## Math
+
+Write formulas and statistics as TeX (`$d = 1.23$`, or `$$…$$` for a displayed one). Ghost and plain Markdown have no math of their own and would print the dollar signs, so those renders convert it with Pandoc:
+
+| Format | What becomes of the formula |
+|---|---|
+| Ghost | Italics, `<sub>` and `<sup>` where they are enough (`$d = 1.23$` → *d* = 1.23). Fractions, sums, roots and every displayed formula become MathML, which browsers show without a script |
+| Clean Markdown (`md`) | Italics, `<sub>` and `<sup>` where they are enough; anything else stays TeX |
+
+The render warns about each formula written as MathML (most email programs don't show it, which matters for a newsletter) or left as TeX. Write a dollar sign that isn't math as `\$` when another one follows it in the paragraph.
+
 ## Layout, badges, and tables
 
 - **Badges vs. glyphs**: Add `.badge` (or `data-marker="badge"`) to force a badge header, `.nobadge` (`.no-badge`) to suppress a badge, `.sidebar-glyph` to use the inline `🗒` glyph on a full-width sidebar, or `.glyph-top` on `sidebar-inline` to stack the glyph on its own line.

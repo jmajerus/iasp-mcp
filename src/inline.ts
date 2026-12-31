@@ -54,10 +54,29 @@ const QUOTE_PREFIX_RE = /^(?:\s{0,3}>[ \t]?)+/;
 const ROMAN = "(?=[ivxlcdm])m*(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})";
 const ITEM = `(?:[-*+]|\\(?(?:\\d+|#|@[A-Za-z0-9_-]*|[abe-hjkn-uwyz]|${ROMAN})[.)]|\\(?[A-Z]\\)|[A-Z]\\.(?=\\s\\s)|\\[\\^[^\\]\\s]+\\]:)(?:\\s+|$)`;
 const ITEM_RE = new RegExp(`^\\s*${ITEM}`);
+/** What may stand before a raw block on its line: block-quote marks, list markers, a footnote's label. */
+const CONTAINER_PREFIX_RE = new RegExp(`^(?:\\s{0,3}>[ \\t]?|\\s*${ITEM})+`);
 const HEADING_RE = new RegExp(`^(?:\\s*(?:${ITEM})+)?#+\\s`);
 const LONE_TAG_RE = /^\s*<\/?[A-Za-z][^<>]*>\s*$/;
 /** After a one-line paragraph: the underline that makes it a heading, or the definition that makes it a term. */
 const AFTER_ONE_LINE_RE = /^\s*(?:=+|-+)\s*$|^\s{0,3}[:~]\s/;
+
+/**
+ * The last line of a raw block (`<pre>`, `<script>`...) that opens inside a quote, list item or footnote on line `i`
+ * and closes on a later line of it, or -1 when there is none.
+ */
+function containedRawBlockEnd(lines: string[], i: number): number {
+  const prefix = CONTAINER_PREFIX_RE.exec(lines[i])?.[0];
+  const raw = prefix && RAW_BLOCK_RE.exec(lines[i].slice(prefix.length))?.[1];
+  if (!raw) return -1;
+  const closer = new RegExp(`</${raw}\\s*>`, "i");
+  if (closer.test(lines[i])) return -1;
+  const depth = quoteDepth(lines[i]);
+  for (let j = i + 1; j < lines.length && quoteDepth(lines[j]) >= depth; j++) {
+    if (closer.test(lines[j])) return j;
+  }
+  return -1;
+}
 
 /**
  * Split Markdown lines into prose and what inline markup never applies to. Text inside other raw HTML, such as a
@@ -85,7 +104,7 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     const line = lines[i];
     // A block that runs to its own closing line, blank lines included.
     let closes: ((l: string) => boolean) | null = null;
-    const codeEnd = codeBlockEnd(lines, i);
+    const codeEnd = Math.max(codeBlockEnd(lines, i), containedRawBlockEnd(lines, i));
     const raw = RAW_BLOCK_RE.exec(line)?.[1];
     if (codeEnd !== -1) {
       while (i <= codeEnd) add("verbatim", i++);
@@ -118,6 +137,8 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
     const afterBlank = previousBlank;
     previousBlank = false;
     inContainer.length = Math.min(inContainer.length, depth + 1);
+    // A block quote at the margin ends the list or footnote before it, so indented lines after the quote are code.
+    if (afterBlank && depth > 0 && prefix.startsWith(">")) inContainer[0] = false;
     if (CONTAINER_RE.test(content)) inContainer[depth] = true;
     else if (afterBlank && !/^(?: {2,}|\t)/.test(content)) inContainer[depth] = false;
     const indentedCode = /^(?: {4}|\t)/.test(content) && !inContainer[depth] && (afterBlank || chunks[chunks.length - 1]?.kind === "verbatim");
@@ -137,7 +158,7 @@ export function markdownChunks(lines: string[]): MarkdownChunk[] {
 }
 
 /**
- * The end of the code span, math, HTML tag or comment, raw TeX command or backslash escape that starts at `i`,
+ * The end of the code span, math, HTML tag, comment or raw element, raw TeX command or backslash escape that starts at `i`,
  * or `i` when none does.
  */
 export function skipInlineAtom(text: string, i: number): number {
@@ -168,6 +189,10 @@ export function skipInlineAtom(text: string, i: number): number {
     return math.exec(text) ? math.lastIndex : i;
   }
   if (ch === "<") {
+    // The text of these is literal, so all of the element is stepped over, not only its tags.
+    const raw = /<(pre|script|style|textarea)(?=[\s>])[^<>]*>[\s\S]*?<\/\1\s*>/iy;
+    raw.lastIndex = i;
+    if (raw.exec(text)) return raw.lastIndex;
     const tag = /<!--[\s\S]*?-->|<\/?[A-Za-z](?:"[^"]*"|'[^']*'|[^<>"'])*>/y;
     tag.lastIndex = i;
     return tag.exec(text) ? tag.lastIndex : i;

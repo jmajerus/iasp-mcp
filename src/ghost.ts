@@ -25,6 +25,7 @@ import {
 } from "./rendering-profile.js";
 import { GHOST_DECLARATIONS, ghostStyleKey, inlineStyle } from "./ghost-stylesheet.js";
 import { fencedCodeLines } from "./inline.js";
+import { rewriteMath } from "./math.js";
 import { findMistypedSpans, mistypedSpanMessage, rewriteBracketedSpans } from "./spans.js";
 
 /**
@@ -1044,7 +1045,8 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
   // Spans first: in `## My [word]{.x}` the braces belong to the span, not the heading.
   const withSpans = rewriteSpans(titled, mode, stage);
   if (options.onWarning) for (const m of findMistypedSpans(withSpans)) options.onWarning(`${mistypedSpanMessage(m)} ${m.fix}`);
-  const renderedBody = rewriteHeadingAttributes(withSpans, mode, { termBase });
+  // Headings first: their ids come from the text as written.
+  const renderedBody = rewriteMath(rewriteHeadingAttributes(withSpans, mode, { termBase }), mode, options.onWarning);
   const withDisclosures = options.disclosure
     ? injectDisclosureBlock(renderedBody, options.disclosure, mode)
     : options.aiMetadata
