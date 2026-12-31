@@ -181,6 +181,9 @@ function texEnv(rootDir: string): NodeJS.ProcessEnv {
 
 /** The value of XeTeX's -output-driver, which it passes to a shell. It must start with an unquoted absolute path. */
 function xdvDriverCommand(): string {
+  if (process.platform === "win32") {
+    return `${process.env.SystemRoot ?? "C:\\Windows"}\\System32\\cmd.exe /c call "${process.execPath}" "${XDV_DRIVER}"`;
+  }
   const quote = (path: string) => `'${path.replaceAll("'", "'\\''")}'`;
   return `/usr/bin/env ${quote(process.execPath)} ${quote(XDV_DRIVER)}`;
 }
@@ -516,7 +519,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       try {
         const res = spawnSync("pandoc", args, {
           cwd: rootDir,
-          env: { ...pandocEnv(), ...(tempLatexOverride ? texEnv(rootDir) : {}) },
+          env: { ...pandocEnv(), IASP_NODE: process.execPath, ...(tempLatexOverride ? texEnv(rootDir) : {}) },
           ...(inline ? { input: rawMarkdown } : {}),
           encoding: "utf8",
           timeout: 120_000,

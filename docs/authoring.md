@@ -98,7 +98,7 @@ Pull external Markdown fragments at build time:
 The other files a document names follow the same rule as includes: images, the `src` and `poster` of raw HTML tags, and the front matter's `bibliography`, `csl`, `citation-abbreviations`, and `cover-image`. Image paths start from the project root.
 
 - An image that can't be read is replaced by its description in EPUB, DOCX, RTF, and PDF, and stays a link in HTML. The render gives a warning.
-- HTML pages have their local files and web images, audio, and video embedded. Other web resources, such as scripts and frames, stay links.
+- Web images, audio, and video are fetched and put into the output, from public addresses only. To use a server on your own network, name it in `IASP_MEDIA_HOSTS`. In HTML, other web resources, such as scripts and frames, stay links.
 - In a PDF, raw TeX can read files in the project folder by relative path (`\input{tables/one.tex}`). TeX that names another file stops the render.
 
 ## Stage visibility (`.draft` and `.final`)

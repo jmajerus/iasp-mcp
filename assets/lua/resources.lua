@@ -15,14 +15,34 @@ local IS_EPUB = FORMAT:match("^epub") ~= nil
 local loaded = {}
 local count = 0
 
-local function warn(what, target)
-  io.stderr:write("[resources] left out " .. what .. " " .. target .. ": " .. paths.NOT_ALLOWED .. "\n")
+local function is_web(target)
+  return target:lower():match("^https?://") ~= nil
 end
 
-local function is_web_or_data(target)
-  local lowered = target:lower()
-  return lowered:match("^https?://") or lowered:match("^data:")
+local function is_data(target)
+  return target:lower():match("^data:") ~= nil
 end
+
+local function warn(what, target)
+  local reason = is_web(target) and "not public web media" or paths.NOT_ALLOWED
+  io.stderr:write("[resources] left out " .. what .. " " .. target .. ": " .. reason .. "\n")
+end
+
+-- A web image, sound or video, as { type, contents }: assets/fetch-media.mjs takes them from public addresses only.
+local function fetch(url)
+  local node = os.getenv("IASP_NODE")
+  if not node then
+    return nil
+  end
+  local script = pandoc.path.join({ script_dir, "..", "fetch-media.mjs" })
+  local ok, output = pcall(pandoc.pipe, node, { script }, (url:gsub("&amp;", "&")))
+  if not ok then
+    return nil
+  end
+  return output:match("^([^\n]+)\n(.*)$")
+end
+
+local EXTENSIONS = { ["image/jpeg"] = ".jpg", ["image/svg+xml"] = ".svg", ["audio/mpeg"] = ".mp3" }
 
 local function read(target)
   local real = target ~= "" and paths.allowed(paths.resolve(target))
@@ -35,9 +55,18 @@ local function read(target)
   return contents, real
 end
 
--- The media bag's name for a local file, or nil when it may not be read.
+-- The media bag's name for a file, or nil when it may not be read.
 local function load(target)
-  if loaded[target] == nil then
+  if loaded[target] == nil and is_web(target) then
+    local mime, contents = fetch(target)
+    if mime then
+      count = count + 1
+      loaded[target] = "iasp-media-" .. count .. (EXTENSIONS[mime] or "." .. mime:match("/([%w]+)"))
+      pandoc.mediabag.insert(loaded[target], mime, contents)
+    else
+      loaded[target] = false
+    end
+  elseif loaded[target] == nil then
     local decoded = target:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
     local contents, real = read(target)
     if not contents then
@@ -59,7 +88,7 @@ local function load(target)
 end
 
 local function image(el)
-  if is_web_or_data(el.src) then
+  if is_data(el.src) then
     return nil
   end
   local name = load(el.src)
@@ -77,30 +106,47 @@ local function raw(el)
   if not IS_EPUB or not el.format:match("^html") then
     return nil
   end
+  local text = el.text
   local found, replaced, refused = 0, 0, nil
   for _, name in ipairs({ "src", "poster" }) do
-    for _ in el.text:lower():gmatch("%f[%w]" .. name .. "%f[%W]") do
+    for _ in text:lower():gmatch("%f[%w]" .. name .. "%f[%W]") do
       found = found + 1
     end
   end
-  local text = el.text:gsub("%f[%w](%a+)(%s*=%s*)([\"'])(.-)%3", function(name, equals, quote, target)
+  local parts, position = {}, 1
+  while true do
+    local _, stop, name = text:find("%f[%w](%a+)%s*=%s*", position)
+    if not stop then
+      break
+    end
+    local quote = text:match("^[\"']", stop + 1)
+    local close = quote and text:find(quote, stop + 2, true)
+    local target, after
+    if close then
+      target, after = text:sub(stop + 2, close - 1), close + 1
+    else
+      target = text:match("^[^%s>]*", stop + 1)
+      if text:sub(stop + 1 + #target, stop + 1 + #target) == ">" then
+        target = target:gsub("/$", "")
+      end
+      after = stop + 1 + #target
+    end
     local lowered = name:lower()
-    if lowered ~= "src" and lowered ~= "poster" then
-      return nil
+    if lowered == "src" or lowered == "poster" then
+      replaced = replaced + 1
+      local media = is_data(target) and target or load(target)
+      refused = refused or (not media and target)
+      table.insert(parts, text:sub(position, stop) .. '"' .. (media or ""):gsub('"', "&quot;") .. '"')
+    else
+      table.insert(parts, text:sub(position, after - 1))
     end
-    replaced = replaced + 1
-    if is_web_or_data(target) then
-      return nil
-    end
-    local media = load(target)
-    refused = refused or (not media and target)
-    return name .. equals .. quote .. (media or "") .. quote
-  end)
+    position = after
+  end
   if refused or found ~= replaced then
     warn("raw HTML with", refused or "an attribute that can't be read")
     return {}
   end
-  el.text = text
+  el.text = table.concat(parts) .. text:sub(position)
   return el
 end
 
@@ -108,7 +154,7 @@ end
 local function metadata(meta)
   local function allowed(value, key)
     local target = pandoc.utils.stringify(value)
-    if target == "" or is_web_or_data(target) then
+    if target == "" or is_web(target) or is_data(target) then
       return value
     end
     local real = paths.allowed(paths.resolve(target))

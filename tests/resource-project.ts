@@ -1,7 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderDocument, type RenderFormat } from "../src/render.js";
@@ -10,6 +8,16 @@ import { renderDocument, type RenderFormat } from "../src/render.js";
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC", "base64");
 export const OUTSIDE_PNG = Buffer.concat([PNG, Buffer.from("OUTSIDE")]);
 const BIB = (title: string) => `@book{key1, title={${title}}, author={Doe, Jane}, year={2001}}\n`;
+
+const WEB_SERVER = `
+const image = require("node:fs").readFileSync(process.argv[1]);
+const server = require("node:http").createServer((req, res) => {
+  if (req.url === "/pic.png") return res.writeHead(200, { "content-type": "image/png" }).end(image);
+  if (req.url === "/away.png") return res.writeHead(302, { location: "http://localhost:" + server.address().port + "/pic.png" }).end();
+  if (req.url === "/moved.png") return res.writeHead(302, { location: "/pic.png" }).end();
+  res.writeHead(200, { "content-type": "text/plain" }).end("OUTSIDE");
+}).listen(0, () => console.log(server.address().port));
+`;
 
 /** A project with a few files, a folder beside it, and a web server with one image. */
 export async function makeProject() {
@@ -34,12 +42,10 @@ export async function makeProject() {
   for (const [name, data] of Object.entries(files)) writeFileSync(join(base, name), data);
   symlinkSync("../outside/pic.png", join(project, "linked.png"));
   symlinkSync(".env", join(project, "plain.md"));
-  const server = createServer((req, res) => {
-    const image = req.url === "/pic.png";
-    res.writeHead(image ? 200 : 404, { "content-type": image ? "image/png" : "text/plain" }).end(image ? PNG : "OUTSIDE");
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const web = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // In a process of its own, since a render waits for Pandoc without answering anything else.
+  const server = spawn(process.execPath, ["-e", WEB_SERVER, join(project, "pic.png")], { stdio: ["ignore", "pipe", "inherit"] });
+  const port = await new Promise<string>((done) => server.stdout.once("data", (data) => done(String(data).trim())));
+  const web = `http://127.0.0.1:${port}`;
 
   let jobs = 0;
 
@@ -62,7 +68,7 @@ export async function makeProject() {
     render,
     refusedImages: [`${outside}/pic.png`, "../outside/pic.png", "linked.png", ".private/pic.png", encodeURIComponent(`${outside}/pic.png`), `file://${outside}/pic.png`],
     remove() {
-      server.close();
+      server.kill();
       rmSync(base, { recursive: true, force: true });
     },
   };

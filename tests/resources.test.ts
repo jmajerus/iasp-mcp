@@ -1,6 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MEDIA_FETCHER } from "../src/embed-resources.js";
 import { type RenderFormat, renderDocument } from "../src/render.js";
 import { makeProject, OUTSIDE_PNG, PNG } from "./resource-project.js";
 
@@ -16,10 +18,11 @@ afterAll(() => files.remove());
 describe("files that a document names", () => {
   it("puts the project's images into an HTML page", async () => {
     const { text, warnings } = await files.render(
-      `![a](pic.png)\n\n![b](<two words.png>)\n\n![c](${files.project}/pic.png)\n\n<img src="pic.png" alt="d">\n\n![e](${files.web}/pic.png)\n\n![f](data:image/png;base64,${IN})\n`,
+      `![a](pic.png)\n\n![b](<two words.png>)\n\n![c](${files.project}/pic.png)\n\n<img src="pic.png" alt="d">\n\n![f](data:image/png;base64,${IN})\n\n<img src=pic.png>\n\n<img src=pic.png/>\n\n<img alt=" src='pic.png'" src='pic.png'>\n`,
       "html",
     );
-    expect(text.split(`data:image/png;base64,${IN}"`).length - 1).toBe(6);
+    expect(text.split(`data:image/png;base64,${IN}"`).length - 1).toBe(8);
+    expect(text).toContain(`alt=" src='pic.png'"`);
     expect(text).not.toMatch(/<link rel="stylesheet"/);
     expect(warnings).toBe("");
   });
@@ -44,7 +47,8 @@ describe("files that a document names", () => {
   });
 
   it.each(["epub", "docx"] as const)("puts only the project's images into %s", async (format) => {
-    const good = await files.render(`![a](pic.png)\n\n![b](<two words.png>)\n\n<img src="pic.png" alt="c">\n`, format);
+    const good = await files.render(`![a](pic.png)\n\n![b](<two words.png>)\n\n<img src=pic.png>\n\n<img src="pic.png" alt="c">\n`, format);
+    if (format === "epub") expect(good.text.match(/<img[^>]*media\/file/g)).toHaveLength(4);
     expect(good.bytes.includes(PNG)).toBe(true);
     expect(good.warnings).toBe("");
     const html = [`<img src="${files.outside}/pic.png">`, `<img src=${files.outside}/pic.png>`, `<video poster='${files.outside}/pic.png'></video>`, `<IMG alt="src='pic.png'" SRC="${files.outside}/pic.png">`];
@@ -52,6 +56,33 @@ describe("files that a document names", () => {
     expect(bad.text).not.toContain("OUTSIDE");
     expect(bad.bytes.includes(PNG)).toBe(false);
     expect(bad.warnings).toContain("outside the project folder");
+  });
+
+  it.each(["html", "epub", "docx"] as const)("fetches web images for %s from public addresses and the servers named", async (format) => {
+    const has = (r: { bytes: Buffer; text: string }) => r.bytes.includes(PNG) || r.text.includes(IN);
+    const port = files.web.split(":").pop();
+    const image = (path: string, host = "127.0.0.1") => files.render(`A ![x](http://${host}:${port}${path}) b.\n`, format);
+    process.env.IASP_MEDIA_HOSTS = `other.example:80, 127.0.0.1:${port}`;
+    try {
+      expect(has(await image("/pic.png"))).toBe(true);
+      expect(has(await image("/moved.png"))).toBe(true);
+      for (const refused of [await image("/away.png"), await image("/page"), await image("/pic.png", "localhost")]) {
+        expect(has(refused)).toBe(false);
+        expect(refused.text).not.toContain("OUTSIDE");
+        expect(refused.warnings).toContain("not public web media");
+      }
+    } finally {
+      delete process.env.IASP_MEDIA_HOSTS;
+    }
+    for (const host of ["127.0.0.1", "localhost", "[::1]", "2130706433"]) expect(has(await image("/pic.png", host)), host).toBe(false);
+  });
+
+  it("knows which addresses are public", async () => {
+    const { isPublicAddress } = (await import(pathToFileURL(MEDIA_FETCHER).href)) as { isPublicAddress: (address: string) => boolean };
+    for (const address of ["8.8.8.8", "172.32.0.1", "2606:4700::1111"]) expect(isPublicAddress(address), address).toBe(true);
+    for (const address of ["10.1.2.3", "127.0.0.1", "169.254.1.1", "172.16.0.1", "192.168.1.1", "100.64.0.1", "0.0.0.0", "::1", "::", "fd00::1", "fe80::1", "::ffff:10.0.0.1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:a00:1::", "name"]) {
+      expect(isPublicAddress(address), address).toBe(false);
+    }
   });
 
   it("follows the same rule for the files that metadata names", async () => {
