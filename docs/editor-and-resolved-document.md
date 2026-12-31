@@ -45,7 +45,7 @@ Any application should be able to let people and AI agents write IASP documents 
 | Send for review | Either | A snapshot, and where each output went |
 | Request changes | Human | Nothing until the next version |
 | Approve and publish | Human only | The version and its snapshot are marked published |
-| Make a small correction to a published piece | Either proposes it; a human approves | A new version and snapshot, marked published on approval. See [Small corrections](#small-corrections) |
+| Change a published piece | Either proposes it; a human approves | A new version and snapshot, marked published on approval. See [Changing a published piece](#changing-a-published-piece) |
 | Renderer changes | Automatic check, human approves | A new output from the same snapshot. No new version, and nobody is credited for one |
 
 Snapshots begin at review because that is when someone needs a record of exactly what was read and approved.
@@ -119,7 +119,9 @@ It offers:
 - warnings from `validate_markdown`, each linked to its line
 - a preview, as HTML first and other outputs later
 
-It is form-associated. It posts one JSON field, `{source, base_version}`, and only when the text has changed. It never saves anything itself.
+The same script defines `<iasp-changes>`, a read-only view of what differs between two versions. It is what a person reads before approving. People will probably use the editor less to fix slips than to reword a claim, cut a paragraph or add their own voice, so seeing changes clearly matters as much as typing them.
+
+`<iasp-editor>` is form-associated. It posts one JSON field, `{source, base_version}`, and only when the text has changed. It never saves anything itself.
 
 **A failure never costs the author their text.** If the script doesn't load, the `<textarea>` inside still works. If iasp-mcp doesn't answer, checks and preview say so and saving still works. If a save is refused, the text stays in the editor.
 
@@ -131,7 +133,7 @@ All are stateless. The application forwards requests to them.
 |---|---|---|
 | `POST /api/editor/check` | `source`, `stage`, `files`, `blocks` | `issues`, `missing_files` |
 | `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `missing_files` |
-| `POST /api/editor/compare` | `before`, `after` | `changes`, `small`, and the `reasons` when it isn't small |
+| `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link |
 
 ### Safety
 
@@ -160,33 +162,27 @@ The last rule matters most for agents. Returning a whole essay to fix one word a
 
 iasp-mcp would publish these rules as test cases that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
 
-## Small corrections
+## Changing a published piece
 
-Today, changing a word in a published Ghost post means unpublishing it, saving again and republishing. A typo shouldn't need that.
+Today, changing anything in a published Ghost post means unpublishing it, saving again and republishing. That forces a review, but it takes the piece offline and shows the reviewer the whole text instead of what changed.
 
-The shorter path differs from the full one at approval, not by who the author is:
+Every change to a published piece, of any size and from any author, takes one path:
 
-1. **An agent or a person sends the correction** as changes against the published version (rule 7).
-2. **The server decides whether it is small.** The author can't declare it so.
-3. **A person sees the difference and approves it.** An agent's correction never goes live without this.
-4. **The live output is updated in place**, and the new version and its snapshot are marked published.
+1. **An agent or a person saves a new version**, usually by sending only the changes (rule 7), and sends it for review. The published piece stays up as it is.
+2. **A person sees what changed**, in the source and in the output. Changed numbers, quotations, citations and links are marked, because those are the changes most worth checking.
+3. **The person approves it.** The live output is updated in place, and the version and its snapshot are marked published. If they don't approve, nothing changes for readers.
 
-A correction is small when it is a short change within one paragraph, list item or heading, and leaves these as they were:
+There is no shorter path for small changes. Typos are rare in text that agents write. The likelier corrections are a wrong figure, a citation that doesn't support its claim, or a sentence that says too much, and those need a person's judgment however few words they take.
 
-- quotations and quote markers
-- citations and links
-- numbers and math
-- IASP blocks, classes and attributes, and includes
-
-Anything else goes through full review. The test is mechanical, so it can't tell that adding "not" reverses a sentence. That is why a person always sees the change.
-
-The short path is refused, with the reason, when:
+Approval updates the live output only if what the person saw is still what would happen. It is refused, with the reason, when:
 
 - the live post was edited in Ghost
-- a newer version is awaiting review
-- the new output would differ anywhere outside the correction, for example because the renderer has changed. The post is rendered again first, then corrected
+- a newer version has been saved since the one under review
+- the output would also change somewhere the source didn't, for example because the renderer has changed. The post is rendered again first, as its own step
 
-iasp-mcp needs a new operation for step 4. `rerender_ghost_post` refuses to change a published post's words, and should go on doing so.
+**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. iasp-mcp needs a new operation that updates a published post, and it must accept only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
+
+First publication still happens in Ghost, as today.
 
 ## Checked against its clients
 
@@ -230,7 +226,7 @@ Tracks A and B don't depend on each other.
 
 1. Write the save rules as test cases.
 2. Build the check and preview endpoints, and render introductory lessons with them. Compare every existing lesson with what players see now.
-3. Build `<iasp-editor>` and use it for introductory lessons. It comes after step 2 so that its preview matches play.
+3. Build `<iasp-editor>` and `<iasp-changes>`, and use them for introductory lessons. They come after step 2 so that the preview matches play.
 4. Concept Clusters essays: keep draft history, require `base_version` in `save_essay`, accept changes in place of the whole source, and save without Ghost. Sending to Ghost becomes its own step.
 5. Mount the editor in the essay panel.
 6. Host it for files in git, with a manuscript as the test.
@@ -242,7 +238,7 @@ Tracks A and B don't depend on each other.
 3. Make Ghost and `md` from it.
 4. Keep snapshots in Concept Clusters, and make outputs again from them.
 
-**Small corrections** come after both A4 and B4, because they need essay history and snapshots.
+**Changing a published piece in place** comes after both A4 and B4, because it needs essay history and snapshots. `<iasp-changes>` can come earlier, with the editor.
 
 HTML, PDF and the rest stay on their current path until B3 has proved itself.
 
@@ -256,6 +252,5 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 ## Open questions
 
 1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
-2. **How short is a small correction?** Proposed: at most ten words added or removed, adjusted once there are real corrections to look at.
-3. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
-4. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
+2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
+3. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
