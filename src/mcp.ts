@@ -292,6 +292,10 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
           })
           .optional()
           .describe("What the essay is for in Concept Clusters; it is linked there when a person publishes it in Ghost"),
+        not_for: z
+          .array(z.object({ kind: z.enum(["catalogue", "puzzle"]), id: z.string().min(1) }))
+          .optional()
+          .describe("What the essay was for before and isn't any more. Without this, a revised draft keeps those tags, and publishing it links it there too"),
         stage: z.enum(["final", "draft"]).optional().describe("IASP build stage (default 'final')"),
         bibliography: z.string().optional().describe("Optional .bib path for citations"),
         bibtex_content: z.string().optional().describe("Optional inline BibTeX; missing cited keys are fetched as render_document does"),
@@ -312,11 +316,11 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
       // Destructive: a known draft's body is replaced. Published posts are refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    ({ bibtex_content, post_id, create_only, ...rest }) =>
+    ({ bibtex_content, post_id, create_only, not_for, ...rest }) =>
       runAsync(async () => {
         // Read before rendering: the terminology sync can move the vocabulary while Ghost is awaited.
         const iasp = iaspEdition(db);
-        return { ...(await publishToGhost({ ...rest, postId: post_id, createOnly: create_only, bibtexContent: bibtex_content })), iasp };
+        return { ...(await publishToGhost({ ...rest, postId: post_id, createOnly: create_only, notFor: not_for, bibtexContent: bibtex_content })), iasp };
       }),
   );
 
