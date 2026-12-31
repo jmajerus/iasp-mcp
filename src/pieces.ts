@@ -22,12 +22,16 @@ export interface PublisherSite {
 export function publisherSites(env: NodeJS.ProcessEnv = process.env): { sites: Map<string, PublisherSite>; problems: string[] } {
   const problems: string[] = [];
   const pairs = (name: string) => {
-    const found = new Map<string, string>();
+    /** Null for a site that is there twice: which entry is meant can't be known. */
+    const found = new Map<string, string | null>();
     for (const part of (env[name] ?? "").split(",").map((p) => p.trim()).filter(Boolean)) {
       const [, site, value] = /^([a-z0-9-]+)=(\S+)$/.exec(part) ?? [];
       // The part itself isn't shown: it may be a key.
       if (!site) problems.push(`${name}: write each entry as <site>=<value>, with commas between them.`);
-      else if (found.has(site)) problems.push(`${name}: '${site}' is there twice.`);
+      else if (found.has(site)) {
+        if (found.get(site) !== null) problems.push(`${name}: '${site}' is there more than once.`);
+        found.set(site, null);
+      }
       else found.set(site, value);
     }
     return found;
@@ -36,6 +40,7 @@ export function publisherSites(env: NodeJS.ProcessEnv = process.env): { sites: M
   const keys = pairs("PUBLISHER_KEYS");
   const sites = new Map<string, PublisherSite>();
   for (const [site, address] of addresses) {
+    if (address === null || keys.get(site) === null) continue;
     const url = URL.canParse(address) ? new URL(address) : null;
     const key = keys.get(site);
     if (!url || !/^https?:$/.test(url.protocol) || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
@@ -55,8 +60,8 @@ export function agentName(via: "lan" | "access" | "stdio", client?: string | nul
   if (via === "stdio") return "agent on iasp-mcp's own computer";
   if (via === "lan") return "agent on the local network";
   if (!client) return "agent through Cloudflare Access";
-  const host = client.replace(/^\[|\]$/g, "");
-  return host === "localhost" || isIP(host) ? "agent through a local app" : `agent through ${client}`;
+  // An app on the user's computer signs in there, by one of the loopback addresses (RFC 8252).
+  return client === "localhost" || client === "[::1]" || (isIP(client) === 4 && client.startsWith("127.")) ? "agent through a local app" : `agent through ${client}`;
 }
 
 const TIMEOUT_MS = 15_000;

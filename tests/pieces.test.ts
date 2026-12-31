@@ -167,6 +167,15 @@ describe("the settings", () => {
     expect(problems.join()).not.toContain("secret");
   });
 
+  it("leave out a site that is there more than once", () => {
+    const once = { PUBLISHER_SITES: "essay=http://a:1,blog=http://b:1", PUBLISHER_KEYS: "essay=k1,blog=k2" };
+    for (const [name, value] of [["PUBLISHER_SITES", "essay=http://a:1,essay=http://c:1,essay=http://a:1,blog=http://b:1"], ["PUBLISHER_KEYS", "essay=k1,essay=k3,blog=k2"]]) {
+      const { sites, problems } = publisherSites({ ...once, [name]: value });
+      expect([...sites.keys()]).toEqual(["blog"]);
+      expect(problems).toEqual([`${name}: 'essay' is there more than once.`]);
+    }
+  });
+
   it("are reported by the status tool", async () => {
     process.env.PUBLISHER_KEYS = `essay=${KEY}`;
     expect((await call("status", {})).json.publisher).toEqual({ sites: ["essay"], problems: ["PUBLISHER_KEYS: there is no key for 'blog'."] });
@@ -176,5 +185,6 @@ describe("the settings", () => {
 it("names an agent by its connection", () => {
   expect(agentName("stdio")).toBe("agent on iasp-mcp's own computer");
   expect(agentName("access", "portal.example.org")).toBe("agent through portal.example.org");
-  expect(agentName("access", "[::1]")).toBe("agent through a local app");
+  for (const host of ["localhost", "127.0.0.1", "127.1.2.3", "[::1]"]) expect(agentName("access", host)).toBe("agent through a local app");
+  for (const host of ["203.0.113.9", "[2001:db8::1]", "192.168.1.5", "127.example.org"]) expect(agentName("access", host)).toBe(`agent through ${host}`);
 });
