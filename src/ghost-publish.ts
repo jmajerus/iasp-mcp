@@ -342,7 +342,7 @@ async function saveDraft(
 
   const target = options.for ? targetTag(options.for) : null;
   // Not checked like 'for': an id that could never be a tag has none to take off.
-  const former = new Set((options.notFor ?? []).map(({ kind, id }) => `#cc-${kind}-${id}`));
+  const former = new Set((options.notFor ?? []).map(({ kind, id }) => `#cc-${kind}-${id}`.toLowerCase()));
   const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
   let existing: GhostPost | undefined;
   if (options.postId) {
@@ -444,7 +444,7 @@ async function saveDraft(
     next: options.for
       ? `This is a draft. A person reviews it at preview_url and publishes it in Ghost; publishing links it as the ${options.for.kind === "catalogue" ? `article of catalogue '${options.for.id}'` : `extended lesson (learningIntroduction.article) of puzzle '${options.for.id}'`} in Concept Clusters automatically. Don't set that article yourself.`
       : "This is a draft. A person reviews it at preview_url and publishes it in Ghost.",
-    ...(tagNames?.length ? { tags: tagNames } : details.tags.length ? { tags: details.tags } : {}),
+    ...(tagNames ? { tags: tagNames } : {}),
     // What was sent, for whoever keeps the source: rerender_ghost_post tells their own body from an edit in Ghost by it.
     rendered_sha256: ghostBodySha256(artifact.content),
     stylesheet,

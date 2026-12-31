@@ -429,14 +429,17 @@ describe("publish_to_ghost", () => {
     const post = { id: "p9", slug: "only-heading", status: "draft", updated_at: "x", tags: [{ name: "Sea" }, { name: "#CC-catalogue-tides" }, { name: "#cc-puzzle-added-by-hand" }] };
     const tags = async (existing: Record<string, unknown> | undefined, options: Partial<Parameters<typeof publishToGhost>[0]>) => {
       const { calls, fetchImpl } = stubGhost(existing);
-      await publishToGhost({ markdown: "# Only Heading\n\ntext", ...(existing ? { postId: "p9" } : {}), env: ENV, fetchImpl, ...options });
-      return calls.at(-1)!.body.posts[0].tags?.map((t: { name: string }) => t.name);
+      const result = await publishToGhost({ markdown: "# Only Heading\n\ntext", ...(existing ? { postId: "p9" } : {}), env: ENV, fetchImpl, ...options });
+      const sent = calls.at(-1)!.body.posts[0].tags?.map((t: { name: string }) => t.name);
+      expect(result.tags).toEqual(sent); // it reports what it saved
+      return sent;
     };
     const tides = { kind: "catalogue", id: "tides" } as const, moon = { kind: "catalogue", id: "moon" } as const;
     expect(await tags(post, { for: moon, notFor: [tides] })).toEqual(["Sea", "#cc-puzzle-added-by-hand", "#cc-catalogue-moon"]);
     expect(await tags(post, { notFor: [tides] })).toEqual(["Sea", "#cc-puzzle-added-by-hand"]);
     expect(await tags(post, { tags: ["New", "#cc-catalogue-tides"], notFor: [tides] })).toEqual(["New"]);
     expect(await tags({ ...post, tags: [{ name: "#cc-catalogue-tides" }] }, { notFor: [tides] })).toEqual([]);
+    expect(await tags(undefined, { tags: ["#cc-catalogue-tides"], notFor: [{ kind: "catalogue", id: "TIDES" }] })).toEqual([]);
     // Named as both, it is what the essay is for.
     expect(await tags(post, { for: tides, notFor: [tides] })).toEqual(["Sea", "#cc-puzzle-added-by-hand", "#cc-catalogue-tides"]);
     // With nothing to take off, the post's tags aren't written.
