@@ -1,6 +1,6 @@
 # Design: a shared editor, a resolved document and a publishing app
 
-**Status:** proposed. Nothing here is built yet, except where it says "today".
+**Status:** partly built. Step A1 of [the order of work](#order-of-work) is done: the [save rule cases](../conformance/README.md). The rest is proposed, except where it says "today".
 
 Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
 
@@ -174,7 +174,7 @@ The last rule matters most for agents. Returning a whole essay to fix one word a
 
 `version` is opaque to the editor. A database can use a number, and a file store can use a hash of the file.
 
-iasp-mcp would publish these rules as test cases that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
+iasp-mcp publishes these rules as [test cases](../conformance/README.md) that an application runs against its own storage, as `conformance/blocks.json` in the [iasp](https://github.com/jmajerus/iasp) repository does for parsing.
 
 ## Changing a published piece
 
@@ -298,7 +298,7 @@ Tracks A and B don't depend on each other.
 
 **A. Writing, review and publishing**
 
-1. Write the save rules as test cases.
+1. Write the save rules as test cases. **Done.**
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. Use it first in lesson review.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
 4. Add the protected publishing operation to iasp-mcp, and publish from the app.

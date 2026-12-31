@@ -1,0 +1,1663 @@
+{
+  "description": "IASP save rules as cases: what an application must do when it stores a document. See README.md.",
+  "format": 1,
+  "rules": "../docs/editor-and-resolved-document.md#save-rules",
+  "cases": [
+    {
+      "id": "first-save",
+      "rule": 1,
+      "title": "The first save of a document makes its first version",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "earlier-versions-kept",
+      "rule": 1,
+      "title": "Each save makes a new version, and the earlier ones are kept as they were",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v2",
+            "source": "# Tides\n\nThe tide falls twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v3"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ben"
+        },
+        {
+          "source": "# Tides\n\nThe tide falls twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-source",
+      "rule": 1,
+      "title": "Saving an unchanged source makes no version, whoever saves it",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "unchanged",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "back-to-an-earlier-text",
+      "rule": 1,
+      "title": "Going back to an earlier text is a new version, because it changes the current one",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v2",
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v3"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "stale-base",
+      "rule": 2,
+      "title": "A save from a version that isn't current is refused, and the answer carries the current one",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide falls twice a day.\n",
+            "expect": {
+              "result": "stale",
+              "current": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "stale-base-same-text",
+      "rule": 2,
+      "title": "A save of the old version's own text is refused too: it would undo the current version",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "stale",
+              "current": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "new-document-exists",
+      "rule": 2,
+      "title": "A save as a new document is refused when the document exists",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "stale",
+              "current": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "retry-after-refusal",
+      "rule": 2,
+      "title": "After a refusal, a save from the current version goes through",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide falls twice a day.\n",
+            "expect": {
+              "result": "stale",
+              "current": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v2",
+            "source": "# Tides\n\nThe tide falls twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v3"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ben"
+        },
+        {
+          "source": "# Tides\n\nThe tide falls twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "two-saves-at-once",
+      "rule": 2,
+      "title": "Of saves made at once from the same version, one succeeds and the others are refused",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "at_once": [
+            {
+              "by": "ana",
+              "base": "v1",
+              "source": "# Tides\n\nThe tide rises about twice a day.\n"
+            },
+            {
+              "by": "ben",
+              "base": "v1",
+              "source": "# Tides\n\nThe tide falls twice a day.\n"
+            },
+            {
+              "by": "cam",
+              "base": "v1",
+              "changes": [
+                {
+                  "old_text": "twice",
+                  "new_text": "two times"
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "saved": 1,
+            "stale": 2
+          }
+        }
+      ],
+      "versions": null
+    },
+    {
+      "id": "two-first-saves-at-once",
+      "rule": 2,
+      "title": "Of first saves made at once, one succeeds and the others are refused",
+      "steps": [
+        {
+          "at_once": [
+            {
+              "by": "ana",
+              "base": null,
+              "source": "# Tides\n\nThe tide rises twice a day.\n"
+            },
+            {
+              "by": "ben",
+              "base": null,
+              "source": "# Tides\n\nThe tide rises about twice a day.\n"
+            }
+          ],
+          "expect": {
+            "saved": 1,
+            "stale": 1
+          }
+        }
+      ],
+      "versions": null
+    },
+    {
+      "id": "who-saved",
+      "rule": 3,
+      "title": "Who saved comes from the application's sign-in, not from what the request claims",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "claims": {
+              "saved_by": "ben",
+              "author": "ben"
+            },
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "line-endings",
+      "rule": 4,
+      "title": "Windows line endings, and a mix of both kinds, are kept",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "One.\r\n\r\nTwo.\nThree.\r\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "One.\r\n\r\nTwo.\nThree.\r\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "white-space",
+      "rule": 4,
+      "title": "Spaces at line ends, tabs, blank lines and a missing last newline are kept",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "\n\nA line break here:  \nnext\t\n\n\n   indented   \n\nno newline at the end",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "\n\nA line break here:  \nnext\t\n\n\n   indented   \n\nno newline at the end",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "unicode-forms",
+      "rule": 4,
+      "title": "Composed and decomposed letters, a byte order mark, and characters outside the basic plane are kept",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "\ufeffcaf\u00e9 and cafe\u0301, \u200bzero width, \ud834\udd1e\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "\ufeffcaf\u00e9 and cafe\u0301, \u200bzero width, \ud834\udd1e\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "markup-kept",
+      "rule": 4,
+      "title": "Shorthand fences, front matter comments and raw HTML are kept as written",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "---\ntitle:   Tides   # working title\n---\n\n::: note.insight\nText &amp; <b>more</b>.\n:::\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "---\ntitle:   Tides   # working title\n---\n\n::: note.insight\nText &amp; <b>more</b>.\n:::\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "only-line-endings-changed",
+      "rule": 4,
+      "title": "A change of line endings alone is a change",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "One.\nTwo.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "One.\r\nTwo.\r\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "One.\nTwo.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "One.\r\nTwo.\r\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "invalid-source",
+      "rule": 5,
+      "title": "A source with errors is saved",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "::: {.sidebar .no-such-class}\n# Too big a heading\n\nNever closed. [@nobody1900]\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "::: {.sidebar .no-such-class}\n# Too big a heading\n\nNever closed. [@nobody1900]\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "empty-source",
+      "rule": 5,
+      "title": "An empty source is saved",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "outputs-unavailable",
+      "rule": 6,
+      "title": "A save succeeds while every output, such as Ghost, is unavailable",
+      "given": {
+        "outputs": "unavailable"
+      },
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "# Tides\n\nThe tide rises twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "source": "# Tides\n\nThe tide rises about twice a day.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "# Tides\n\nThe tide rises twice a day.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "# Tides\n\nThe tide rises about twice a day.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "one-change",
+      "rule": 7,
+      "title": "A change replaces its old text and nothing else",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "The cat",
+                "new_text": "A cat"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "A cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "several-changes",
+      "rule": 7,
+      "title": "Several changes are applied together",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              },
+              {
+                "old_text": "dog",
+                "new_text": "pig"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The cow sat on the mat. The pig sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "changes-in-any-order",
+      "rule": 7,
+      "title": "The order of the changes makes no difference",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "dog",
+                "new_text": "pig"
+              },
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The cow sat on the mat. The pig sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "changes-that-swap",
+      "rule": 7,
+      "title": "Changes are located in the base text, never in another change's result",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "dog"
+              },
+              {
+                "old_text": "dog",
+                "new_text": "cat"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The dog sat on the mat. The cat sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "change-found-only-in-a-result",
+      "rule": 7,
+      "title": "Text that only another change would produce is not found",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "fox"
+              },
+              {
+                "old_text": "fox",
+                "new_text": "owl"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "changes-side-by-side",
+      "rule": 7,
+      "title": "Changes that touch without overlapping are both applied",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "The cat",
+                "new_text": " One cat"
+              },
+              {
+                "old_text": " sat on",
+                "new_text": " lay on"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": " One cat lay on the mat. The dog sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "deletion",
+      "rule": 7,
+      "title": "An empty new text deletes the old text",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": " The dog sat by the door.",
+                "new_text": ""
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The cat sat on the mat.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "literal-new-text",
+      "rule": 7,
+      "title": "New text is literal, with no replacement patterns",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "$& $1 $$ \\1"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The $& $1 $$ \\1 sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "literal-old-text",
+      "rule": 7,
+      "title": "Old text is literal, not a pattern",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "c.t",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "old-text-missing",
+      "rule": 7,
+      "title": "Old text that isn't there refuses the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              },
+              {
+                "old_text": "bird",
+                "new_text": "pig"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "old-text-found-twice",
+      "rule": 7,
+      "title": "Old text found more than once refuses the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              },
+              {
+                "old_text": "sat",
+                "new_text": "lay"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "old-text-overlaps-itself",
+      "rule": 7,
+      "title": "Two overlapping places count as more than one",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "A banana.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "ana",
+                "new_text": "x"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "A banana.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "old-text-empty",
+      "rule": 7,
+      "title": "Empty old text refuses the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              },
+              {
+                "old_text": "",
+                "new_text": "x"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "changes-overlap",
+      "rule": 7,
+      "title": "Changes that overlap refuse the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "The cat sat",
+                "new_text": "A cow lay"
+              },
+              {
+                "old_text": "sat on",
+                "new_text": "stood on"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "change-inside-another",
+      "rule": 7,
+      "title": "A change inside another's old text refuses the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "The cat sat on the mat.",
+                "new_text": "Gone."
+              },
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "same-change-twice",
+      "rule": 7,
+      "title": "The same change given twice refuses the whole save",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              },
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "change-matches-exactly",
+      "rule": 7,
+      "title": "Case, line endings and composed letters must match",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "the CAT",
+                "new_text": "x"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "decomposed-old-text",
+      "rule": 7,
+      "title": "A composed letter doesn't match a decomposed one",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "A cafe\u0301.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "caf\u00e9",
+                "new_text": "tea"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "A cafe\u0301.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "change-keeps-the-rest-exact",
+      "rule": 7,
+      "title": "A change leaves the line endings and spaces around it as they were",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "One.  \r\nTwo.\n\tThree.",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "Two",
+                "new_text": "2"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "One.  \r\nTwo.\n\tThree.",
+          "saved_by": "ana"
+        },
+        {
+          "source": "One.  \r\n2.\n\tThree.",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "changes-that-change-nothing",
+      "rule": 7,
+      "title": "Changes that leave the source as it was make no version",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cat"
+              }
+            ],
+            "expect": {
+              "result": "unchanged",
+              "version": "v1"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        }
+      ]
+    },
+    {
+      "id": "changes-from-a-stale-version",
+      "rule": 7,
+      "title": "Changes from a version that isn't current are refused as stale, even if they would still fit",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "source": "The cat sat on the mat. The dog sat by the door.\n",
+            "expect": {
+              "result": "saved",
+              "version": "v1"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ben",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "saved",
+              "version": "v2"
+            }
+          }
+        },
+        {
+          "save": {
+            "by": "ana",
+            "base": "v1",
+            "changes": [
+              {
+                "old_text": "dog",
+                "new_text": "pig"
+              }
+            ],
+            "expect": {
+              "result": "stale",
+              "current": "v2"
+            }
+          }
+        }
+      ],
+      "versions": [
+        {
+          "source": "The cat sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ana"
+        },
+        {
+          "source": "The cow sat on the mat. The dog sat by the door.\n",
+          "saved_by": "ben"
+        }
+      ]
+    },
+    {
+      "id": "changes-to-a-new-document",
+      "rule": 7,
+      "title": "A new document has no text to change",
+      "steps": [
+        {
+          "save": {
+            "by": "ana",
+            "base": null,
+            "changes": [
+              {
+                "old_text": "cat",
+                "new_text": "cow"
+              }
+            ],
+            "expect": {
+              "result": "bad-changes"
+            }
+          }
+        }
+      ],
+      "versions": []
+    }
+  ]
+}
