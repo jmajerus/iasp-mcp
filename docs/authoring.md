@@ -90,6 +90,8 @@ Pull external Markdown fragments at build time:
 
 - Always use brace syntax `::: {.include ...}` when nested inside an outer wrapper (such as `::: {.article}` or `::: {.chapter}`).
 - Adding `.nobadge` or `.noglyph` to the `.include` div transfers that modifier to the included sidebar or note block.
+- Write paths from the project root, which is the only place the Pandoc formats look a relative path up from. (`md`, `ghost` and validation also try the including file's own folder.) The file must be in the project folder or in the folder of the document being rendered, after `..` and symbolic links are resolved; anything else is treated as a missing file. Inline Markdown has no folder of its own, so only the project folder counts.
+- The Pandoc formats need the standard `realpath` and `xargs` commands to check this (on Windows, symbolic links are not resolved).
 
 ## Stage visibility (`.draft` and `.final`)
 

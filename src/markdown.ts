@@ -16,6 +16,7 @@ import { Document as YamlDocument, isMap as isYamlMap } from "yaml";
 import { type AiPlacement, frontMatterBlock, frontMatterDocument, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
 import { firstPersonIssues } from "./first-person.js";
 import { findMistypedSpans, mistypedSpanMessage } from "./spans.js";
+import { resolveIncludePath } from "./include-path.js";
 import { ToolError, preferredClass, readClasses } from "./queries.js";
 import { parseQuoteMarkerComment, splitConceptList } from "./provenance.js";
 import {
@@ -243,9 +244,7 @@ export function inspectMarkdown(
       const target = fence.attrs.path ?? fence.attrs.src ?? fence.attrs.file ?? fence.attrs.dir ?? fence.attrs["data-dir"] ?? "";
       const mode = fence.attrs.mode ?? (fence.attrs.dir || fence.attrs["data-dir"] ? "dir" : "file");
       const baseDir = sourcePath ? dirname(sourcePath) : rootDir;
-      const exists = Boolean(
-        target && (existsSync(resolve(rootDir, target)) || existsSync(resolve(baseDir, target))),
-      );
+      const exists = Boolean(target && resolveIncludePath(target, { rootDir, sourceDir: baseDir }));
       includes.push({ line: fence.startLine, target, mode, exists });
     }
 
@@ -433,13 +432,12 @@ export function validateMarkdown(
             suggestion: `Add path="relative/path.md" or dir="relative/dir".`,
           });
         } else {
-          const exists = existsSync(resolve(rootDir, target)) || existsSync(resolve(baseDir, target));
-          if (!exists) {
+          if (!resolveIncludePath(target, { rootDir, sourceDir: baseDir })) {
             issues.push({
               severity: "error",
               code: "missing-include",
               line: node.startLine,
-              message: `Include target '${target}' on line ${node.startLine} does not exist.`,
+              message: `Include target '${target}' on line ${node.startLine} does not exist, or is outside the project folder and the document's folder.`,
               suggestion: `Verify the path relative to ${rootDir} or ${baseDir}.`,
             });
           }

@@ -62,14 +62,99 @@ local function resolve_include_path(target)
   return cwd .. "/" .. target
 end
 
-local function path_is_dir(target)
-  local stat = io.popen("test -d '" .. target .. "' && echo dir\n")
-  if not stat then
-    return false
+-- Pandoc 3.1 has no function that resolves symbolic links, so realpath does it.
+-- The path goes to xargs on stdin because pandoc.pipe cannot pass a non-ASCII argument in the C
+-- locale.
+local function real_path(target)
+  if target:find("\0", 1, true) then
+    return nil
   end
-  local result = stat:read("*l")
-  stat:close()
-  return result == "dir"
+  local ok, output = pcall(pandoc.pipe, "xargs", { "-0", "realpath", "-q" }, target)
+  if not ok then
+    return nil
+  end
+  local real = output:gsub("\n$", "")
+  if real == "" then
+    return nil
+  end
+  return real
+end
+
+-- Windows has no realpath: '.' and '..' are worked out from the text, and links are not followed.
+local function collapse_path(target)
+  local parts = {}
+  for _, part in ipairs(path.split(path.normalize(target))) do
+    if part == ".." then
+      if #parts > 1 then
+        table.remove(parts)
+      end
+    elseif part ~= "." then
+      table.insert(parts, part)
+    end
+  end
+  return path.join(parts)
+end
+
+local ON_WINDOWS = system.os == "mingw32"
+local canonical_path = ON_WINDOWS and collapse_path or real_path
+
+local function is_within(folder, target)
+  local prefix = folder:sub(-1) == path.separator and folder or folder .. path.separator
+  if ON_WINDOWS then -- File names there ignore case.
+    folder, prefix, target = folder:lower(), prefix:lower(), target:lower()
+  end
+  return target == folder or target:sub(1, #prefix) == prefix
+end
+
+local include_roots = nil
+
+-- The folders an include may read from: the project root (Pandoc's working directory) and the
+-- folder of each input file. A file included by an included file is under one of these too.
+local function get_include_roots()
+  if include_roots then
+    return include_roots
+  end
+  include_roots = {}
+  local cwd = system.get_working_directory()
+  local folders = { cwd }
+  for _, input in ipairs(PANDOC_STATE and PANDOC_STATE.input_files or {}) do
+    if input ~= "-" then
+      table.insert(folders, path.directory(resolve_include_path(input)))
+    end
+  end
+  for _, folder in ipairs(folders) do
+    local real = canonical_path(folder)
+    if real then
+      table.insert(include_roots, real)
+    end
+  end
+  if #include_roots == 0 then
+    io.stderr:write("[include] cannot check include paths: the realpath and xargs commands are needed\n")
+  end
+  return include_roots
+end
+
+-- The real path of an include target, or nil when it is outside the folders above or does not
+-- resolve. Every file and folder an include names is read through the path returned here.
+local function allowed_path(target)
+  local roots = get_include_roots()
+  local real = #roots > 0 and canonical_path(target)
+  if not real then
+    return nil
+  end
+  for _, root in ipairs(roots) do
+    if is_within(root, real) then
+      return real
+    end
+  end
+  return nil
+end
+
+local NOT_ALLOWED = "not found, or outside the project folder"
+
+local function path_is_dir(target)
+  local real = allowed_path(target)
+  return real ~= nil and (pcall(system.list_directory, real))
 end
 
 local function basename_without_ext(raw)
@@ -127,9 +212,13 @@ local function read_sequence_file_specs(spec_path)
     return {}
   end
 
-  local fh, err = io.open(resolved, "r")
+  local real = allowed_path(resolved)
+  local fh, err
+  if real then
+    fh, err = io.open(real, "r")
+  end
   if not fh then
-    io.stderr:write("[include] unable to read list file " .. resolved .. ": " .. (err or "") .. "\n")
+    io.stderr:write("[include] unable to read list file " .. resolved .. ": " .. (err or NOT_ALLOWED) .. "\n")
     return {}
   end
 
@@ -146,17 +235,21 @@ end
 
 local function list_markdown_files(dir)
   local files = {}
-  local p = io.popen("ls -1 '" .. dir .. "'")
-  if not p then
+  local real_dir = allowed_path(dir)
+  if not real_dir then
     return files
   end
-  for entry in p:lines() do
-    local candidate = dir .. "/" .. entry
-    local stat = io.popen("test -f '" .. candidate .. "' && echo file\n")
-    if stat then
-      local result = stat:read("*l")
-      stat:close()
-      if result == "file" and (candidate:match("%.md$") or candidate:match("%.markdown$")) then
+  local ok, entries = pcall(system.list_directory, real_dir)
+  if not ok then
+    return files
+  end
+  for _, entry in ipairs(entries) do
+    local is_markdown = entry:match("%.md$") or entry:match("%.markdown$")
+    if is_markdown and entry:sub(1, 1) ~= "." then
+      local candidate = dir .. "/" .. entry
+      if not allowed_path(candidate) then
+        io.stderr:write("[include] skipped " .. candidate .. ": " .. NOT_ALLOWED .. "\n")
+      elseif not path_is_dir(candidate) then
         table.insert(files, candidate)
       end
     end
@@ -166,9 +259,13 @@ local function list_markdown_files(dir)
 end
 
 local function read_include_file(resolved)
-  local fh, err = io.open(resolved, "r")
+  local real = allowed_path(resolved)
+  local fh, err
+  if real then
+    fh, err = io.open(real, "r")
+  end
   if not fh then
-    io.stderr:write("[include] unable to read " .. resolved .. ": " .. (err or "") .. "\n")
+    io.stderr:write("[include] unable to read " .. resolved .. ": " .. (err or NOT_ALLOWED) .. "\n")
     return nil
   end
   local contents = fh:read("*a")
