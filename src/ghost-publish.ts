@@ -61,12 +61,13 @@ export type GhostStylesheetStatus = "linked" | "not linked" | `unchecked: ${stri
 /**
  * Whether the site header loads the IASP stylesheet, which the ghost render's classes rely on. Read only:
  * API keys can't write site settings, so a missing link is for a person to add (ghostStylesheetSnippet).
- * Never throws.
+ * Never throws. Its time limit is short because saves wait for it, and a draft is saved whatever it finds.
  */
-export async function checkGhostStylesheet(config: GhostConfig, fetchImpl: typeof fetch = fetch): Promise<GhostStylesheetStatus> {
+export async function checkGhostStylesheet(config: GhostConfig, fetchImpl: typeof fetch = fetch, timeoutMs = 10_000): Promise<GhostStylesheetStatus> {
   try {
     const res = await fetchImpl(`${config.apiUrl}/ghost/api/admin/settings/`, {
       redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
       headers: { ...config.apiHeaders, Authorization: `Ghost ${ghostAdminToken(config.key)}`, "Accept-Version": "v6.0" },
     });
     if (res.status !== 200) return `unchecked: reading Ghost settings answered HTTP ${res.status}`;
@@ -74,6 +75,7 @@ export async function checkGhostStylesheet(config: GhostConfig, fetchImpl: typeo
     const head = json.settings?.find((s) => s.key === "codeinjection_head")?.value;
     return typeof head === "string" && head.includes(GHOST_STYLESHEET_PATH) ? "linked" : "not linked";
   } catch (error) {
+    if ((error as Error | null)?.name === "TimeoutError") return `unchecked: Ghost didn't answer within ${timeoutMs / 1000} seconds`;
     return `unchecked: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
@@ -177,10 +179,10 @@ interface GhostPost {
 type GhostApiBody = { posts?: GhostPost[]; errors?: { message?: string; context?: string }[] } | undefined;
 export type GhostApiResult = { status: number; body: GhostApiBody; text: string };
 
-/** Admin API calls with a fresh token each time, and a ToolError that says what failed and why. */
 /** Saves wait for one another, so one that Ghost never answers must end. */
 const GHOST_TIMEOUT_MS = 30_000;
 
+/** Admin API calls with a fresh token each time, and a ToolError that says what failed and why. */
 export function ghostAdminApi(config: GhostConfig, doFetch: typeof fetch, timeoutMs = GHOST_TIMEOUT_MS) {
   async function api(path: string, init: { method?: string; body?: unknown } = {}) {
     try {

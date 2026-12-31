@@ -1,4 +1,7 @@
 import { createHmac } from "node:crypto";
+import { once } from "node:events";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import {
   ghostAdminApi,
@@ -358,6 +361,28 @@ describe("publish_to_ghost", () => {
     const { api } = ghostAdminApi(ghostConfigFromEnv(ENV), silent, 50);
     await expect(api("/posts/")).rejects.toThrow(/didn't answer within 0\.05 seconds\.$/);
     await expect(api("/posts/", { method: "POST", body: {} })).rejects.toThrow("may or may not have been saved");
+  });
+
+  it("gives up on the stylesheet check too, before or after Ghost starts to answer", async () => {
+    let started = false;
+    const server = http.createServer((_, res) => void (started && res.writeHead(200).write('{"settings":'))).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const config = { ...ghostConfigFromEnv(ENV), apiUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+      for (started of [false, true]) expect(await checkGhostStylesheet(config, fetch, 100)).toBe("unchecked: Ghost didn't answer within 0.1 seconds");
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
+  it("puts a time limit on every request of a save, as later saves wait for it", async () => {
+    const { fetchImpl } = stubGhost();
+    const limited: [string, boolean][] = [];
+    const watched = ((url: string, init: RequestInit) => (limited.push([url, init.signal instanceof AbortSignal]), fetchImpl(url, init))) as unknown as typeof fetch;
+    await publishToGhost({ markdown: ARTICLE, for: { kind: "catalogue", id: "images" }, env: ENV, fetchImpl: watched });
+    expect(limited.some(([url]) => url.includes("/settings/"))).toBe(true);
+    expect(limited.filter(([, has]) => !has)).toEqual([]);
   });
 
   it("refuses to change a published or scheduled post", async () => {
