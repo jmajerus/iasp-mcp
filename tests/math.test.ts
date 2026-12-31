@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCleanMarkdown, renderGhostMarkdown } from "../src/ghost.js";
 import { detectToolchain } from "../src/render.js";
 
@@ -57,6 +57,21 @@ describe.skipIf(!hasPandoc)("TeX math in the Ghost and clean Markdown exporters"
     expect(warnings).toEqual([expect.stringContaining("Pandoc could not read them. ($\\badmacro{x}$)")]);
   });
 
+  it("leaves raw HTML whose text is literal alone, wherever it stands", () => {
+    for (const tag of ["pre", "script", "style", "textarea"]) {
+      const raw = `<${tag}>$x$</${tag}>`;
+      both(raw, raw);
+      both(`Text ${raw} $y$`, `Text ${raw} *y*`);
+      both(`- ${raw} $y$`, `- ${raw} *y*`);
+      both(`> ${raw}`, `> ${raw}`);
+      for (const block of [`- <${tag}>\n  $x$\n\n  $z$\n  </${tag}>`, `> <${tag}>\n> $x$\n>\n> $z$\n> </${tag}>`]) {
+        both(`${block}\n\n$y$`, `${block}\n\n*y*`);
+      }
+    }
+    // Never closed in its quote, so only the tag is stepped over.
+    both("> <pre>\n\n$y$", "> <pre>\n\n*y*");
+  });
+
   it("leaves alone dollar signs that aren't math", () => {
     for (const source of [
       "It cost $20 and then $30.",
@@ -68,5 +83,26 @@ describe.skipIf(!hasPandoc)("TeX math in the Ghost and clean Markdown exporters"
     ]) {
       both(source, source);
     }
+  });
+});
+
+describe("TeX math without Pandoc", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("leaves the TeX as written, with a warning", () => {
+    vi.stubEnv("PATH", "/nonexistent");
+    const source = "Upward ($d = 1.23$).";
+    for (const render of [renderGhostMarkdown, renderCleanMarkdown]) {
+      const warnings: string[] = [];
+      expect(render(source, { termBase: null, onWarning: (m) => warnings.push(m) }).trim()).toBe(source);
+      expect(warnings).toEqual([expect.stringMatching(/^1 formula\(s\) left as TeX.*pandoc could not run\. \(\$d = 1\.23\$\)$/)]);
+    }
+  });
+
+  it("says nothing when there is no math", () => {
+    vi.stubEnv("PATH", "/nonexistent");
+    const onWarning = vi.fn();
+    expect(renderGhostMarkdown("It cost $20.", { termBase: null, onWarning })).toBe("It cost $20.");
+    expect(onWarning).not.toHaveBeenCalled();
   });
 });
