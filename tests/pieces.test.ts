@@ -134,7 +134,7 @@ describe("the tools for pieces", () => {
     const save = { site: "essay", name: "tides", base_version: null, source: "x" };
     const failures: [(res: http.ServerResponse) => void, RegExp, boolean][] = [
       [answer(401, { error: "no" }), /doesn't accept iasp-mcp's key/, false],
-      [answer(400, { error: "The source would be too long." }), /^The source would be too long\.$/, false],
+      [answer(400, { error: "The source would be too long." }), /^The 'essay' site answered: The source would be too long\.$/, false],
       [answer(500, { error: "The server failed to answer." }), /failed to answer \(500\)/, true],
       [answer(200, "<html>"), /failed to answer \(200\)/, true],
       [answer(409, "null"), /failed to answer \(409\)/, true],
@@ -165,6 +165,14 @@ describe("the settings", () => {
     expect([...sites]).toEqual([["essay", { base: "http://iasp-essay.localdomain:8000", key: "secret-one" }]]);
     expect(problems).toHaveLength(4);
     expect(problems.join()).not.toContain("secret");
+  });
+
+  it("leave out a site whose name iasp-publisher would refuse", () => {
+    for (const name of ["essay--blog", "-essay", "essay-", "Essay"]) {
+      const { sites, problems } = publisherSites({ PUBLISHER_SITES: `${name}=http://a:1,blog=http://b:1`, PUBLISHER_KEYS: "blog=k" });
+      expect([...sites.keys()], name).toEqual(["blog"]);
+      expect(problems).toEqual([expect.stringContaining("PUBLISHER_SITES: write each entry")]);
+    }
   });
 
   it("leave out a site that is there more than once", () => {

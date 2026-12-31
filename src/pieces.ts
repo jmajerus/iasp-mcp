@@ -25,9 +25,9 @@ export function publisherSites(env: NodeJS.ProcessEnv = process.env): { sites: M
     /** Null for a site that is there twice: which entry is meant can't be known. */
     const found = new Map<string, string | null>();
     for (const part of (env[name] ?? "").split(",").map((p) => p.trim()).filter(Boolean)) {
-      const [, site, value] = /^([a-z0-9-]+)=(\S+)$/.exec(part) ?? [];
-      // The part itself isn't shown: it may be a key.
-      if (!site) problems.push(`${name}: write each entry as <site>=<value>, with commas between them.`);
+      const [, site, value] = /^([a-z0-9]+(?:-[a-z0-9]+)*)=(\S+)$/.exec(part) ?? [];
+      // The part itself isn't shown: it may be a key. A site's name has the form iasp-publisher asks of it.
+      if (!site) problems.push(`${name}: write each entry as <site>=<value>, with commas between them. A site's name has lowercase letters, digits and single hyphens.`);
       else if (found.has(site)) {
         if (found.get(site) !== null) problems.push(`${name}: '${site}' is there more than once.`);
         found.set(site, null);
@@ -104,7 +104,7 @@ async function callSite(sites: Map<string, PublisherSite>, { site, path, body, a
   }
   if (res.status === 401) throw new ToolError(`The '${site}' site doesn't accept iasp-mcp's key for it. Its owner needs to set the same key on both.`);
   const reason = typeof answer?.error === "string" ? answer.error : null;
-  if (res.status >= 400 && res.status < 500 && !accept.includes(res.status) && reason) throw new ToolError(reason);
+  if (res.status >= 400 && res.status < 500 && !accept.includes(res.status) && reason) throw new ToolError(`The '${site}' site answered: ${reason}`);
   if (!answer || (!res.ok && !accept.includes(res.status))) throw new ToolError(`The '${site}' site failed to answer (${res.status}).${unsure}`);
   if (answer.site !== site) throw new ToolError(`The address for '${site}' answered as '${String(answer.site)}'. iasp-mcp's settings for the sites are mixed up.${unsure}`);
   return answer;
