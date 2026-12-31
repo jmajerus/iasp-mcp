@@ -32,6 +32,8 @@ beforeAll(() => {
     "project/it's parts/é ’two’.md": "Text with a typographic path.\n",
     "project/mixed/kept.md": "Text kept from the folder.\n",
     "project/mixed/.hidden.md": "Hidden text.\n",
+    "project/parts/parent.md": '::: {.include path="beside.md"}\n:::\n',
+    "project/parts/beside.md": "Text beside the parent.\n",
     "project/list.txt": "parts/one.md\n",
     "project-notes/note.md": "Outside text.\n",
     "project-notes/more/note.md": "Outside text.\n",
@@ -39,6 +41,7 @@ beforeAll(() => {
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(base, name), text);
   symlinkSync("parts/one.md", join(project, "link-in.md"));
+  symlinkSync("parts/parent.md", join(project, "link-parent.md"));
   symlinkSync("parts", join(project, "folder-in"));
   symlinkSync("../project-notes/note.md", join(project, "link-out.md"));
   symlinkSync("link-out.md", join(project, "link-link-out.md"));
@@ -91,18 +94,18 @@ describe("include paths", () => {
     const folders = { rootDir: project, sourceDir: join(project, "articles") };
     for (const [target] of allowed()) {
       const found = resolveIncludePath(target, folders);
-      expect(found && readFileSync(found.realPath, "utf8"), target).toBeTruthy();
+      expect(found && readFileSync(found, "utf8"), target).toBeTruthy();
     }
     for (const target of [...refused(), "bad\0name.md"]) expect(resolveIncludePath(target, folders), target).toBeNull();
 
-    expect(resolveIncludePath("sibling.md", folders)?.realPath).toBe(join(project, "articles/sibling.md"));
+    expect(resolveIncludePath("sibling.md", folders)).toBe(join(project, "articles/sibling.md"));
     // From an included file's folder the same limits hold.
     const nested = { ...folders, currentDir: join(project, "parts") };
-    expect(resolveIncludePath("one.md", nested)?.realPath).toBe(join(project, "parts/one.md"));
+    expect(resolveIncludePath("one.md", nested)).toBe(join(project, "parts/one.md"));
     expect(resolveIncludePath("../../project-notes/note.md", nested)).toBeNull();
     // A document outside the project root can still use its own folder.
     const elsewhere = { rootDir: outside, sourceDir: join(project, "articles") };
-    expect(resolveIncludePath("sibling.md", elsewhere)?.realPath).toBe(join(project, "articles/sibling.md"));
+    expect(resolveIncludePath("sibling.md", elsewhere)).toBe(join(project, "articles/sibling.md"));
     expect(resolveIncludePath("../parts/one.md", elsewhere)).toBeNull();
   });
 
@@ -159,6 +162,10 @@ describe("include paths", () => {
     const out = await render(outsideTargets.join("\n"), "html");
     expect(out.content).not.toMatch(/Outside text|<li>/);
     expect(out.content).not.toContain(PART);
+  });
+
+  it.each(["md", "ghost"] as const)("starts a linked file's own includes from the folder it is really in, in %s", async (format) => {
+    expect((await render(include('path="link-parent.md"'), format)).content).toContain("Text beside the parent.");
   });
 
   it("reads a folder with non-ASCII file names whatever the locale", async () => {

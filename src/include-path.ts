@@ -10,13 +10,6 @@ export interface IncludeFolders {
   currentDir?: string;
 }
 
-export interface ResolvedInclude {
-  /** The path as the directive names it; the included file's own relative paths start from its folder. */
-  path: string;
-  /** The file itself, with every symbolic link resolved. Read this one. */
-  realPath: string;
-}
-
 function realPathOf(path: string): string | null {
   try {
     return realpathSync(path);
@@ -31,18 +24,17 @@ function isWithin(folder: string, path: string): boolean {
 }
 
 /**
- * The file or folder an `.include` target names, looked up from the project root and then from the including
+ * The real path of the file or folder an `.include` target names, looked up from the project root and then from the including
  * file's folder; null when there is none. A target must be under the project root or the document's folder once
  * `..` and symbolic links are resolved, and one elsewhere is treated as missing (assets/lua/iasp/include.lua
  * has the same rule for the Pandoc formats).
  */
-export function resolveIncludePath(target: string, folders: IncludeFolders): ResolvedInclude | null {
+export function resolveIncludePath(target: string, folders: IncludeFolders): string | null {
   const { rootDir, sourceDir = rootDir, currentDir = sourceDir } = folders;
   const allowed = [rootDir, sourceDir].map(realPathOf).filter((folder) => folder !== null);
   for (const from of [rootDir, currentDir]) {
-    const path = resolve(from, target);
-    const realPath = realPathOf(path);
-    if (realPath !== null && allowed.some((folder) => isWithin(folder, realPath))) return { path, realPath };
+    const realPath = realPathOf(resolve(from, target));
+    if (realPath !== null && allowed.some((folder) => isWithin(folder, realPath))) return realPath;
   }
   return null;
 }

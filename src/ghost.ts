@@ -1014,17 +1014,16 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
     const pathStr = attrs.path ?? attrs.src ?? attrs.file ?? "";
     if (!pathStr) return "<!-- empty include path -->";
 
-    const include = resolveIncludePath(pathStr, { rootDir, sourceDir: baseDir, currentDir: currentBaseDir });
-    if (!include) {
+    const incPath = resolveIncludePath(pathStr, { rootDir, sourceDir: baseDir, currentDir: currentBaseDir });
+    if (!incPath) {
       options.onWarning?.(`The include '${pathStr}' was not found, or is outside the project folder and the document's folder.`);
       return `<!-- include not found: ${pathStr} -->`;
     }
-    const { path: incPath, realPath } = include;
-    if (includeStack.has(realPath)) return `<!-- recursive include blocked: ${pathStr} -->`;
+    if (includeStack.has(incPath)) return `<!-- recursive include blocked: ${pathStr} -->`;
 
-    includeStack.add(realPath);
+    includeStack.add(incPath);
     try {
-      const incText = readFileSync(realPath, "utf8");
+      const incText = readFileSync(incPath, "utf8");
       const { bodyLines: incLines } = extractFrontmatter(incText);
       const { nodes: incNodes } = parseMarkdownFences(normalizeFenceLines(incLines.map(replaceMeta)));
       if (extraClasses.length) {
@@ -1039,7 +1038,7 @@ export function renderGhostMarkdown(markdown: string, options: GhostRenderOption
       }
       return renderNodes(incNodes, dirname(incPath));
     } finally {
-      includeStack.delete(realPath);
+      includeStack.delete(incPath);
     }
   };
 
