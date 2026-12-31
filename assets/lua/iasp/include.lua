@@ -95,7 +95,16 @@ local function collapse_path(target)
   return path.join(parts)
 end
 
-local canonical_path = system.os == "mingw32" and collapse_path or real_path
+local ON_WINDOWS = system.os == "mingw32"
+local canonical_path = ON_WINDOWS and collapse_path or real_path
+
+local function is_within(folder, target)
+  local prefix = folder:sub(-1) == path.separator and folder or folder .. path.separator
+  if ON_WINDOWS then -- File names there ignore case.
+    folder, prefix, target = folder:lower(), prefix:lower(), target:lower()
+  end
+  return target == folder or target:sub(1, #prefix) == prefix
+end
 
 local include_roots = nil
 
@@ -134,8 +143,7 @@ local function allowed_path(target)
     return nil
   end
   for _, root in ipairs(roots) do
-    local prefix = root:sub(-1) == path.separator and root or root .. path.separator
-    if real == root or real:sub(1, #prefix) == prefix then
+    if is_within(root, real) then
       return real
     end
   end
