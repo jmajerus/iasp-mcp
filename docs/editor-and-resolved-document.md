@@ -46,8 +46,8 @@ Any application should be able to let people and AI agents write IASP documents 
 | Send for review | Either | A snapshot, and where each output went |
 | Request changes | Human | Nothing until the next version |
 | Approve | Human only | The version is marked approved |
-| Publish | Human only, usually together with approving | The version and its snapshot are marked published. See [Publishing](#publishing) |
-| Change a published piece | Either proposes it; a human approves | A new version and snapshot, marked published on approval. See [Changing a published piece](#changing-a-published-piece) |
+| Publish | Human only, usually together with approving | For each destination, the version that is there now, with its snapshot. See [Publishing](#publishing) |
+| Change a published piece | Either proposes it; a human approves | A new version and snapshot, approved, then published to each destination. See [Changing a published piece](#changing-a-published-piece) |
 | Renderer changes | Automatic check, human approves | A new output from the same snapshot. No new version, and nobody is credited for one |
 
 Snapshots begin at review because that is when someone needs a record of exactly what was read and approved. Until the resolved document exists, a snapshot is the output that was sent, such as the Ghost body.
@@ -184,7 +184,7 @@ Every change to a published piece, of any size and from any author, takes one pa
 
 1. **An agent or a person saves a new version**, usually by sending only the changes (rule 7), and sends it for review. The published piece stays up as it is.
 2. **A person sees what changed**, in the source and in the output. Changed numbers, quotations, citations and links are marked, because those are the changes most worth checking.
-3. **The person approves it.** The live output is updated in place, and the version and its snapshot are marked published. If they don't approve, nothing changes for readers.
+3. **The person approves it.** The live output is updated in place, and the version and its snapshot are marked published there. A destination done by hand is updated by a person, and marked then. If they don't approve, nothing changes for readers.
 
 There is no shorter path for small changes. Typos are rare in text that agents write. The likelier corrections are a wrong figure, a citation that doesn't support its claim, or a sentence that says too much, and those need a person's judgment however few words they take.
 
@@ -248,7 +248,7 @@ A person opens the app at its address on the local network, such as `http://iasp
 
 An earlier design signed people in through Cloudflare Access, to tell a person from an agent by the token. That needed a public address, which an app for authors has no other use for. The two keys tell them apart as well.
 
-The cost is that whoever can read the person's key can act as them.
+The cost is that whoever can read the person's key can act as them. Over plain HTTP that includes anyone who can watch the network, for the key and the cookie alike. So HTTP is only for a network that is trusted, as with the agents' key; anywhere else the app needs HTTPS in front.
 
 ### Agents reach it through iasp-mcp
 
@@ -274,10 +274,18 @@ It works like puzzle review in Concept Clusters: an agent proposes a change, a p
 
 Each piece has its own publishing state, separate from whatever it is for:
 
-- **`approved_version`**: the last version a person approved, or none. It says nothing of where the piece goes.
-- **`published_version`**: the version readers see, or none. There is one for each place it is published.
+- **`approved_version`**: the last version a person approved, or none. A piece has one, wherever it goes.
+- **`published_version`**: the version readers see, or none. A piece has one for each [destination](#where-a-piece-is-published), such as version 5 on Ghost and version 4 on Substack.
 
-This serves as the publish flag, and also says which version is live. **Approve and publish** does both at once and is the usual choice. **Approve only** holds a piece back, for example to release several together. Unpublishing clears `published_version` and keeps everything else.
+The second serves as the publish flag, and also says which version is live there. Together they give each destination's state, which isn't stored:
+
+| State | When |
+|---|---|
+| Not published | It has no `published_version` |
+| Current | Its `published_version` is the approved one |
+| Behind | Its `published_version` is an earlier one |
+
+**Approving and publishing are separate actions.** Approving is one decision about a version. Publishing puts the approved version in one destination, and only then sets its `published_version`. **Approve and publish** does both for the destinations that the app can publish to, and is the usual choice. A destination done by hand stays "not published" or "behind" until a person says it is done, and so does one where publishing failed. **Approve only** holds a piece back, for example to release several together. Unpublishing clears `published_version` for the one destination it was done in, and changes nothing else.
 
 The flag matters because most catalogues are already published. Their essays have nothing to wait for, so publishing one puts it in front of readers at once:
 
@@ -297,11 +305,11 @@ Ghost is one place among several. A piece can be published in more than one, suc
 |---|---|---|
 | For | A Ghost site, through iasp-mcp | Any place that takes pasted text, such as Substack |
 | Review | A draft post there | The app's own preview |
-| Publishing | The app does it, on approval | The app gives the finished text to copy. A person publishes it, then gives its address |
-| A later change | The app updates the post in place | The app says that this place is behind, until a person says it was updated |
+| Publishing | The app does it, with the approval or later | The app gives the finished text to copy. A person publishes it, then gives its address |
+| A later change | The app updates the post in place | The app shows it as behind, until a person says it was updated |
 | Edits made there | Found, and the next send stops | Not known to the app |
 
-For each destination, the app records which version is there, its address, who published it and when.
+With each destination's `published_version`, the app records its address, who published it and when.
 
 - **Versions, credit and review don't depend on a destination.** An instance without any can still take a piece as far as approval.
 - **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later.
