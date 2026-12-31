@@ -262,6 +262,8 @@ export interface PublishToGhostOptions
   tags?: string[];
   /** The catalogue or puzzle the essay is for; adds its #cc-… internal tag to the tags the post gets anyway. */
   for?: GhostEssayTarget;
+  /** What the essay was for before. Those tags come off the post, or publishing it would link it there as well. */
+  notFor?: GhostEssayTarget[];
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
 }
@@ -339,6 +341,8 @@ async function saveDraft(
   const { api, failure } = ghostAdminApi(config, doFetch);
 
   const target = options.for ? targetTag(options.for) : null;
+  // Not checked like 'for': an id that could never be a tag has none to take off.
+  const former = new Set((options.notFor ?? []).map(({ kind, id }) => `#cc-${kind}-${id}`));
   const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
   let existing: GhostPost | undefined;
   if (options.postId) {
@@ -390,8 +394,14 @@ async function saveDraft(
   // The render's classes need the site stylesheet; without it the draft is unstyled, not unsaved.
   const stylesheet = await checkGhostStylesheet(config, doFetch);
 
-  // Tags: the article's (or the existing post's), plus the target's internal tag.
+  // Tags: the article's (or the existing post's), plus the target's internal tag, less those of former targets. Any
+  // other target's tag stays: a person may have added it, as one essay can be for several.
   let tagNames: string[] | null = details.setTags ? [...details.tags] : null;
+  if (former.size) {
+    const base = tagNames ?? (existing?.tags ?? []).map((t) => t.name);
+    const kept = base.filter((name) => !former.has(name.toLowerCase()));
+    if (kept.length < base.length) tagNames = kept;
+  }
   if (target) {
     const base = tagNames ?? (existing?.tags ?? []).map((t) => t.name);
     tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
