@@ -133,17 +133,26 @@ All are stateless. The application forwards requests to them.
 
 | Endpoint | Takes | Returns |
 |---|---|---|
-| `POST /api/editor/check` | `source`, `stage`, `files`, `blocks` | `issues`, `missing_files` |
-| `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `missing_files` |
+| `POST /api/editor/check` | `source`, `stage`, `files`, `quotes`, `blocks` | `issues`, `missing_files`, `missing_quotes` |
+| `POST /api/editor/preview` | the same, with `bibliography` and `credit` | `html`, `issues`, `missing_files`, `missing_quotes` |
 | `POST /api/editor/compare` | `before`, `after`, `stage`, `files` | `changes`: each with its place, the old and new text, and whether it touches a number, quotation, citation or link |
+
+**The application looks things up, and the endpoints don't.** `validate_markdown` asks quote-mcp for each saved quote, holdings-mcp whether a citekey that differs is an older key for the same work, and provenance-mcp about the credit. These endpoints ask none of them:
+
+- `quotes` holds the saved quotes, keyed by the ID in each quote marker: the kind, the words, the citekey, any older citekeys, and the locator. The application gets them from quote-mcp and holdings-mcp.
+- A marker whose quote wasn't sent comes back in `missing_quotes`, and a warning says its words and citation are **unchecked**. It is never reported as correct.
+- The credit is checked only for its shape. provenance-mcp's own editor checks the rest.
+
+An application can therefore send the source first, fetch what is missing, and send it again.
 
 ### Safety
 
 A source can name files and contain raw HTML, so it is untrusted input even when its author is trusted.
 
-- **No file or network access.** These endpoints never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply.
+- **No file or network access.** These endpoints contact no other service, and never open a path or URL from the source, whether it is an include, an image or a bibliography. The application sends included files in `files`, keyed by path. Paths it didn't send come back in `missing_files`, and the application decides which of those it may supply.
 - **No shell.** Nothing from a source reaches a command line.
 - **An isolated preview.** The preview is shown in a sandboxed frame that can't run scripts, submit forms or reach the page around it.
+- **A preview that loads nothing.** Sandboxing alone would still let raw HTML, such as an `<img>`, make requests from the reviewer's browser. The frame's document therefore starts with a Content Security Policy, ahead of anything from the source: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. Styles are inline, and an image appears only if the application sent it in `files`. Any other image is shown as a placeholder with its address.
 - **Limits** on source size, include depth and rendering time.
 
 ## Save rules
@@ -151,12 +160,15 @@ A source can name files and contain raw HTML, so it is untrusted input even when
 These apply to every save, whether it comes from the editor, an MCP tool or a script.
 
 1. **Every save makes a new version, and earlier versions are kept.** Saving an unchanged source makes none.
-2. **A save names the version it started from** (`base_version`; `null` for a new document). If that isn't the current version, the save is refused and the answer carries the current version and source. Nothing is overwritten or merged silently.
+2. **A save names the version it started from** (`base_version`; `null` for a new document). If that isn't the current version, the save is refused and the answer carries the current version and source. Nothing is overwritten or merged silently. **Checking the version and adding the new one are a single atomic step**, such as one database transaction, or a lock held while a file is compared and replaced. Of two saves made at once from the same version, one succeeds and the other is refused.
 3. **The application says who saved**, from its sign-in or the MCP connection, never from anything the editor or agent claims.
 4. **The source is stored exactly as sent.** Nothing is reformatted or normalized.
 5. **Warnings don't block a save.** Work in progress is often invalid. Sending for review may require a clean check.
 6. **Saving contacts no output.** An unavailable Ghost can't stop a save.
-7. **A save may send only its changes**: a list of `{old_text, new_text}`, each `old_text` found exactly once in the version named by `base_version`. If any of them doesn't apply, none does. The result is an ordinary version.
+7. **A save sends either the whole source or only its changes, and an application accepts both.** `<iasp-editor>` sends the whole source, which is already in the browser. Agents should normally send changes: a list of `{old_text, new_text}`.
+   - Each `old_text` must be found exactly once in the version named by `base_version`. All of them are located in that unchanged text, never in the result of another change.
+   - If any is empty, missing, found more than once, or overlaps another, the whole save is refused.
+   - Otherwise they are applied together, so their order makes no difference. The result is an ordinary version.
 
 The last rule matters most for agents. Returning a whole essay to fix one word asks an agent to reproduce thousands of others exactly, which is the burden [The Integrity Burden](https://github.com/jmajerus/write-domain-scoping) argues agents shouldn't carry.
 
@@ -176,7 +188,7 @@ Every change to a published piece, of any size and from any author, takes one pa
 
 There is no shorter path for small changes. Typos are rare in text that agents write. The likelier corrections are a wrong figure, a citation that doesn't support its claim, or a sentence that says too much, and those need a person's judgment however few words they take.
 
-Approval updates the live output only if what the person saw is still what would happen. It is refused, with the reason, when:
+Approval updates the live output only if what the person saw is still what would happen. As with a save, the application checks the version and records the approval in one atomic step. Approval is refused, with the reason, when:
 
 - the live post was edited in Ghost
 - a newer version has been saved since the one under review
