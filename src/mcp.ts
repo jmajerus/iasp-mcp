@@ -33,7 +33,7 @@ Typical flow:
 4. Save a finished article to the Ghost site with publish_to_ghost, in another portal. It is always a draft: a person reviews and publishes it in Ghost. For a Concept Clusters catalogue essay or a puzzle's extended lesson, use Concept Clusters' save_essay when the session has it: it keeps the essay's source, so the essay can be rendered again. Otherwise pass 'for'; publishing then links it there automatically. After the renderer changes, whoever keeps a post's source can bring it up to date with rerender_ghost_post (in another portal too).`;
 
 const PIECE_INSTRUCTIONS = `
-Essays and blog posts are kept, with every version, in a publishing app with one instance per site: list_pieces, get_piece and save_piece reach them, and 'site' always says which. Work on a piece there rather than sending it to Ghost: read it with get_piece, check it with validate_markdown, and save with the version it started from. Only a person approves and publishes a piece.`;
+Essays and blog posts are kept, with every version, in a publishing app with one instance per site. In another portal, list_pieces, get_piece and save_piece reach them, and 'site' always says which; send_piece_for_review, in another portal too, puts a finished one before a person. Work on a piece there rather than sending it to Ghost: read it, check it with validate_markdown, and save it with the version it started from. Only a person approves and publishes a piece.`;
 
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
