@@ -253,7 +253,7 @@ The cost is that whoever can read the person's key can act as them. Over plain H
 
 ### Agents reach it through iasp-mcp
 
-iasp-mcp has one set of tools for pieces, `list_pieces`, `get_piece` and `save_piece`, each with a required `site`. It passes a call to that site's instance over the local network, and waits for the answer. The instances have no MCP endpoint.
+iasp-mcp has one set of tools for pieces, `list_pieces`, `get_piece`, `save_piece` and `send_piece_for_review`, each with a required `site`. It passes a call to that site's instance over the local network, and waits for the answer. The instances have no MCP endpoint.
 
 The alternative, an MCP server in each instance, would show an agent the same tools once for every site, and need another connection for each new one.
 
@@ -270,6 +270,12 @@ The cost is that agents can't read or save pieces while iasp-mcp is down. People
 ### Review
 
 It works like puzzle review in Concept Clusters: an agent proposes a change, a person sees it and accepts or rejects it, and only a person publishes. The puzzle process itself can't be used, because it belongs to puzzles. Catalogues have no proposals or draft history today, and they are where most essays will be.
+
+An agent sends a finished piece itself, so that it reaches a person ready to read. It can do less than a person here, because nobody looks at what it sends before it is sent:
+
+- **A piece with errors isn't sent.** The app has iasp-mcp check it first. Warnings go back to the agent, and don't stop it.
+- **What a person has before them isn't replaced.** That is a version in review, or a draft that someone edited in Ghost.
+- **A version that a person turned down isn't sent again.** The agent saves a new one.
 
 ### Publishing
 

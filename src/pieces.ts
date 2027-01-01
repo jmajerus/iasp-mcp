@@ -100,22 +100,27 @@ export function clientFrame(
 }
 
 const TIMEOUT_MS = 15_000;
+/** The site has the piece checked and its Ghost draft made. Cloudflare gives up on a call after 100 seconds. */
+const SEND_TIMEOUT_MS = 95_000;
 
 interface PieceRequest {
   site: string;
   /** After `/api/agent/`. */
   path: string;
-  /** For a save. */
+  /** For what changes something there. */
   body?: object;
+  /** What that is, for when its outcome isn't known. */
+  doing?: string;
+  timeoutMs?: number;
   /** Answers other than success that the caller explains. */
   accept?: number[];
 }
 
-async function callSite(sites: Map<string, PublisherSite>, { site, path, body, accept = [] }: PieceRequest): Promise<Record<string, unknown>> {
+async function callSite(sites: Map<string, PublisherSite>, { site, path, body, accept = [], doing = "The save may or may not have been made", timeoutMs = TIMEOUT_MS }: PieceRequest): Promise<Record<string, unknown>> {
   const target = sites.get(site);
   if (!target) throw new ToolError(`There is no site '${site}'. The sites are: ${[...sites.keys()].join(", ")}.`);
-  // Whether a save that got no clear answer was made can't be known from here.
-  const unsure = body ? " The save may or may not have been made: read the piece with get_piece before trying again." : "";
+  // Whether something was done that got no clear answer can't be known from here.
+  const unsure = body ? ` ${doing}: read the piece with get_piece before trying again.` : "";
   let res: Response;
   let answer: Record<string, unknown> | null;
   try {
@@ -125,7 +130,7 @@ async function callSite(sites: Map<string, PublisherSite>, { site, path, body, a
       body: body && JSON.stringify(body),
       // The key goes to this address and no other.
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await res.text();
     try {
@@ -151,6 +156,16 @@ const NEXT: Record<string, string> = {
   stale:
     "Nothing was saved: the piece has changed since base_version. 'current' has its newest version, source and settings. Work your changes into that source, keep what others changed, and save with its version as base_version. If 'current' is null, there is no such piece: use base_version null to start it.",
   "bad-changes": "Nothing was saved: these changes don't fit the source. Each old_text must be in it exactly once, and changes may not overlap.",
+};
+
+const AFTER_SENDING: Record<string, string> = {
+  sent: "A person decides now. Tell the user that it is ready, and where to review it. Weigh the issues, if there are any: to correct one, save a new version and send that.",
+  "in-review": "This version was sent already and waits for a person, so nothing was done.",
+  approved: "A person has approved this version already, so nothing was done.",
+  stale: "Nothing was sent: this isn't the current version. Read the piece, and send the current version only if it is what you mean to have reviewed.",
+  "changes-requested": "Nothing was sent: a person asked for changes in this very version. Make them, save a new version and send that.",
+  errors: "Nothing was sent: the checks found errors, which 'issues' has with their lines. Correct them, save a new version and send that. If one isn't really an error, tell the user: a person can still send the piece.",
+  "not-sent": "Nothing was sent, for the 'reason' given. If it needs a person, tell the user.",
 };
 
 export interface PieceToolOptions {
@@ -201,7 +216,7 @@ export function registerPieceTools(server: McpServer, { sites, savedBy, redirect
     {
       title: "Read an essay or post",
       description:
-        "Read one piece's IASP Markdown source, with what it is for, its citation settings, who is credited, and its version, which save_piece needs as base_version. Pass 'version' for an earlier one, and 'include_history' for the list of versions with who saved each and when.",
+        "Read one piece's IASP Markdown source, with what it is for, its citation settings, who is credited, where it stands ('review', with any changes a person asked for), and its version, which save_piece needs as base_version. Pass 'version' for an earlier one, and 'include_history' for the list of versions with who saved each and when.",
       inputSchema: {
         site,
         name,
@@ -224,7 +239,7 @@ export function registerPieceTools(server: McpServer, { sites, savedBy, redirect
     {
       title: "Save an essay or post",
       description:
-        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. With neither, only the settings you give change: 'for', 'stage', 'csl', 'bibtex_content'. One left out stays as it is, and null takes it out. The title, summary and tags are the source's front matter. The site credits you by itself, for a new piece or a substantial change; you can't set who is credited, so leave credits out of the source. Check the source with validate_markdown first. 'result' says what happened: 'saved'; 'unchanged' (nothing differs, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
+        "Save a new version of a piece, or start one (base_version null). Every version is kept, and the save is recorded as an agent's. This never approves or publishes: a person does that. Send the whole 'source', or for a small edit 'changes', a list of {old_text, new_text}; never both. With neither, only the settings you give change: 'for', 'stage', 'csl', 'bibtex_content'. One left out stays as it is, and null takes it out. The title, summary and tags are the source's front matter. The site credits you by itself, for a new piece or a substantial change; you can't set who is credited, so leave credits out of the source. Check the source with validate_markdown first. When the piece is finished, send_piece_for_review puts it before a person. 'result' says what happened: 'saved'; 'unchanged' (nothing differs, no new version); 'stale' (someone saved since base_version; nothing was stored, and 'current' has the newest version to work your changes into); 'bad-changes' (nothing was stored; 'problems' says which changes don't fit).",
       inputSchema: {
         site,
         name,
@@ -257,6 +272,34 @@ export function registerPieceTools(server: McpServer, { sites, savedBy, redirect
         const answer = await callSite(sites, { site, path: `pieces/${name}`, body: { ...save, saved_by: savedBy, client: clientFrame(extra, { redirectUri, connected: server.server.getClientVersion() }) }, accept: [409, 422] });
         const next = NEXT[String(answer.result)];
         return { ...answer, ...(next ? { next } : {}) };
+      }),
+  );
+
+  server.registerTool(
+    "send_piece_for_review",
+    {
+      title: "Send an essay or post for review",
+      description:
+        "Put a piece's current version before a person, who approves it or asks for changes. Use it when the piece is finished, or when the user asks; not for work in progress. On a site that has them, this makes or updates the piece's Ghost draft. It never approves or publishes. The site checks the piece first and refuses one with errors, such as words that differ from the saved quote. 'result' says what happened: 'sent'; 'in-review' or 'approved' (this version was sent or approved already; nothing was done); 'stale' (it isn't the current version); 'changes-requested' (a person asked for changes in this version, so save a new one first); 'errors' ('issues' has them, with lines); 'not-sent' ('reason' says why). It can take a minute. What a person decided is in get_piece's 'review'.",
+      inputSchema: {
+        site,
+        name,
+        version: z.string().min(1).max(100).describe("The version to send, as save_piece or get_piece gave it. It has to be the current one"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    ({ site, name, version }) =>
+      runAsync(async () => {
+        const answer = await callSite(sites, {
+          site,
+          path: `pieces/${name}/review`,
+          body: { version, sent_by: savedBy },
+          accept: [409, 422],
+          doing: "It may or may not have been sent",
+          timeoutMs: SEND_TIMEOUT_MS,
+        });
+        const next = AFTER_SENDING[String(answer.result)];
+        return { ...answer, review_page: `${sites.get(site)!.base}/pieces/${name}/review`, ...(next ? { next } : {}) };
       }),
   );
 }

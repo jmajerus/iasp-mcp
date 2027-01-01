@@ -75,9 +75,9 @@ const call = (name: string, args: Record<string, unknown>, headers?: Record<stri
 
 describe("the tools for pieces", () => {
   it("are offered only when there is a site, and name the sites", async () => {
-    const pieceTools = () => withClient(async (c) => (await c.listTools()).tools.filter((t) => t.name.endsWith("_piece") || t.name.endsWith("_pieces")));
+    const pieceTools = () => withClient(async (c) => (await c.listTools()).tools.filter((t) => /_pieces?(_|$)/.test(t.name)));
     const tools = await pieceTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["get_piece", "list_pieces", "save_piece"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["get_piece", "list_pieces", "save_piece", "send_piece_for_review"]);
     for (const tool of tools) {
       expect(tool.inputSchema.required, tool.name).toContain("site");
       expect((tool.inputSchema.properties as any).site.enum).toEqual(["essay", "blog"]);
@@ -138,6 +138,33 @@ describe("the tools for pieces", () => {
     await call("save_piece", args, await through({}));
     expect(requests.map((r) => r.body.saved_by)).toEqual(["agent on the local network", "agent through claude.ai", "agent through a local app", "agent through Cloudflare Access"]);
     expect(requests.every((r) => !("kind" in r.body))).toBe(true);
+  });
+
+  it("send a version for review, as the agent on the connection, and say what to do next", async () => {
+    const args = { site: "essay", name: "tides", version: "2-b" };
+    const at = { site: "essay", name: "tides" };
+    const outcomes: [number, object, RegExp][] = [
+      [201, { result: "sent", version: "2-b", preview_url: "https://essays.example/p/1/", issues: [], warnings: [] }, /person decides now/],
+      [200, { result: "in-review", version: "2-b" }, /waits for a person/],
+      [200, { result: "approved", version: "2-b" }, /approved this version already/],
+      [409, { result: "stale", current_version: "3-c" }, /isn't the current version/],
+      [409, { result: "changes-requested", changes_requested: { note: "Cite it." } }, /save a new version/],
+      [422, { result: "errors", issues: [{ severity: "error", line: 3 }] }, /found errors/],
+      [409, { result: "not-sent", reason: "Ghost is down." }, /'reason'/],
+    ];
+    for (const [status, body, next] of outcomes) {
+      reply = answer(status, { ...at, ...body });
+      const got = await call("send_piece_for_review", { ...args, sent_by: "Ana", do: "approve" });
+      expect(got.json).toEqual({ ...at, ...body, review_page: `${siteBase}/pieces/tides/review`, next: expect.stringMatching(next) });
+      expect(requests.at(-1)).toMatchObject({ method: "POST", url: "/api/agent/pieces/tides/review", authorization: `Bearer ${KEY}` });
+      expect(requests.at(-1)!.body).toEqual({ version: "2-b", sent_by: "agent on the local network" });
+    }
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    reply = (res) => void res.destroy();
+    expect((await call("send_piece_for_review", args)).text).toBe("The 'essay' site can't be reached. It may or may not have been sent: read the piece with get_piece before trying again.");
+    reply = answer(404, { error: "There is no piece 'tides'." });
+    expect((await call("send_piece_for_review", args)).text).toBe("The 'essay' site answered: There is no piece 'tides'.");
+    expect((await call("send_piece_for_review", { site: "essay", name: "tides" })).isError).toBe(true);
   });
 
   it("explain a failure without showing the key", async () => {
