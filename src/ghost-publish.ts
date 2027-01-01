@@ -248,6 +248,13 @@ export function targetTag(target: GhostEssayTarget): string {
   return `#cc-${target.kind}-${target.id}`;
 }
 
+/** What a post's tags say it was written for: `targetTag`, read back. */
+export const targetsOf = (tags: { name: string }[]): GhostEssayTarget[] =>
+  tags.flatMap(({ name }) => {
+    const [, kind, id] = /^#cc-(catalogue|puzzle)-([a-z0-9][a-z0-9-]*)$/.exec(name.trim().toLowerCase()) ?? [];
+    return id ? [{ kind: kind as GhostEssayTarget["kind"], id }] : [];
+  });
+
 // Statuses at which the post is (or will be) live: an agent may not change those.
 export const LIVE_STATUSES = new Set(["published", "scheduled", "sent"]);
 
