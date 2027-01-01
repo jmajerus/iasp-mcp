@@ -15,7 +15,7 @@ import { type RenderDocumentOptions, renderDocument } from "./render.js";
  * The `ghost` render (the same Markdown a person would paste into Ghost's Markdown card) goes into a post
  * whose Lexical document holds exactly one Markdown card, so Ghost renders it the way a manual paste does.
  * Its IASP blocks carry classes, styled by the site stylesheet the site header loads (checkGhostStylesheet). Ghost makes the slug from the title. A draft is updated by its post id (returned by the first save), else
- * found by its target tag or its title's slug; published posts are never changed.
+ * found by its target tag or its title's slug. A published post is never changed from here: that is ghost-live.ts.
  */
 
 /** Ghost's limit on a post's custom excerpt. */
@@ -163,7 +163,7 @@ export function ghostPostDetails(
   return { title, slug, ...(excerpt ? { excerpt } : {}), tags, setTags, warnings };
 }
 
-interface GhostPost {
+export interface GhostPost {
   id: string;
   uuid: string;
   slug: string;
@@ -310,10 +310,34 @@ export async function renderGhostBody(
  * This is the only process that writes drafts for the site; Ghost itself has no way to say "only if there is none".
  */
 let lastSave: Promise<unknown> = Promise.resolve();
-function inTurn<T>(save: () => Promise<T>): Promise<T> {
+export function inTurn<T>(save: () => Promise<T>): Promise<T> {
   const mine = lastSave.then(save);
   lastSave = mine.catch(() => {}); // the next one goes on after a failure
   return mine;
+}
+
+/** What a save writes besides the body, given what the post has now. Ghost keeps what isn't given. */
+export function ghostPostFields(
+  details: Pick<ReturnType<typeof ghostPostDetails>, "title" | "excerpt" | "tags" | "setTags">,
+  target: string | null,
+  notFor: GhostEssayTarget[] | undefined,
+  existing: Pick<GhostPost, "tags"> | undefined,
+): { title: string; custom_excerpt?: string; tags?: { name: string }[] } {
+  // Tags: the article's (or the existing post's), plus the target's internal tag, less those of former targets. Any
+  // other target's tag stays: a person may have added it, as one essay can be for several.
+  let tagNames: string[] | null = details.setTags ? [...details.tags] : null;
+  const has = () => tagNames ?? (existing?.tags ?? []).map((t) => t.name);
+  // Not checked like 'for': an id that could never be a tag has none to take off.
+  const former = new Set((notFor ?? []).map(({ kind, id }) => `#cc-${kind}-${id}`.toLowerCase()));
+  const kept = has().filter((name) => !former.has(name.toLowerCase()));
+  if (kept.length < has().length) tagNames = kept;
+  if (target) tagNames = has().some((name) => name.toLowerCase() === target) ? has() : [...has(), target];
+  return {
+    title: details.title,
+    // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
+    ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),
+    ...(tagNames ? { tags: tagNames.map((name) => ({ name })) } : {}),
+  };
 }
 
 export async function publishToGhost(options: PublishToGhostOptions) {
@@ -341,8 +365,6 @@ async function saveDraft(
   const { api, failure } = ghostAdminApi(config, doFetch);
 
   const target = options.for ? targetTag(options.for) : null;
-  // Not checked like 'for': an id that could never be a tag has none to take off.
-  const former = new Set((options.notFor ?? []).map(({ kind, id }) => `#cc-${kind}-${id}`.toLowerCase()));
   const fields = "?formats=html&include=tags&fields=id,uuid,slug,title,status,url,updated_at,custom_excerpt,reading_time";
   let existing: GhostPost | undefined;
   if (options.postId) {
@@ -394,28 +416,13 @@ async function saveDraft(
   // The render's classes need the site stylesheet; without it the draft is unstyled, not unsaved.
   const stylesheet = await checkGhostStylesheet(config, doFetch);
 
-  // Tags: the article's (or the existing post's), plus the target's internal tag, less those of former targets. Any
-  // other target's tag stays: a person may have added it, as one essay can be for several.
-  let tagNames: string[] | null = details.setTags ? [...details.tags] : null;
-  if (former.size) {
-    const base = tagNames ?? (existing?.tags ?? []).map((t) => t.name);
-    const kept = base.filter((name) => !former.has(name.toLowerCase()));
-    if (kept.length < base.length) tagNames = kept;
-  }
-  if (target) {
-    const base = tagNames ?? (existing?.tags ?? []).map((t) => t.name);
-    tagNames = base.some((name) => name.toLowerCase() === target) ? base : [...base, target];
-  }
-
   // No slug is sent: Ghost makes it from the title, and on a retitled draft makes a new one unless a
   // person customised it or the post has ever been published (core/server/models/post.js). So the URL
   // always names the essay, any script works, and a published essay keeps its URL.
+  const written = ghostPostFields(details, target, options.notFor, existing);
   const post: Record<string, unknown> = {
-    title: details.title,
+    ...written,
     lexical: lexicalMarkdownDocument(artifact.content),
-    // Only when the article has one, so an excerpt written in Ghost's editor survives a re-publish.
-    ...(details.excerpt ? { custom_excerpt: details.excerpt } : {}),
-    ...(tagNames ? { tags: tagNames.map((name) => ({ name })) } : {}),
   };
   let saved;
   if (existing) {
@@ -444,7 +451,7 @@ async function saveDraft(
     next: options.for
       ? `This is a draft. A person reviews it at preview_url and publishes it in Ghost; publishing links it as the ${options.for.kind === "catalogue" ? `article of catalogue '${options.for.id}'` : `extended lesson (learningIntroduction.article) of puzzle '${options.for.id}'`} in Concept Clusters automatically. Don't set that article yourself.`
       : "This is a draft. A person reviews it at preview_url and publishes it in Ghost.",
-    ...(tagNames ? { tags: tagNames } : {}),
+    ...(written.tags ? { tags: written.tags.map((t) => t.name) } : {}),
     // What was sent, for whoever keeps the source: rerender_ghost_post tells their own body from an edit in Ghost by it.
     rendered_sha256: ghostBodySha256(artifact.content),
     stylesheet,

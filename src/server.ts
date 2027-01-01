@@ -8,6 +8,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { type DB, PROJECT_ROOT } from "./db.js";
 import { editorRoutes } from "./editor-api.js";
 import { FAVICON } from "./favicon.js";
+import { ghostRoutes } from "./ghost-api.js";
 import { healthStatus } from "./health.js";
 import { adminPage, homePage } from "./home.js";
 import { AccessError, authorizeRequest, requestAccessConfig, type RequestAccessConfig } from "./http-access.js";
@@ -186,6 +187,7 @@ export function servePublic(db: DB, options: { host: string; port: number }): Pr
 export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const access = options.access ?? requestAccessConfig(process.env, ["iasp-mcp", "iasp-mcp.localdomain"]);
   const editor = editorRoutes(db);
+  const ghost = ghostRoutes(db);
   for (const problem of publisherSites().problems) console.error(problem);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -226,6 +228,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
       }
 
       if (await editor.handle(req, res, url.pathname)) return;
+      if (await ghost(req, res, url.pathname, via)) return;
 
       if (url.pathname !== "/mcp" && !rootMcp) {
         res.writeHead(404).end();
