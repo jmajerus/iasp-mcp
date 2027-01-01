@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { PROJECT_ROOT } from "./db.js";
@@ -194,6 +195,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   const stage = options.stage ?? "final";
   const outDir = resolveOutputDir(rootDir, options.outputDir);
   mkdirSync(outDir, { recursive: true });
+  // This server renders several documents at once, all in one folder.
+  const tempFile = (name: string) => resolve(outDir, `.tmp-${randomUUID()}-${name}`);
 
   let inputPath: string;
   let tempBibPath: string | null = null;
@@ -239,7 +242,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       .replace(/^#.*?\n+/m, "")
       .replace(/^```(?:bibtex)?\s*\n?/i, "")
       .replace(/\n?```\s*$/i, "");
-    tempBibPath = resolve(outDir, `.tmp-refs-${process.pid}.bib`);
+    tempBibPath = tempFile("refs.bib");
     writeFileSync(tempBibPath, `${cleanedBib}\n`, "utf8");
   }
 
@@ -262,7 +265,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   const provenanceManifest = options.provenanceManifest ?? (await buildProvenanceManifest(rawMarkdown, env, quoteLookup));
   const { lookup: _lookup, ...quoteReport } = await checkQuotes(rawMarkdown, { env, lookup: quoteLookup });
   if (Object.keys(provenanceManifest.quotes).length > 0 || Object.keys(provenanceManifest.concepts).length > 0) {
-    tempProvenancePath = resolve(outDir, `.tmp-provenance-${process.pid}-${Date.now()}.json`);
+    tempProvenancePath = tempFile("provenance.json");
     writeFileSync(tempProvenancePath, JSON.stringify(provenanceManifest), "utf8");
   }
 
@@ -276,7 +279,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
   });
   const disclosureBlock = { paragraphs: disclosure.paragraphs, variant: disclosure.variant, position: disclosure.position };
   if (disclosure.position) {
-    tempDisclosurePath = resolve(outDir, `.tmp-ai-disclosure-${process.pid}-${Date.now()}.json`);
+    tempDisclosurePath = tempFile("ai-disclosure.json");
     writeFileSync(tempDisclosurePath, JSON.stringify(disclosureBlock), "utf8");
   }
 
@@ -356,7 +359,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         const fetched = await fetchBibliography(citedAll, { authorKeys, required: cited.bracketed, env });
         bibliographyReport = fetched.report;
         if (fetched.items.length) {
-          tempFetchedBibPath = resolve(outDir, `.tmp-refs-fetched-${process.pid}-${Date.now()}.json`);
+          tempFetchedBibPath = tempFile("refs-fetched.json");
           writeFileSync(tempFetchedBibPath, JSON.stringify(fetched.items), "utf8");
           bibliographyPaths.push(tempFetchedBibPath);
         }
@@ -489,7 +492,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
           throw new ToolError(`XeLaTeX is required to render '${format}', but 'xelatex' was not found on PATH.`);
         }
         const isPrint = format === "pdf-print";
-        tempLatexOverride = resolve(outDir, `.tmp-latex-override-${process.pid}.tex`);
+        tempLatexOverride = tempFile("latex-override.tex");
         writeFileSync(
           tempLatexOverride,
           [

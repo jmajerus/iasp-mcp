@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -306,6 +306,26 @@ describe("end-to-end rendering pipeline (Ghost, HTML, PDF, EPUB)", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+describe("renders at the same time", () => {
+  it("each have their own bibliography", async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), "iasp-at-once-"));
+    try {
+      const names = ["Ash", "Birch", "Cedar", "Elm"];
+      const contents = await Promise.all(
+        names.map(async (name) => {
+          const bibtexContent = `@book{same2020, author = {${name}, Ana}, title = {On ${name}}, year = {2020}, publisher = {Example}}`;
+          const { artifacts } = await renderDocument({ markdown: "# A title\n\nA claim [@same2020].\n", bibtexContent, formats: ["ghost"], outputDir, returnContent: true, env: {} });
+          return artifacts[0].content!;
+        }),
+      );
+      names.forEach((name, i) => expect(contents[i]).toContain(`On ${name}`));
+      expect(readdirSync(outputDir).filter((f) => f.startsWith(".tmp-"))).toEqual([]);
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("render output directory", () => {
