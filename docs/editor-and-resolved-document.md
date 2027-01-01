@@ -408,7 +408,7 @@ Tracks A and B don't depend on each other.
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. **Done.** Use it first in lesson review.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Have Concept Clusters [use it](#concept-clusters-uses-the-app), move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built, and the essays are copied.** Still to do: switch Concept Clusters to it, and the reminder.
 4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app. **Done.**
-5. Build `<iasp-editor>`, and use it in the app. In the app, a person can already [write in Typora](https://github.com/jmajerus/iasp-publisher/blob/main/docs/typora.md) or another editor on their own computer: each save there goes to the app, whose page shows the checks and preview, and a version is saved on the page.
+5. Build `<iasp-editor>`, and use it in the app. In the app, a person can already [write in Typora](https://github.com/jmajerus/iasp-publisher/blob/main/docs/typora.md) or another editor on their own computer: each save there goes to the app, whose page shows the checks and preview. That makes no version: the person presses **Save version** on the page for one.
 6. Publish from the `blog` instance: to a second Ghost site in iasp-mcp, by hand elsewhere, or both.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
