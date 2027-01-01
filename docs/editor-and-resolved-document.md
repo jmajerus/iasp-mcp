@@ -212,12 +212,12 @@ Essays and blog posts are separate bodies of work, and each has its own instance
 | [Published to](#where-a-piece-is-published) | The essay site, on Ghost | The blog |
 | Database | Its own | Its own |
 | What a piece is for | A catalogue or a puzzle (`for`) | Nothing |
-| Concept Clusters connection | On | Off |
+| Another app that uses it | [Concept Clusters](#concept-clusters-uses-the-app) | None |
 | Agents reach it | Through iasp-mcp, as `essay` | Through iasp-mcp, as `blog` |
 
 **An instance serves exactly one site**, set in its configuration. A piece has no site field, and the code never filters by site. One instance for both would have to keep them apart everywhere: in search, counts, tag suggestions, defaults, the review list and the agents' tools. Any place missed would mix drafts, or send a piece to the wrong site.
 
-The Concept Clusters connection is optional, and the app must work fully without it.
+The app never depends on another one. It knows nothing of catalogues or puzzles: an instance's settings list the kinds of thing a piece can be for, and the app treats `for` as a label.
 
 The cost is a second service to run, and no single review list. A small page could show what is waiting in both if that is missed. Moving a piece between sites is an export and an import.
 
@@ -261,7 +261,7 @@ The alternative, an MCP server in each instance, would show an agent the same to
 
 It also keeps agents further from approval:
 
-- **The instance's API for agents has no way to approve or publish**, and whatever comes through it is recorded as an agent's. It accepts only iasp-mcp's key for that instance, and only from the local network.
+- **The instance's API for agents has no way to approve or publish**, and whatever comes through it is recorded as an agent's. It accepts only calls from the local network, with iasp-mcp's key for that instance or [Concept Clusters' own](#concept-clusters-uses-the-app).
 - **iasp-mcp says who saved**, from the connection and never from an argument. It takes the host that the MCP client signed in from out of the token Access signed (`agent through claude.ai`). If the portal hides the client, the portal's own host is recorded. On the local network there is no sign-in, so the record says only `agent on the local network`.
 - **The key vouches for that name.** It travels in iasp-mcp's request, and an agent has no key with which to send one of its own. A wrong name could only credit the wrong agent: the instance itself marks the save as an agent's.
 
@@ -324,20 +324,43 @@ With each destination's `published_version`, the app records its address, who pu
 - **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later. Wiki.js 3 is a candidate: its API takes a page's source and HTML, as a draft or published.
 - **An essay's link in Concept Clusters still comes from Ghost**, as below. An essay published only somewhere else would need another way to set it.
 
-### What Concept Clusters keeps
+### Concept Clusters uses the app
 
-- **The link.** Ghost's webhook already sets a catalogue's or puzzle's article from the post's `#cc-…` tag, and removes it when the post is unpublished. That goes on working as it is. Blog posts have no such tag, so Concept Clusters ignores them.
-- **The essay panel**, on the catalogue and puzzle pages. It becomes a summary with a link to the essay's page in the app.
+Concept Clusters calls the essay instance, and the app never calls Concept Clusters. So what a catalogue or a puzzle is, and when one can have an essay, stays in Concept Clusters alone.
+
+The app stores what a piece is for as a label: `{kind, id}`. Its own rules about it are that the kind is one the settings list, and that only one piece at a time has the same label. It doesn't know whether the catalogue exists.
+
+An essay can start in either of two ways:
+
+| | `save_essay`, in Concept Clusters | `save_piece`, in iasp-mcp |
+|---|---|---|
+| For | The usual way | An agent without Concept Clusters' tools |
+| What it is for | Concept Clusters checks first: the catalogue or puzzle must exist, and a puzzle needs an introductory lesson | The label is stored as given |
+| A wrong label | Refused, and nothing is saved | Saved. Concept Clusters lists the essay as one that matches nothing |
+| Then | `save_essay` passes the essay to the app and sends it for review | The agent sends it with `send_piece_for_review` |
+
+A wrong label does little harm in the meantime. A person still reviews the essay, and publishing it links it to nothing.
+
+- **`save_essay` names the version it started from**, as every save does, and `get_essay` gives it. Without one, it can only start an essay.
+- **Concept Clusters has its own key** for the app's agent API. It can do what iasp-mcp's can, and no more. The app adds the key's name to what is recorded, as in `claude-code, through Concept Clusters`.
+- **The app credits the agent.** Concept Clusters passes on what its connection shows of the agent's program, as iasp-mcp does.
+
+Concept Clusters keeps:
+
+- **The link.** Ghost's webhook already sets a catalogue's or puzzle's article from the post's `#cc-…` tag, and removes it when the post is unpublished. That goes on working as it is. The app has no part in it: iasp-mcp writes the tag, and can say what a post is for. Blog posts have no such tag, so Concept Clusters ignores them.
+- **The essay panel**, on the catalogue and puzzle pages. It becomes a summary with a link to the essay's page in the app, where a person edits, credits, reviews and publishes it.
+- **The list of essays that match nothing**, read from the app. A catalogue can also be renamed or deleted after its essay was written.
 - **A reminder for catalogues.** Every catalogue should have an essay, so one without is listed as "Essay needed". It never blocks publishing the catalogue. A puzzle without an extended essay is normal, and nothing is said about it.
-- **The rules about targets**: the catalogue or puzzle must exist, and a puzzle needs an introductory lesson first. The app asks Concept Clusters.
 
-If the app is down, players notice nothing: the link is stored in Concept Clusters and the essay is on Ghost.
+If the app is down, players notice nothing: the link is stored in Concept Clusters and the essay is on Ghost. The panel says that the app can't be reached, and `save_essay` fails without saving.
+
+**An essay is never kept in two places.** All of this is off in Concept Clusters until its settings name the app. Before that, the existing essays are copied with their credits and Ghost post ids, and each copy is compared with its original. Once it is on, `save_essay` refuses an essay that Concept Clusters still has and the app doesn't.
 
 ### Why a separate app
 
 The alternative is to build essay pages in Concept Clusters, then build them again for the blog. The same review and publishing code would be written and maintained twice, and blog posts have nothing to do with puzzles.
 
-The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post IDs. `save_essay` can pass essays on to the app until agents use the app's own tool.
+The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post ids.
 
 ### Two Ghost sites
 
@@ -383,7 +406,7 @@ Tracks A and B don't depend on each other.
 
 1. Write the save rules as test cases. **Done.**
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. **Done.** Use it first in lesson review.
-3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built**, except for moving the essays and the reminder.
+3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Have Concept Clusters [use it](#concept-clusters-uses-the-app), move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built**, except for Concept Clusters' side, moving the essays and the reminder.
 4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app. **Done.**
 5. Build `<iasp-editor>`, and use it in the app.
 6. Publish from the `blog` instance: to a second Ghost site in iasp-mcp, by hand elsewhere, or both.

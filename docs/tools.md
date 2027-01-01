@@ -244,7 +244,7 @@ Needs `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY`, and `GHOST_API_URL` when a lo
 
 ### `get_ghost_post`
 
-Reads one Ghost post by `post_id`, for whoever keeps its source (Concept Clusters' Sync from Ghost uses it when a publish webhook was missed): `status`, `title`, `slug`, `url` (public once published), `custom_excerpt`, `reading_time`, `tags`, `updated_at`, and `body_sha256`, the fingerprint of its Markdown card. A `body_sha256` that differs from the `rendered_sha256` last returned means a person edited the body in Ghost; it is `null` when the body isn't one Markdown card. A deleted post gives `outcome: "not in Ghost"`. Read-only.
+Reads one Ghost post by `post_id`, for whoever keeps its source (Concept Clusters' Sync from Ghost uses it when a publish webhook was missed): `status`, `title`, `slug`, `url` (public once published), `custom_excerpt`, `reading_time`, `tags`, `for` (the targets its `#cc-…` tags name), `updated_at`, and `body_sha256`, the fingerprint of its Markdown card. A `body_sha256` that differs from the `rendered_sha256` last returned means a person edited the body in Ghost; it is `null` when the body isn't one Markdown card. A deleted post gives `outcome: "not in Ghost"`. Read-only.
 
 ### `rerender_ghost_post`
 

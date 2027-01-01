@@ -191,13 +191,14 @@ describe("get_ghost_post", () => {
     const post = {
       id: "p1", title: "Reading Images", status: "published", updated_at: "2026-12-05T00:00:01.000Z",
       lexical: lexicalMarkdownDocument(body), slug: "reading-images", url: "https://lesson.example.org/reading-images/",
-      custom_excerpt: "Captions.", reading_time: 4, tags: [{ name: "#cc-catalogue-verification", slug: "hash-cc" }],
+      custom_excerpt: "Captions.", reading_time: 4, tags: [{ name: "#cc-catalogue-verification", slug: "hash-cc" }, { name: "#CC-Puzzle-two-words" }, { name: "cc-puzzle-x" }, { name: "#cc-puzzle-" }, { name: "#cc-lens-x" }],
     };
     const { fetchImpl, puts } = stubGhost([post as unknown as Post]);
     expect(await getGhostPost({ postId: "p1", env: ENV, fetchImpl })).toEqual({
       id: "p1", title: "Reading Images", slug: "reading-images", status: "published",
       url: "https://lesson.example.org/reading-images/", custom_excerpt: "Captions.", reading_time: 4,
-      tags: [{ name: "#cc-catalogue-verification" }], updated_at: "2026-12-05T00:00:01.000Z",
+      tags: post.tags.map(({ name }) => ({ name })), updated_at: "2026-12-05T00:00:01.000Z",
+      for: [{ kind: "catalogue", id: "verification" }, { kind: "puzzle", id: "two-words" }],
       body_sha256: ghostBodySha256(body),
     });
     expect(puts).toHaveLength(0);

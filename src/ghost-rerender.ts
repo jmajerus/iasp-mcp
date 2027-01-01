@@ -1,4 +1,5 @@
 import {
+  type GhostEssayTarget,
   type GhostRenderOptions,
   LIVE_STATUSES,
   ghostAdminApi,
@@ -6,6 +7,7 @@ import {
   ghostConfigFromEnv,
   lexicalMarkdownDocument,
   renderGhostBody,
+  targetsOf,
 } from "./ghost-publish.js";
 import { ToolError } from "./queries.js";
 
@@ -160,6 +162,8 @@ export interface GhostPostSummary {
   custom_excerpt: string | null;
   reading_time: number | null;
   tags: { name: string }[];
+  /** What the tags say it was written for, so that whoever asks needn't know how a tag says it. */
+  for: GhostEssayTarget[];
   updated_at: string;
   /** The fingerprint of the post's single Markdown card, comparable with rendered_sha256; null for any other body. */
   body_sha256: string | null;
@@ -191,6 +195,7 @@ export function postSummary(found: object | undefined): GhostPostSummary {
   if (!post) throw new ToolError("Ghost answered without the post.");
   const card = markdownCard(post.lexical as string | undefined);
   const minutes = Number(post.reading_time);
+  const tags = Array.isArray(post.tags) ? (post.tags as { name?: unknown }[]).map((t) => ({ name: String(t.name ?? "") })) : [];
   return {
     id: String(post.id),
     title: String(post.title ?? ""),
@@ -199,7 +204,8 @@ export function postSummary(found: object | undefined): GhostPostSummary {
     url: String(post.url ?? ""),
     custom_excerpt: typeof post.custom_excerpt === "string" ? post.custom_excerpt : null,
     reading_time: Number.isFinite(minutes) ? minutes : null,
-    tags: Array.isArray(post.tags) ? (post.tags as { name?: unknown }[]).map((t) => ({ name: String(t.name ?? "") })) : [],
+    tags,
+    for: targetsOf(tags),
     updated_at: String(post.updated_at ?? ""),
     body_sha256: card === null ? null : ghostBodySha256(card),
   };
