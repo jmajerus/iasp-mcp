@@ -1,6 +1,6 @@
 # Design: a shared editor, a resolved document and a publishing app
 
-**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The publishing app is built and can publish to Ghost (A4). The essays haven't moved into it yet (the rest of A3). The rest is proposed, except where it says "today".
+**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The publishing app is built and can publish to Ghost (A4). It has copies of the existing essays, and Concept Clusters doesn't use it for them yet (the rest of A3). The rest is proposed, except where it says "today".
 
 Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
 
@@ -406,9 +406,9 @@ Tracks A and B don't depend on each other.
 
 1. Write the save rules as test cases. **Done.**
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. **Done.** Use it first in lesson review.
-3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Have Concept Clusters [use it](#concept-clusters-uses-the-app), move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built**, except for Concept Clusters' side, moving the essays and the reminder.
+3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Have Concept Clusters [use it](#concept-clusters-uses-the-app), move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built, and the essays are copied.** Still to do: switch Concept Clusters to it, and the reminder.
 4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app. **Done.**
-5. Build `<iasp-editor>`, and use it in the app.
+5. Build `<iasp-editor>`, and use it in the app. In the app, a person can already [write in Typora](https://github.com/jmajerus/iasp-publisher/blob/main/docs/typora.md) or another editor on their own computer: each save there goes to the app, whose page shows the checks and preview, and a version is saved on the page.
 6. Publish from the `blog` instance: to a second Ghost site in iasp-mcp, by hand elsewhere, or both.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
@@ -436,4 +436,4 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
 2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
 3. **Which address is the main one**, when a piece is published in several places. Settled: the one a person chooses, or else the place where it has been published the longest. The app shows it when a person copies the text for another place, so that they can name it as the original there.
-4. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
+4. **How much editor.** Proposed: a plain text area, for small fixes. People draft in an editor they already have, such as Typora, which the app opens for them. What `<iasp-editor>` adds to that is the menu of IASP blocks, and editing where no such editor is, as in lesson review.
