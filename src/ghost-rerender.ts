@@ -177,10 +177,17 @@ export async function getGhostPost(options: {
   const env = options.env ?? process.env;
   const { api, failure } = ghostAdminApi(ghostConfigFromEnv(env), options.fetchImpl ?? fetch);
   const id = options.postId;
-  const found = await api(`/posts/${encodeURIComponent(id)}/?formats=lexical&include=tags`);
+  const found = await api(`/posts/${encodeURIComponent(id)}/${WHOLE_POST}`);
   if (found.status === 404) return { post_id: id, outcome: "not in Ghost" };
   if (found.status !== 200) throw failure("post lookup", found);
-  const post = found.body?.posts?.[0] as Record<string, unknown> | undefined;
+  return postSummary(found.body?.posts?.[0]);
+}
+
+/** Asks for everything that `postSummary` reads. */
+export const WHOLE_POST = "?formats=lexical&include=tags";
+
+export function postSummary(found: object | undefined): GhostPostSummary {
+  const post = found as Record<string, unknown> | undefined;
   if (!post) throw new ToolError("Ghost answered without the post.");
   const card = markdownCard(post.lexical as string | undefined);
   const minutes = Number(post.reading_time);

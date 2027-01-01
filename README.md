@@ -29,6 +29,7 @@ The profile itself (IASP Core, the review of open questions, how to propose term
 | [Six-server interoperability](docs/interoperability.md) | How `terminology-mcp`, `holdings-mcp`, `corpus-mcp`, `quote-mcp`, `zotero-mcp`, and `iasp-mcp` work together in `demo/interoperability-essay.md` |
 | [Operations](docs/operations.md) | Commands, settings, `iasp-mcp.localdomain`, deploying, and the VS Code status-bar widgets |
 | [Editor endpoints and elements](docs/editor-api.md) | For applications that let people edit IASP: checking, previewing and comparing a source, and `<iasp-changes>` |
+| [Publishing to Ghost](docs/ghost-api.md) | For the application where a person approves a text: publishing it on the Ghost site, and changing it once it is published |
 | [Save rule cases](conformance/README.md) | Test cases for any application that stores IASP documents |
 | [Shared editor, resolved document and publishing app](docs/editor-and-resolved-document.md) | Design, partly built: an output-neutral document between source and outputs, an `<iasp-editor>` any application can embed, the rules for saving, and an app that takes essays and blog posts to Ghost |
 | [PLAN.md](PLAN.md) | The plan of record: audit of `iasp_tooling/`, architecture, data model, and phases |

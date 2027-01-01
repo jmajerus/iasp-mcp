@@ -25,11 +25,11 @@ export const BODY_LIMIT_MS = 30_000;
 const MAX_WORKERS = 4;
 const MAX_WAITING = 40;
 
-interface Answer {
+export interface Answer {
   status: number;
   json: string;
 }
-const refusal = (status: number, error: string): Answer => ({ status, json: JSON.stringify({ error }) });
+export const refusal = (status: number, error: string): Answer => ({ status, json: JSON.stringify({ error }) });
 
 /** Worker threads for one database, started when needed and kept for the next job. */
 export class EditorWorkers {
@@ -96,7 +96,7 @@ export class EditorWorkers {
 }
 
 /** The request's JSON text, or why it can't be taken. */
-async function readBody(req: IncomingMessage, limitMs: number): Promise<{ json: string } | { refused: Answer }> {
+export async function readBody(req: IncomingMessage, limitMs = BODY_LIMIT_MS): Promise<{ json: string } | { refused: Answer }> {
   // Also what keeps a page elsewhere from posting here: a browser asks permission before it sends this type, and gets none.
   if (!/^application\/json\s*(?:;|$)/i.test(req.headers["content-type"] ?? "")) return { refused: refusal(415, "Send application/json.") };
   const chunks: Buffer[] = [];
@@ -123,6 +123,8 @@ async function readBody(req: IncomingMessage, limitMs: number): Promise<{ json: 
   }
 }
 
+/** Of every JSON answer to an application. */
+export const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const NO_SNIFF = { "x-content-type-options": "nosniff" };
 
 /** A handler for the editor's paths. It answers false, and does nothing, for any other. */
@@ -141,7 +143,7 @@ export function editorRoutes(db: DB, workers = new EditorWorkers(db.name), bodyL
     if (!job) return false;
 
     const send = ({ status, json }: Answer, headers: Record<string, string> = {}) =>
-      void res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...NO_SNIFF, ...headers }).end(json);
+      void res.writeHead(status, { ...JSON_HEADERS, ...headers }).end(json);
     if (req.method !== "POST") send(refusal(405, "Use POST."), { allow: "POST" });
     else {
       const body = await readBody(req, bodyLimitMs);

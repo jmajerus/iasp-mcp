@@ -1,6 +1,6 @@
 # Design: a shared editor, a resolved document and a publishing app
 
-**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The rest is proposed, except where it says "today".
+**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The publishing app is built and can publish to Ghost (A4). The essays haven't moved into it yet (the rest of A3). The rest is proposed, except where it says "today".
 
 Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
 
@@ -185,17 +185,19 @@ Every change to a published piece, of any size and from any author, takes one pa
 
 1. **An agent or a person saves a new version**, usually by sending only the changes (rule 7), and sends it for review. The published piece stays up as it is.
 2. **A person sees what changed**, in the source and in the output. Changed numbers, quotations, citations and links are marked, because those are the changes most worth checking.
-3. **The person approves it.** The live output is updated in place, and the version and its snapshot are marked published there. A destination done by hand is updated by a person, and marked then. If they don't approve, nothing changes for readers.
+3. **The person approves and publishes it.** The live output is updated in place, and the version and its snapshot are marked published there. A destination done by hand is updated by a person, and marked then. If they don't approve, nothing changes for readers.
 
 There is no shorter path for small changes. Typos are rare in text that agents write. The likelier corrections are a wrong figure, a citation that doesn't support its claim, or a sentence that says too much, and those need a person's judgment however few words they take.
 
-Approval updates the live output only if what the person saw is still what would happen. As with a save, the application checks the version and records the approval in one atomic step. Approval is refused, with the reason, when:
+The live output is updated only if what the person saw is still what would happen. As with a save, the application checks the version and records the approval in one atomic step. Approving or publishing is refused, with the reason, when:
 
-- the live post was edited in Ghost
-- a newer version has been saved since the one under review
-- the output would also change somewhere the source didn't, for example because the renderer has changed. The post is rendered again first, as its own step
+- the live post was edited in Ghost after the version was sent for review
+- a newer version had been saved when the person approved
+- the version no longer comes out as it did when it was sent, for example because the renderer has changed. It is sent again first
 
-**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. iasp-mcp needs a new operation that updates a published post, and it must accept only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
+The output can also change somewhere the source didn't, when the renderer or a cited record has changed since the post was published. The review says so, and where, so the person decides with that in view. Refusing would leave no way on, since a published post's words can't be rendered again on their own.
+
+**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. iasp-mcp has [an operation of its own](ghost-api.md) for updating a published post, and it accepts only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
 
 ## Essays and blog posts: the publishing app
 
@@ -319,7 +321,7 @@ Ghost is one place among several. A piece can be published in more than one, suc
 With each destination's `published_version`, the app records its address, who published it and when.
 
 - **Versions, credit and review don't depend on a destination.** An instance without any can still take a piece as far as approval.
-- **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later.
+- **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later. Wiki.js 3 is a candidate: its API takes a page's source and HTML, as a draft or published.
 - **An essay's link in Concept Clusters still comes from Ghost**, as below. An essay published only somewhere else would need another way to set it.
 
 ### What Concept Clusters keeps
@@ -339,7 +341,7 @@ The cost is moving the essays Concept Clusters holds now, with their credits and
 
 ### Two Ghost sites
 
-iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and its Ghost tools need to know which site a call is for. Each app instance that publishes to Ghost has its own credential for the publishing operation, and iasp-mcp ties that credential to one site, so an instance can't publish to the other. The site stylesheet has to be deployed to each.
+iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and its Ghost tools need to know which site a call is for. The publishing operation has one key, for that one site. With more sites, each app instance that publishes to Ghost needs its own, and iasp-mcp has to tie that key to one site, so an instance can't publish to the other. The site stylesheet has to be deployed to each.
 
 ## Checked against its clients
 
@@ -381,8 +383,8 @@ Tracks A and B don't depend on each other.
 
 1. Write the save rules as test cases. **Done.**
 2. Build the check, preview and compare endpoints, and `<iasp-changes>`. **Done.** Use it first in lesson review.
-3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today.
-4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app.
+3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built**, except for moving the essays and the reminder.
+4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app. **Done.**
 5. Build `<iasp-editor>`, and use it in the app.
 6. Publish from the `blog` instance: to a second Ghost site in iasp-mcp, by hand elsewhere, or both.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
@@ -402,7 +404,7 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 - **B3 changes every Ghost body.** Ghost Markdown is now the author's text with parts replaced. Written from Pandoc's model, it would differ in line breaks and escapes even when it looks the same. The comparison has to be of the HTML that Ghost's renderer makes, for every stored essay, and every published post's fingerprint will need updating.
 - **Pandoc becomes required** for Ghost and `md`, which can run without it today.
 - **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
-- **One operation can change live posts.** It accepts only a publishing app's server, for that instance's own site, and every use is recorded with the person who approved it.
+- **One operation can change live posts.** It accepts only a publishing app's server, and the app records each use with the person who asked for it.
 - **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
 - **Losing a container could lose the originals.** Published text is also where it was published, but not its IASP source, drafts or history. The copies on Proxmox Backup Server are what protects them.
 
@@ -410,5 +412,5 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 
 1. **Edits made in Ghost.** Proposed: the next send stops and shows the difference, so a person can add it to the source. The alternative is carrying edits back automatically, which is unreliable because the rendered post no longer has the citekeys or IASP markup.
 2. **How long to keep drafts.** Proposed: keep every version until a document is published, then decide from real sizes.
-3. **Which address is the main one**, when a piece is published in several places. Proposed: the person chooses, and the others name it as the original where they can. Search engines and citations need one.
+3. **Which address is the main one**, when a piece is published in several places. Settled: the one a person chooses, or else the place where it has been published the longest. The app shows it when a person copies the text for another place, so that they can name it as the original there.
 4. **How much editor.** Proposed: a plain text area first. Syntax highlighting would mean a dependency or a build step, which provenance-mcp's element avoids.
