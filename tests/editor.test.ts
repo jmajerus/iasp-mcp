@@ -225,6 +225,7 @@ describe.skipIf(!detectToolchain().pandoc.available)("POST /api/editor/preview",
     const titles = async (source: string) => bodyOf((await preview(source)).html).match(/<h1[^>]*>[^<]*/g)!.map((h) => h.replace(/<.*>/, ""));
     expect(await titles("# Tides\n\nText.\n")).toEqual(["Tides"]);
     expect(await titles("---\ntitle: Tides\n---\n\n::: {.article}\n\n# Tides\n\nText.\n\n# More\n\n:::\n")).toEqual(["Tides", "More"]);
+    expect(bodyOf((await preview("# Tides\n\n[Up](#tides)\n")).html)).toMatch(/<div id="tides">\s*<\/div>/); // where links to it lead
     // Another heading, or one further down, is part of the text.
     expect(await titles("---\ntitle: Tides\n---\n\n# Ebb\n\nText.\n")).toEqual(["Tides", "Ebb"]);
     expect(await titles("---\ntitle: Tides\n---\n\nText.\n\n# Tides\n")).toEqual(["Tides", "Tides"]);

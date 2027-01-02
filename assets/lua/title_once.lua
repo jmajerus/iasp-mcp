@@ -11,7 +11,8 @@ end
 local function without(blocks, title)
   for i, block in ipairs(blocks) do
     if block.t == "Header" and block.level == 1 and words(block.content) == title then
-      blocks:remove(i)
+      -- Links to the heading still need its place.
+      if block.identifier == "" then blocks:remove(i) else blocks[i] = pandoc.Div({}, pandoc.Attr(block.identifier)) end
       return blocks
     elseif block.t == "Div" then
       local content = without(block.content, title)
