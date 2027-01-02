@@ -47,6 +47,7 @@ export async function renderFormat(format: KeptFormat, { csl, ...version }: Ghos
       title: title ?? null,
       excerpt: excerpt ?? null,
       tags: setTags ? tags : null,
+      credit: made.ai_disclosure.summary ?? null,
       content: typeof content === "string" ? content : content.toString("base64"),
       encoding: text ? "utf8" : "base64",
       sha256: createHash("sha256").update(content).digest("hex"),

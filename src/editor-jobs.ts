@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_PLACEMENTS } from "./ai-credit.js";
+import { SENT_PLACES } from "./ai-credit.js";
 import { compareSources } from "./compare.js";
 import type { DB } from "./db.js";
 import { iaspEdition } from "./edition.js";
@@ -54,8 +54,8 @@ const PREVIEW = CHECK.extend({
   csl: z.string().max(200).optional(),
   credit: z
     .union([
-      z.strictObject({ line: z.string().min(1).max(2000), placement: z.enum(AI_PLACEMENTS).optional() }),
-      z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(AI_PLACEMENTS).optional() }),
+      z.strictObject({ line: z.string().min(1).max(2000), ...SENT_PLACES }),
+      z.strictObject({ provenance: z.record(z.string(), z.unknown()), ...SENT_PLACES }),
     ])
     .optional(),
   look_up: z.boolean().default(false),

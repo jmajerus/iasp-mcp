@@ -165,7 +165,7 @@ describe("rendering for an application that has its own Ghost site", () => {
     post = null;
     const { status, body } = await render({ version: { markdown: NEW } });
     expect(status).toBe(200);
-    expect(body).toMatchObject({ title: "The Tides", slug: "the-tides", excerpt: "Why the sea rises.", tags: ["Sea", "Moon"], changes_elsewhere: null, warnings: [], iasp: { renderer: null } });
+    expect(body).toMatchObject({ title: "The Tides", slug: "the-tides", excerpt: "Why the sea rises.", tags: ["Sea", "Moon"], credit: null, changes_elsewhere: null, warnings: [], iasp: { renderer: null } });
     expect(body.markdown).toContain("the Moon is why");
     expect(body.rendered_sha256).toBe(ghostBodySha256(body.markdown));
     const site = { GHOST_ADMIN_URL: env.GHOST_ADMIN_URL, GHOST_API_URL: env.GHOST_API_URL, GHOST_ADMIN_API_KEY: env.GHOST_ADMIN_API_KEY, GHOST_PUBLISH_KEY: env.GHOST_PUBLISH_KEY };

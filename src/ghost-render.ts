@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_PLACEMENTS } from "./ai-credit.js";
+import { SENT_PLACES } from "./ai-credit.js";
 import { firstPersonWarning } from "./first-person.js";
 import { ghostBodySha256, ghostPostDetails, type GhostRenderOptions, renderGhostBody } from "./ghost-publish.js";
 import { firstTextDifference, visibleText } from "./ghost-rerender.js";
@@ -20,7 +20,7 @@ export const SENT_SOURCE = z.strictObject({
   stage: z.enum(["final", "draft"]).optional(),
   csl: z.string().optional(),
   bibtex_content: z.string().optional(),
-  credit: z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(AI_PLACEMENTS).optional() }).optional(),
+  credit: z.strictObject({ provenance: z.record(z.string(), z.unknown()), ...SENT_PLACES }).optional(),
 });
 export const asSource = ({ bibtex_content, ...rest }: z.infer<typeof SENT_SOURCE>): GhostSource => ({ ...rest, bibtexContent: bibtex_content });
 
@@ -32,7 +32,7 @@ export const asSource = ({ bibtex_content, ...rest }: z.infer<typeof SENT_SOURCE
 export async function renderGhostPost({ version, live, env = process.env }: { version: GhostSource; live?: { version: GhostSource; markdown: string }; env?: NodeJS.ProcessEnv }) {
   // Before rendering, which takes longer: a source without a title is refused here.
   const { title, slug, excerpt, tags, setTags, warnings } = ghostPostDetails(version.markdown);
-  const { artifact } = await renderGhostBody({ ...version, env });
+  const { artifact, rendered } = await renderGhostBody({ ...version, env });
   const firstPerson = firstPersonWarning(version.markdown, { stage: version.stage, credit: version.credit, title, excerpt });
   return {
     title,
@@ -41,6 +41,8 @@ export async function renderGhostPost({ version, live, env = process.env }: { ve
     /** Null for each that the source doesn't give, so that what the post has can stay. */
     excerpt: excerpt ?? null,
     tags: setTags ? tags : null,
+    /** Who the version's credit names; null without one. */
+    credit: rendered.ai_disclosure.summary ?? null,
     /** The content of the post's one Markdown card. */
     markdown: artifact.content,
     rendered_sha256: ghostBodySha256(artifact.content),

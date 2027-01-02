@@ -396,6 +396,7 @@ An instance keeps the outputs of a version side by side, so that one version can
 | PDF | When someone asks for it, because it is slow and large | Reading, sending and printing |
 
 - **What was approved is what is published.** The saved post goes to Ghost unchanged, and nothing is rendered again at that moment. A change in the renderer or in a cited record can't get in between approval and publishing.
+- **The byline is data, like the title.** A Ghost site or a wiki shows an author its own way, so the text doesn't name one there unless the instance's settings say so. A credit that names an AI is always in the text. A piece whose credit names no person is unsigned, and goes to Ghost under a neutral author that the settings name.
 - **The text to paste is made in the app**, from iasp-mcp's preview, because it depends on what other places' editors accept, which isn't part of IASP. iasp-mcp makes the [Markdown and the PDF](render-api.md).
 - **A saved output never changes.** Each has its version, format, fingerprint, the time and the IASP it was made with. Making it again adds another, and if that is the one to publish, it is reviewed first.
 - **They are derived.** A lost output can be made again from its version, and nobody edits one.

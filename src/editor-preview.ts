@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from "node:path";
-import { type AiPlacement, type CreditLookup, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
+import { type CreditLookup, type CreditSummary, type DocumentCredit, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
 import { bibliographyFileKeys } from "./bibliography.js";
 import { citedKeys, findCitations } from "./citeproc.js";
 import { bundledCslNames, DEFAULT_GHOST_CSL, ghostCsl, resolveCslPath } from "./csl.js";
@@ -36,7 +36,7 @@ export interface PreviewInput extends CheckInput {
   /** A bundled citation style, by name. Without it, the source's own if that was sent, or else the one Ghost posts get. */
   csl?: string;
   /** The credit line as provenance-mcp made it, or with `look_up` who contributed, and where to print it. */
-  credit?: ({ line: string } | { provenance: Record<string, unknown> }) & { placement?: AiPlacement };
+  credit?: ({ line: string } | { provenance: Record<string, unknown> }) & Omit<DocumentCredit, "provenance">;
   /** Asks this suite's services for the quotes, records and credit line that weren't sent, and the web for images. */
   look_up?: boolean;
 }
@@ -45,6 +45,8 @@ export interface PreviewResult extends CheckResult {
   html: string;
   /** What the renderer said that belongs to no line. */
   warnings: string[];
+  /** Who the credit names, wherever it is printed; null when none was sent. */
+  credit: CreditSummary | null;
   /** Which IASP made it, for an application that keeps it. */
   iasp: IaspEdition;
 }
@@ -229,7 +231,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
   const manifest = await buildProvenanceManifest(source, env, lookup);
   const disclosure = await resolveAiDisclosure({
     markdown: source,
-    ...(credit ? { credit: { provenance: {}, ...(credit.placement ? { placement: credit.placement } : {}) } } : {}),
+    ...(credit ? { credit: { provenance: {}, placement: credit.placement, byline: credit.byline } } : {}),
     creditLookup: await creditLookup,
   });
   warnings.push(...disclosure.warnings);
@@ -318,7 +320,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
   const addresses = input.look_up ? [...html.matchAll(IMG_RE)].map(([tag]) => attributeOf(tag, "src")) : [];
   const fetched = await webImages(addresses, Math.min(6000, deadline - Date.now() - 2000));
   const body = withoutPageTags(placeImages(html, files, missing, fetched));
-  return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings, iasp };
+  return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings, credit: disclosure.summary ?? null, iasp };
 }
 
 /** The citation style to use, as its file's content; undefined for Pandoc's own. */

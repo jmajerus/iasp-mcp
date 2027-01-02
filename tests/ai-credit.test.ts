@@ -241,11 +241,21 @@ describe("a credit that names only people", () => {
   const lookup = (contributors: unknown[] | undefined, errors: string[] = [], warnings: { code: string }[] = []): CreditLookup => ({ response: { creditLine: "By Ana", contributors, warnings, errors } });
   const variant = async (creditLookup: CreditLookup, markdown = "# T\n", credit: object | null = { provenance: {} }) => (await resolveAiDisclosure({ markdown, creditLookup, ...(credit && { credit: credit as never }) })).variant;
 
-  it("is no AI disclosure, unless anything about it is in doubt", async () => {
-    expect(await variant(lookup([person]))).toBe("byline");
-    for (const doubtful of [lookup([person, { ...person, kind: "ai" }]), lookup([{ ...person, warnings: ["x"] }]), lookup([{ ...person, valid: false }]), lookup([{ ...person, valid: undefined }]), lookup([person], ["x"]), lookup([person], [], [{ code: "x" }]), lookup([]), lookup(undefined)]) {
-      expect(await variant(doubtful), JSON.stringify(doubtful)).toBe("ai");
-    }
+  it("is no AI disclosure, even when something about a name is in doubt", async () => {
+    for (const people of [lookup([person]), lookup([{ ...person, warnings: ["x"] }]), lookup([{ ...person, valid: false }]), lookup([person], ["x"]), lookup([person], [], [{ code: "x" }])]) expect(await variant(people), JSON.stringify(people)).toBe("byline");
+    // With an AI in it, or when the answer doesn't say who is.
+    for (const other of [lookup([person, { ...person, kind: "generative" }]), lookup([]), lookup(undefined)]) expect(await variant(other), JSON.stringify(other)).toBe("ai");
+  });
+
+  it("has a place of its own, which an AI's credit never takes", async () => {
+    const resolve = (creditLookup: CreditLookup, credit: object) => resolveAiDisclosure({ markdown: "# T\n", creditLookup, credit: { provenance: {}, ...credit } });
+    const withAi = lookup([person, { name: "Claude", kind: "generative" }]);
+    expect(await resolve(lookup([person]), { byline: "none" })).toMatchObject({ placement: "none", position: null, paragraphs: [], summary: { line: "By Ana", names_person: true, credits_ai: false } });
+    expect(await resolve(lookup([person]), { byline: "inline" })).toMatchObject({ position: "end", variant: "byline" });
+    expect(await resolve(withAi, { byline: "none" })).toMatchObject({ position: "top", variant: "ai", summary: { names_person: true, credits_ai: true } });
+    expect((await resolve(lookup([{ name: "Claude", kind: "generative" }]), {})).summary).toMatchObject({ names_person: false, credits_ai: true });
+    expect(await resolve({ unavailable: "x" }, {})).toMatchObject({ position: null, summary: { line: null, names_person: null, credits_ai: null } });
+    expect((await resolveAiDisclosure({ markdown: "# T\n" })).summary).toBeUndefined();
   });
 
   it("is one when the source states something about AI itself", async () => {

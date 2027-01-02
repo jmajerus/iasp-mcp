@@ -604,6 +604,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       source: disclosure.source,
       printed: disclosure.paragraphs,
       warnings: disclosure.warnings,
+      ...(disclosure.summary ? { summary: disclosure.summary } : {}),
       ...(disclosure.credit
         ? {
             credit: {

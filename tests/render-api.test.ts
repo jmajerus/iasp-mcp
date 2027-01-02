@@ -67,12 +67,12 @@ describe("POST /api/render", () => {
 });
 
 describe("a version's Markdown", () => {
-  const made = (markdown: string) => renderFormat("md", { markdown }, ENV);
+  const made = (markdown: string, credit?: object) => renderFormat("md", { markdown, ...(credit && { credit: credit as never }) }, ENV);
 
   it("is plain, and gives the title, summary and tags apart", async () => {
     const { content, ...rest } = await made("---\nsummary: On tides.\ntags: [Sea, Moon]\n---\n\n# Tides\n\nThe sea rises.[^1]\n\n::: {.note .warning}\nMind it.\n:::\n\n[^1]: Twice.\n");
     expect(content).toBe("The sea rises.[^1]\n\n> **⚠ WARNING**\n>\n> Mind it.\n\n[^1]: Twice.\n");
-    expect(rest).toEqual({ format: "md", media_type: "text/markdown", extension: "md", encoding: "utf8", title: "Tides", excerpt: "On tides.", tags: ["Sea", "Moon"], sha256: createHash("sha256").update(content).digest("hex"), warnings: [] });
+    expect(rest).toEqual({ format: "md", media_type: "text/markdown", extension: "md", encoding: "utf8", title: "Tides", excerpt: "On tides.", tags: ["Sea", "Moon"], credit: null, sha256: createHash("sha256").update(content).digest("hex"), warnings: [] });
   });
 
   it("leaves out only the heading that is the title, however the source gives it", async () => {
@@ -80,6 +80,18 @@ describe("a version's Markdown", () => {
     for (const source of ["# Why Tides Turn {#top}\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n", wrapped]) expect(await made(source), source).toMatchObject({ title: "Why Tides Turn", content: "Text.\n" });
     expect(await made(`<!--\na note\n-->\n\n${wrapped}`)).toMatchObject({ title: "Why Tides Turn", content: "<!--\na note\n-->\n\nText.\n" });
     expect(await made("---\ntitle: Article\n---\n\n# Section\n\nText.\n")).toMatchObject({ title: "Article", content: "# Section\n\nText.\n" });
+  });
+
+  it("says who is credited, whether or not the text does", async () => {
+    const service = http.createServer((_, res) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ creditLine: "By Ana", contributors: [{ name: "Ana", kind: "human" }], warnings: [], errors: [] })));
+    servers.push(service.listen(0, "127.0.0.1"));
+    await once(service, "listening");
+    const env = { ...ENV, PROVENANCE_BASE: `http://127.0.0.1:${(service.address() as AddressInfo).port}` };
+    const credit = { line: "By Ana", names_person: true, credits_ai: false };
+    for (const [byline, content] of [["none", "Text.\n"], ["titlepage", "By Ana\n\nText.\n"], ["inline", "Text.\n\nBy Ana\n"]] as const) {
+      expect(await renderFormat("md", { markdown: "# Tides\n\nText.\n", credit: { provenance: { contributors: ["Ana"] }, byline } }, env), byline).toMatchObject({ credit, content });
+    }
+    expect((await made("# Tides\n", { provenance: { contributors: ["Ana"] } })).credit).toEqual({ line: null, names_person: null, credits_ai: null });
   });
 
   it("says when the details can't be read", async () => {

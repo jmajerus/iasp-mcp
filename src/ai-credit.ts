@@ -20,6 +20,7 @@
  * off or unreachable there is no generated line (never an invented one).
  */
 import { LineCounter, parseDocument, isMap, type Document } from "yaml";
+import { z } from "zod";
 import { BYLINE, buildTurnTokens, formatDisclosureLine, type AiDisclosureMetadata } from "./ghost.js";
 import type { ValidationIssue } from "./markdown.js";
 
@@ -176,13 +177,20 @@ export async function fetchCreditLine(
 // Resolving what to print
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * Whether only people are credited, so that the line discloses no AI. Any doubt about a name, or about the whole credit,
- * leaves it a disclosure.
- */
-function onlyPeople({ contributors, warnings, errors }: CreditResponse): boolean {
-  const list = (contributors ?? []) as { kind?: unknown; valid?: unknown; warnings?: unknown[] }[];
-  return !errors.length && !warnings.length && list.length > 0 && list.every((c) => c.kind === "human" && c.valid === true && !c.warnings?.length);
+/** Who the credit names, for an application that shows it in a place of its own, such as a site's author field. */
+export interface CreditSummary {
+  /** The credit line as plain text; null when there is none to be had. */
+  line: string | null;
+  /** Whether a person is named, and whether an AI is. Null when that isn't known: provenance-mcp couldn't be asked, or only a line was sent. */
+  names_person: boolean | null;
+  credits_ai: boolean | null;
+}
+
+const UNKNOWN_CREDIT: CreditSummary = { line: null, names_person: null, credits_ai: null };
+
+function summaryOf({ creditLine, contributors }: CreditResponse): CreditSummary {
+  const kinds = ((contributors ?? []) as { kind?: unknown }[]).map((c) => c.kind);
+  return { line: creditLine, names_person: kinds.length ? kinds.includes("human") : null, credits_ai: kinds.length ? kinds.some((k) => k !== "human") : null };
 }
 
 export interface ResolvedDisclosure {
@@ -198,6 +206,8 @@ export interface ResolvedDisclosure {
   warnings: string[];
   /** provenance-mcp's answer, when it was asked. */
   credit?: CreditResponse;
+  /** Who a caller's credit names, wherever it is printed; absent without one. */
+  summary?: CreditSummary;
 }
 
 export interface ResolveDisclosureInput {
@@ -216,11 +226,19 @@ export interface ResolveDisclosureInput {
   credit?: DocumentCredit;
 }
 
+/** A caller's credit, as an application or an agent sends it. */
+export const SENT_PLACES = {
+  placement: z.enum(AI_PLACEMENTS).optional().describe("Where the credit line goes (default 'titlepage': right after the title)"),
+  byline: z.enum(AI_PLACEMENTS).optional().describe("Where it goes instead when it credits no AI (default: as 'placement'). 'none' leaves it out, for a site that shows its author itself"),
+};
+
 export interface DocumentCredit {
   /** provenance-mcp's provenance object ({ contributors, collaboration?, reviewedBy? }). */
   provenance: unknown;
-  /** Default "titlepage": a byline, right after the title. */
+  /** Default "titlepage": right after the title. */
   placement?: AiPlacement;
+  /** The same for a line that credits no AI. Default: as `placement`. "none" suits a place that shows an author itself. */
+  byline?: AiPlacement;
 }
 
 /** Escape the characters that would make a plain credit line read as Markdown markup. */
@@ -266,20 +284,22 @@ async function creditLineFor(
   return { line: escapeMarkdownInline(credit.creditLine), credit };
 }
 
-/** The disclosure from a caller's credit (ResolveDisclosureInput.credit): its byline and nothing else. */
+/** The disclosure from a caller's credit (ResolveDisclosureInput.credit): its line and nothing else. */
 async function resolveCallerCredit(input: ResolveDisclosureInput, given: DocumentCredit): Promise<ResolvedDisclosure> {
   const warnings: string[] = [];
-  let placement: AiPlacement = given.placement ?? "titlepage";
+  const { line, credit } = await creditLineFor(given.provenance, [], input, warnings);
+  const summary = credit ? summaryOf(credit) : UNKNOWN_CREDIT;
+  const plain = summary.credits_ai === false;
+  const key = plain && given.byline !== undefined ? "byline" : "placement";
+  let placement: AiPlacement = given[key] ?? "titlepage";
   if (!(AI_PLACEMENTS as readonly string[]).includes(placement)) {
-    warnings.push(`credit.placement '${String(placement)}' is not one of ${AI_PLACEMENTS.join(", ")}, so nothing was printed.`);
+    warnings.push(`credit.${key} '${String(placement)}' is not one of ${AI_PLACEMENTS.join(", ")}, so nothing was printed.`);
     placement = "none";
   }
   const position = placementPosition(placement);
-  const base = { placement, position: null, source: "none" as const, paragraphs: [], variant: "ai", warnings };
-  if (!position) return base;
-  const { line, credit } = await creditLineFor(given.provenance, [], input, warnings);
-  if (!line) return { ...base, ...(credit ? { credit } : {}) };
-  return { placement, position, source: "credit", paragraphs: [line], variant: credit && onlyPeople(credit) ? BYLINE : "ai", warnings, ...(credit ? { credit } : {}) };
+  const rest = { placement, warnings, summary, ...(credit ? { credit } : {}) };
+  if (!position || !line) return { ...rest, position: null, source: "none", paragraphs: [], variant: "ai" };
+  return { ...rest, position, source: "credit", paragraphs: [line], variant: plain ? BYLINE : "ai" };
 }
 
 export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promise<ResolvedDisclosure> {
@@ -360,7 +380,7 @@ export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promis
     (p): p is string => Boolean(p),
   );
   if (!paragraphs.length) return nothing(source, credit);
-  const plain = source === "credit" && !technicalNote && credit && onlyPeople(credit);
+  const plain = source === "credit" && !technicalNote && credit && summaryOf(credit).credits_ai === false;
   return { placement, position, source, paragraphs, variant: plain ? BYLINE : variant, warnings, ...(credit ? { credit } : {}) };
 }
 
