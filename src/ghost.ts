@@ -656,16 +656,26 @@ export function injectAiDisclosures(
   return injectDisclosureBlock(body, { paragraphs, variant: metadata.disclosure_variant ?? "ai", position: "end" }, mode);
 }
 
-/** The text of the first `# Heading` before any other content (blank lines and HTML comments may precede it). */
-export function leadingTitleH1(markdown: string): string | undefined {
-  const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "");
-  for (const line of body.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || /^<!--.*-->$/.test(t)) continue;
-    const m = /^#[ \t]+(.+?)[ \t#]*$/.exec(t);
-    return m ? m[1].trim() : undefined;
+/** Where the level-1 heading is that the lines start with, or -1. Blank lines, HTML comments and the start of a wrapper such as `::: {.article}` may precede it. */
+function leadingH1At(lines: string[]): number {
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t.startsWith("<!--")) {
+      while (i < lines.length && !lines[i].includes("-->")) i++;
+      if (lines[i]?.trim().endsWith("-->")) continue;
+      return -1;
+    }
+    if (!t || /^:{3,}[ \t]*[^:\s]/.test(t)) continue;
+    return /^#[ \t]+\S/.test(t) ? i : -1;
   }
-  return undefined;
+  return -1;
+}
+
+/** The text of the level-1 heading that a source starts with, without its attributes. */
+export function leadingTitleH1(markdown: string): string | undefined {
+  const lines = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "").split(/\r?\n/);
+  const heading = lines[leadingH1At(lines)]?.trim();
+  return heading && /^#[ \t]+(.+?)[ \t#]*$/.exec(heading.replace(HEADING_ATTRS_RE, "$1 $2"))?.[1].trim();
 }
 
 /** A resolved AI disclosure block (see ai-credit.ts): its paragraphs, box variant, and where it goes. */
@@ -687,12 +697,7 @@ export function injectDisclosureBlock(body: string, block: DisclosureBlock, mode
   const bodyLines = body.split(/\r?\n/);
   let insertAt = block.position === "top" ? 0 : bodyLines.length;
   if (block.position === "top") {
-    for (let i = 0; i < bodyLines.length; i++) {
-      const t = bodyLines[i].trim();
-      if (!t || /^<!--.*-->$/.test(t)) continue;
-      if (/^#[ \t]+\S/.test(t)) insertAt = i + 1;
-      break;
-    }
+    insertAt = leadingH1At(bodyLines) + 1;
   } else {
     for (let i = 0; i < bodyLines.length; i++) {
       if (WORKS_CITED_HEADING_RE.test(bodyLines[i])) {
@@ -733,18 +738,11 @@ export interface GhostRenderOptions {
   onWarning?: (message: string) => void;
 }
 
-/** Remove a level-1 ATX heading when it is the first content line (blank lines and HTML comments may precede it). */
+/** Remove the level-1 heading that a text starts with. */
 export function stripLeadingTitleH1(body: string): string {
   const lines = body.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (!t || /^<!--.*-->$/.test(t)) continue;
-    if (/^#[ \t]+\S/.test(t)) {
-      const drop = i + 1 < lines.length && !lines[i + 1].trim() ? 2 : 1;
-      lines.splice(i, drop);
-    }
-    break;
-  }
+  const at = leadingH1At(lines);
+  if (at >= 0) lines.splice(at, lines[at + 1]?.trim() === "" ? 2 : 1);
   return lines.join("\n");
 }
 

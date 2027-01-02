@@ -75,6 +75,17 @@ describe("a version's Markdown", () => {
     expect(rest).toEqual({ format: "md", media_type: "text/markdown", extension: "md", encoding: "utf8", title: "Tides", excerpt: "On tides.", tags: ["Sea", "Moon"], sha256: createHash("sha256").update(content).digest("hex"), warnings: [] });
   });
 
+  it("leaves out only the heading that is the title, however the source gives it", async () => {
+    const wrapped = "::: {.article}\n# Why Tides Turn\n\nText.\n:::\n";
+    for (const source of ["# Why Tides Turn {#top}\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n", wrapped]) expect(await made(source), source).toMatchObject({ title: "Why Tides Turn", content: "Text.\n" });
+    expect(await made(`<!--\na note\n-->\n\n${wrapped}`)).toMatchObject({ title: "Why Tides Turn", content: "<!--\na note\n-->\n\nText.\n" });
+    expect(await made("---\ntitle: Article\n---\n\n# Section\n\nText.\n")).toMatchObject({ title: "Article", content: "# Section\n\nText.\n" });
+  });
+
+  it("says when the details can't be read", async () => {
+    expect((await made("---\ntitle: [x\n---\n\n# Tides\n\nText.\n")).warnings.join()).toContain("The front matter is not valid YAML");
+  });
+
   it("needs no title, and says what is missing", async () => {
     expect(await made("Text.\n\n# Part\n")).toMatchObject({ title: null, excerpt: null, tags: null, content: "Text.\n\n# Part\n" });
     expect((await made("So [@nobody2020].\n")).warnings.join()).toContain("@nobody2020");
