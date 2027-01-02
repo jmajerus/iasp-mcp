@@ -1,6 +1,9 @@
 import { once } from "node:events";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ghostRoutes } from "../src/ghost-api.js";
 import { ghostBodySha256, lexicalMarkdownDocument, renderGhostBody } from "../src/ghost-publish.js";
@@ -175,6 +178,19 @@ describe("rendering for an application that has its own Ghost site", () => {
       expect([res.status, (await res.json()).markdown]).toEqual([200, body.markdown]);
     } finally {
       Object.assign(env, site);
+    }
+  });
+
+  it("leaves no copy behind, where the whole network could read it", async () => {
+    const before = process.env.IASP_RENDER_DIR;
+    const folder = (process.env.IASP_RENDER_DIR = mkdtempSync(join(tmpdir(), "renders-")));
+    try {
+      expect((await render({ version: { markdown: NEW } })).status).toBe(200);
+      expect(readdirSync(folder)).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.IASP_RENDER_DIR;
+      else process.env.IASP_RENDER_DIR = before;
+      rmSync(folder, { recursive: true });
     }
   });
 
