@@ -238,12 +238,12 @@ describe("POST /api/credit client", () => {
 
 describe("a credit that names only people", () => {
   const person = { name: "Ana", kind: "human", valid: true, warnings: [] };
-  const lookup = (contributors: unknown[] | undefined, errors: string[] = []): CreditLookup => ({ response: { creditLine: "By Ana", contributors, warnings: [], errors } });
+  const lookup = (contributors: unknown[] | undefined, errors: string[] = [], warnings: { code: string }[] = []): CreditLookup => ({ response: { creditLine: "By Ana", contributors, warnings, errors } });
   const variant = async (creditLookup: CreditLookup, markdown = "# T\n", credit: object | null = { provenance: {} }) => (await resolveAiDisclosure({ markdown, creditLookup, ...(credit && { credit: credit as never }) })).variant;
 
   it("is no AI disclosure, unless anything about it is in doubt", async () => {
     expect(await variant(lookup([person]))).toBe("byline");
-    for (const doubtful of [lookup([person, { ...person, kind: "ai" }]), lookup([{ ...person, warnings: ["x"] }]), lookup([{ ...person, valid: false }]), lookup([person], ["x"]), lookup([]), lookup(undefined)]) {
+    for (const doubtful of [lookup([person, { ...person, kind: "ai" }]), lookup([{ ...person, warnings: ["x"] }]), lookup([{ ...person, valid: false }]), lookup([{ ...person, valid: undefined }]), lookup([person], ["x"]), lookup([person], [], [{ code: "x" }]), lookup([]), lookup(undefined)]) {
       expect(await variant(doubtful), JSON.stringify(doubtful)).toBe("ai");
     }
   });

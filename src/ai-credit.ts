@@ -180,9 +180,9 @@ export async function fetchCreditLine(
  * Whether only people are credited, so that the line discloses no AI. Any doubt about a name, or about the whole credit,
  * leaves it a disclosure.
  */
-function onlyPeople({ contributors, errors }: CreditResponse): boolean {
+function onlyPeople({ contributors, warnings, errors }: CreditResponse): boolean {
   const list = (contributors ?? []) as { kind?: unknown; valid?: unknown; warnings?: unknown[] }[];
-  return errors.length === 0 && list.length > 0 && list.every((c) => c.kind === "human" && c.valid !== false && !c.warnings?.length);
+  return !errors.length && !warnings.length && list.length > 0 && list.every((c) => c.kind === "human" && c.valid === true && !c.warnings?.length);
 }
 
 export interface ResolvedDisclosure {
