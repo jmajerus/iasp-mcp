@@ -6,6 +6,7 @@ import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
 import { ghostCsl } from "./csl.js";
 import { PROJECT_ROOT } from "./db.js";
 import { firstPersonWarning } from "./first-person.js";
+import { leadingTitleH1 } from "./ghost.js";
 import { ToolError } from "./queries.js";
 import { GHOST_STYLESHEET_PATH, ghostStylesheetSnippet } from "./ghost-stylesheet.js";
 import { type RenderDocumentOptions, renderDocument } from "./render.js";
@@ -113,18 +114,6 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** The text of the first `# Heading` before any other content (blank lines and HTML comments may precede it). */
-export function leadingTitleH1(markdown: string): string | undefined {
-  const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "");
-  for (const line of body.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || /^<!--.*-->$/.test(t)) continue;
-    const m = /^#[ \t]+(.+?)[ \t#]*$/.exec(t);
-    return m ? m[1].trim() : undefined;
-  }
-  return undefined;
-}
-
 function stringList(value: unknown): string[] {
   if (typeof value === "string") return value.split(",").map((s) => s.trim()).filter(Boolean);
   if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string").map((s) => s.trim()).filter(Boolean);
@@ -136,8 +125,23 @@ function firstString(...values: unknown[]): string | undefined {
   return undefined;
 }
 
+/** Title, summary and tags as a source gives them: explicit options, then front matter, then the leading H1. */
+export function sourceDetails(markdown: string, options: { title?: string; excerpt?: string; tags?: string[] } = {}) {
+  const { data, error } = readFrontMatter(markdown);
+  // Explicit tags (even an empty list, which clears them) win over front matter.
+  const tags = [...new Set(options.tags !== undefined ? options.tags.map((t) => t.trim()).filter(Boolean) : stringList(data.tags))];
+  return {
+    title: firstString(options.title, data.title, leadingTitleH1(markdown)),
+    excerpt: firstString(options.excerpt, data.summary, data.description, data.excerpt),
+    tags,
+    // Whether the caller gave them or the front matter has some; otherwise a post's own are left alone.
+    setTags: options.tags !== undefined || tags.length > 0,
+    warnings: error ? [error] : [],
+  };
+}
+
 /**
- * Title, excerpt, and tags for the post: explicit options, then front matter, then the leading H1.
+ * The same for a Ghost post, which has to have a title.
  * `slug` is the title's slug as this module makes it, used only to find an existing draft by its
  * title (empty when the title has no Latin letters or digits). Ghost makes the post's real slug.
  */
@@ -145,22 +149,16 @@ export function ghostPostDetails(
   markdown: string,
   options: { title?: string; excerpt?: string; tags?: string[] } = {},
 ): { title: string; slug: string; excerpt?: string; tags: string[]; setTags: boolean; warnings: string[] } {
-  const { data, error } = readFrontMatter(markdown);
-  const warnings: string[] = error ? [error] : [];
-  const title = firstString(options.title, data.title, leadingTitleH1(markdown));
+  const { title, excerpt: given, tags, setTags, warnings } = sourceDetails(markdown, options);
   if (!title) {
     throw new ToolError("The article has no title: add front-matter `title`, a leading `# Title` heading, or pass title.");
   }
   const slug = slugify(title);
-  let excerpt = firstString(options.excerpt, data.summary, data.description, data.excerpt);
+  let excerpt = given;
   if (excerpt && excerpt.length > GHOST_EXCERPT_MAX) {
     warnings.push(`The excerpt is ${excerpt.length} characters; Ghost allows ${GHOST_EXCERPT_MAX}, so it was cut.`);
     excerpt = `${excerpt.slice(0, GHOST_EXCERPT_MAX - 1).trimEnd()}…`;
   }
-  // Explicit tags (even an empty list, which clears them) win over front matter.
-  const tags = [...new Set(options.tags !== undefined ? options.tags.map((t) => t.trim()).filter(Boolean) : stringList(data.tags))];
-  // Send tags when the caller gave them or the front matter has some; otherwise leave Ghost's alone.
-  const setTags = options.tags !== undefined || tags.length > 0;
   return { title, slug, ...(excerpt ? { excerpt } : {}), tags, setTags, warnings };
 }
 

@@ -26,7 +26,7 @@ Nothing is kept between requests. Unless a preview asks for [lookups](#lookups),
 | `bibliography` | preview | CSL JSON records |
 | `bibtex_content` | preview | More records, as BibTeX |
 | `csl` | preview | A bundled citation style by name, such as `chicago-author-date`. Without it, the source's own is used if that file was sent, or else the style that Ghost posts get. An unknown name is a warning |
-| `credit` | preview | `{"line": "…", "placement": "titlepage"}`: the credit line as provenance-mcp made it. With `look_up`, `{"provenance": {…}}` has the line made. Without `credit`, the source's own `ai-disclosure` statement is used |
+| `credit` | preview | `{"line": "…", "placement": "titlepage"}`: the credit line as provenance-mcp made it. With `look_up`, `{"provenance": {…}}` has the line made. `byline` is the place of one that [credits no AI](tools.md#ai-disclosure). Without `credit`, the source's own `ai-disclosure` statement is used |
 | `look_up` | preview | `true` to have iasp-mcp look up what wasn't sent. See [Lookups](#lookups) |
 
 **Before supplying a file from `missing_files`, check that the author may read it.** The names come from the source. Paths that are absolute, hidden or outside the project are never listed, and are refused in `files`.
@@ -52,7 +52,7 @@ With `"look_up": true`, a preview asks this suite's own services, as `render_doc
 
 **check:** `issues`, `missing_files` and `missing_quotes`. Issues are those of [`validate_markdown`](tools.md#validate_markdown), each with `severity`, `code`, `line`, `message` and often a `suggestion`. They cover the source itself: an included file is followed for the files it names, but its own text isn't checked. A quote that wasn't sent is reported as unchecked, never as correct.
 
-**preview:** the same, with `html` and `warnings` (what the renderer said that belongs to no line). It adds two issues of its own: `citation-unresolved`, for a citekey with no record, and `nested-include`, for an include inside an included file. HTML, PDF and EPUB leave the second kind out, though Ghost shows it.
+**preview:** the same, with `html`, `warnings` (what the renderer said that belongs to no line), `credit` (who the credit sent names, [as for a render](render-api.md)) and `iasp` (which vocabulary and renderer made it, for an application that keeps it). It adds two issues of its own: `citation-unresolved`, for a citekey with no record, and `nested-include`, for an include inside an included file. HTML, PDF and EPUB leave the second kind out, though Ghost shows it.
 
 `html` is a whole page. Show it in a sandboxed frame:
 

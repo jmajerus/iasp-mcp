@@ -656,31 +656,58 @@ export function injectAiDisclosures(
   return injectDisclosureBlock(body, { paragraphs, variant: metadata.disclosure_variant ?? "ai", position: "end" }, mode);
 }
 
+/** Where the level-1 heading is that the lines start with, or -1. Blank lines, HTML comments and the start of a wrapper such as `::: {.article}` may precede it. */
+function leadingH1At(lines: string[]): number {
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t.startsWith("<!--")) {
+      while (i < lines.length && !lines[i].includes("-->")) i++;
+      if (lines[i]?.trim().endsWith("-->")) continue;
+      return -1;
+    }
+    if (!t || /^:{3,}[ \t]*[^:\s]/.test(t)) continue;
+    return /^#[ \t]+\S/.test(t) ? i : -1;
+  }
+  return -1;
+}
+
+/** The text of the level-1 heading that a source starts with, without its attributes. */
+export function leadingTitleH1(markdown: string): string | undefined {
+  const lines = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "").split(/\r?\n/);
+  const heading = lines[leadingH1At(lines)]?.trim();
+  return heading && /^#[ \t]+(.+?)[ \t#]*$/.exec(heading.replace(HEADING_ATTRS_RE, "$1 $2"))?.[1].trim();
+}
+
+/** In place of a box variant: a credit that names only people is a plain line, as it discloses no AI. assets/lua/ai_disclosure.lua knows it too. */
+export const BYLINE = "byline";
+
 /** A resolved AI disclosure block (see ai-credit.ts): its paragraphs, box variant, and where it goes. */
 export interface DisclosureBlock {
   paragraphs: string[];
+  /** A note variant, or BYLINE. */
   variant: string;
   /** "top": after the leading `# Title` (or at the top); "end": before Works Cited / References / Bibliography, or at the end. */
   position: "top" | "end" | null;
 }
 
+/** The block as it stands in the text. */
+export function disclosureText({ paragraphs, variant }: Pick<DisclosureBlock, "paragraphs" | "variant">, mode: "ghost" | "md"): string {
+  const key = variant.trim().toLowerCase() || "ai";
+  const text = paragraphs.join("\n\n");
+  if (key === BYLINE) return `\n${text}\n`;
+  const style = NOTE_VARIANT_SPECS[key]?.ghost ?? NOTE_VARIANT_SPECS.ai.ghost;
+  return mode === "md" ? wrapMarkdownBlock(text, style) : wrapGhostBlock(text, style, false, ["note", key]);
+}
+
 export function injectDisclosureBlock(body: string, block: DisclosureBlock, mode: "ghost" | "md" = "ghost"): string {
   if (!block.position || !block.paragraphs.length) return body;
 
-  const variantKey = block.variant.trim().toLowerCase() || "ai";
-  const style = NOTE_VARIANT_SPECS[variantKey]?.ghost ?? NOTE_VARIANT_SPECS.ai.ghost;
-  const text = block.paragraphs.join("\n\n");
-  const wrapped = mode === "md" ? wrapMarkdownBlock(text, style) : wrapGhostBlock(text, style, false, ["note", variantKey]);
+  const wrapped = disclosureText(block, mode);
 
   const bodyLines = body.split(/\r?\n/);
   let insertAt = block.position === "top" ? 0 : bodyLines.length;
   if (block.position === "top") {
-    for (let i = 0; i < bodyLines.length; i++) {
-      const t = bodyLines[i].trim();
-      if (!t || /^<!--.*-->$/.test(t)) continue;
-      if (/^#[ \t]+\S/.test(t)) insertAt = i + 1;
-      break;
-    }
+    insertAt = leadingH1At(bodyLines) + 1;
   } else {
     for (let i = 0; i < bodyLines.length; i++) {
       if (WORKS_CITED_HEADING_RE.test(bodyLines[i])) {
@@ -721,18 +748,11 @@ export interface GhostRenderOptions {
   onWarning?: (message: string) => void;
 }
 
-/** Remove a level-1 ATX heading when it is the first content line (blank lines and HTML comments may precede it). */
+/** Remove the level-1 heading that a text starts with. */
 export function stripLeadingTitleH1(body: string): string {
   const lines = body.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (!t || /^<!--.*-->$/.test(t)) continue;
-    if (/^#[ \t]+\S/.test(t)) {
-      const drop = i + 1 < lines.length && !lines[i + 1].trim() ? 2 : 1;
-      lines.splice(i, drop);
-    }
-    break;
-  }
+  const at = leadingH1At(lines);
+  if (at >= 0) lines.splice(at, lines[at + 1]?.trim() === "" ? 2 : 1);
   return lines.join("\n");
 }
 

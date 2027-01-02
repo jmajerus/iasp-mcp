@@ -321,7 +321,7 @@ Ghost is one place among several. A piece can be published in more than one, suc
 With each destination's `published_version`, the app records its address, who published it and when.
 
 - **Versions, credit and review don't depend on a destination.** An instance without any can still take a piece as far as approval.
-- **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later. Wiki.js 3 is a candidate: its API takes a page's source and HTML, as a draft or published.
+- **Substack is by hand** because its [official API](https://substack.com/api-tos), as far as we could find, has nothing for publishing posts. Unofficial libraries use its private one, which can change without notice. A place with a supported way to publish can get a kind of its own later. Wiki.js 3 is a candidate: its API takes a page's source and HTML, as a draft or published. Until then, a person can paste a piece's [Markdown](#saved-outputs) there.
 - **An essay's link in Concept Clusters still comes from Ghost**, as below. An essay published only somewhere else would need another way to set it.
 
 ### Concept Clusters uses the app
@@ -386,22 +386,25 @@ The cost is two ways of reaching Ghost until step 3.
 
 ### Saved outputs
 
-An instance keeps the outputs of a version side by side, so that one version can have a Ghost post, a text for Substack and a PDF at the same time:
+An instance keeps the outputs of a version side by side, so that one version can have a Ghost post, a text for Substack, Markdown and a PDF at the same time:
 
 | Output | Made | Used for |
 |---|---|---|
 | Ghost post | When the version is sent for review | The draft, and then what is published |
-| Text to paste | When the version is approved | Substack, and any other place by hand. Today the browser makes it each time the page opens |
+| Text to paste | When the version is approved | Substack, and any other place by hand |
+| Markdown | When someone asks for it | A wiki, and any other place that takes Markdown |
 | PDF | When someone asks for it, because it is slow and large | Reading, sending and printing |
 
 - **What was approved is what is published.** The saved post goes to Ghost unchanged, and nothing is rendered again at that moment. A change in the renderer or in a cited record can't get in between approval and publishing.
+- **The byline is data, like the title.** A Ghost site or a wiki shows an author its own way, so the text doesn't name one there unless the instance's settings say so. A credit that names an AI is always in the text. A piece whose credit names no person is unsigned, and goes to Ghost under a neutral author that the settings name.
+- **The text to paste is made in the app**, from iasp-mcp's preview, because it depends on what other places' editors accept, which isn't part of IASP. iasp-mcp makes the [Markdown and the PDF](render-api.md).
 - **A saved output never changes.** Each has its version, format, fingerprint, the time and the IASP it was made with. Making it again adds another, and if that is the one to publish, it is reviewed first.
 - **They are derived.** A lost output can be made again from its version, and nobody edits one.
 - **One that fails holds up only itself.** A PDF that can't be made doesn't stop a Ghost draft.
 
-Each is a row in one table, by piece, version and format. A new format then needs no change to the database, which a column for each would.
+Each is a row in one table, and its format is only a value in that row. A new format then needs no change to the database, which a column for each would.
 
-The piece's page shows them as a table, with a row for each version and a column for each format. With the [resolved document](#the-resolved-document), all of a version's outputs are made from the same resolved text, which is saved with them.
+A page of the piece shows them as a table, with a row for each version. It has columns only for the formats that the piece has, so that another format costs no room until someone asks for it. With the [resolved document](#the-resolved-document), all of a version's outputs are made from the same resolved text, which is saved with them.
 
 ## Checked against its clients
 
@@ -449,7 +452,7 @@ Tracks A and B don't depend on each other.
 6. Publish from the instances, and not from iasp-mcp:
    1. Render a Ghost post without contacting a site. **Done**, in iasp-mcp.
    2. Publish the blog to its own Ghost site, and [save what is sent](#saved-outputs).
-   3. Save the text to paste and the PDF too, and show a version's outputs side by side.
+   3. Save the text to paste, Markdown and the PDF too, and show a version's outputs side by side.
    4. Publish essays to their own Ghost site in the same way, once Concept Clusters uses the app.
    5. Take the Ghost connection out of iasp-mcp.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.

@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { SENT_PLACES } from "./ai-credit.js";
 import { iaspEdition } from "./edition.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -304,7 +305,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         credit: z
           .object({
             provenance: z.record(z.string(), z.unknown()).describe("provenance-mcp's provenance object: { contributors, collaboration?, reviewedBy? }"),
-            placement: z.enum(["copyright", "titlepage", "inline", "none"]).optional().describe("Where the credit line goes (default 'titlepage': right after the title)"),
+            ...SENT_PLACES,
           })
           .optional()
           .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. Pass the same credit on every render of a post, or its body (and fingerprint) changes."),
@@ -357,7 +358,7 @@ export function createServer(db: DB, options: CreateServerOptions = {}): McpServ
         credit: z
           .object({
             provenance: z.record(z.string(), z.unknown()).describe("provenance-mcp's provenance object: { contributors, collaboration?, reviewedBy? }"),
-            placement: z.enum(["copyright", "titlepage", "inline", "none"]).optional().describe("Where the credit line goes (default 'titlepage': right after the title)"),
+            ...SENT_PLACES,
           })
           .optional()
           .describe("Who contributed, from whoever keeps the source (Concept Clusters' stamped record). Given, it is the whole AI disclosure: the source's own front-matter provenance and ai-disclosure are not read. The credit the post was saved with, unless it changed."),

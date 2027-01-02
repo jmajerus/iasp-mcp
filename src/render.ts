@@ -9,7 +9,7 @@ import { resolveCslPath } from "./csl.js";
 import { embedResources } from "./embed-resources.js";
 import { resolveIncludePath } from "./include-path.js";
 import { type DocumentCredit, resolveAiDisclosure } from "./ai-credit.js";
-import { type AiDisclosureMetadata, extractFrontmatter, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
+import { type AiDisclosureMetadata, extractFrontmatter, leadingTitleH1, renderCleanMarkdown, renderGhostMarkdown } from "./ghost.js";
 import {
   buildProvenanceManifest,
   fetchQuotes,
@@ -24,7 +24,7 @@ export const DEMO_ARTICLE_PATH = resolve(PROJECT_ROOT, "demo/essay-on-attentive-
 export const ASSETS_DIR = resolve(PROJECT_ROOT, "assets");
 export const LUA_SEMANTICS_FILTER = resolve(ASSETS_DIR, "lua/iasp-semantics.lua");
 export const LUA_TITLE_FILTER = resolve(ASSETS_DIR, "lua/title_from_first_heading.lua");
-/** HTML only, whose page shows the title above the text. */
+/** HTML and PDF, which show the title above the text. */
 export const LUA_TITLE_ONCE_FILTER = resolve(ASSETS_DIR, "lua/title_once.lua");
 export const LUA_RUNNING_HEADERS_FILTER = resolve(ASSETS_DIR, "lua/running_headers.lua");
 export const LUA_AI_DISCLOSURE_FILTER = resolve(ASSETS_DIR, "lua/ai_disclosure.lua");
@@ -257,7 +257,8 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
-  const docTitle = options.title ?? frontmatter.title ?? baseStem;
+  const givenTitle = options.title ?? frontmatter.title;
+  const docTitle = givenTitle ?? leadingTitleH1(rawMarkdown) ?? baseStem;
   const docLang = frontmatter.lang ?? "en";
 
   const env = options.env ?? process.env;
@@ -458,15 +459,16 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         `--lua-filter=${LUA_AI_DISCLOSURE_FILTER}`,
         `--lua-filter=${LUA_SEMANTICS_FILTER}`,
         `--lua-filter=${LUA_TITLE_FILTER}`,
-        ...(format === "html" ? [`--lua-filter=${LUA_TITLE_ONCE_FILTER}`] : []),
+        ...(format === "html" || format === "pdf" || format === "pdf-print" ? [`--lua-filter=${LUA_TITLE_ONCE_FILTER}`] : []),
         `--lua-filter=${LUA_RUNNING_HEADERS_FILTER}`,
         `--lua-filter=${LUA_RESOURCES_FILTER}`,
         "-M",
         `build-stage=${stage}`,
         "-M",
         `lang=${docLang}`,
+        // Without a title, the title filter takes it from the heading that the document starts with, if there is one.
         "-M",
-        `title=${docTitle}`,
+        givenTitle === undefined ? `title-fallback=${baseStem}` : `title=${givenTitle}`,
       ];
       const termBase = terminologyPublicBase(env);
       if (termBase) args.push("-M", `iasp-term-base=${termBase}`);
@@ -602,6 +604,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       source: disclosure.source,
       printed: disclosure.paragraphs,
       warnings: disclosure.warnings,
+      ...(disclosure.summary ? { summary: disclosure.summary } : {}),
       ...(disclosure.credit
         ? {
             credit: {

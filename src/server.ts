@@ -15,6 +15,7 @@ import { AccessError, authorizeRequest, requestAccessConfig, type RequestAccessC
 import { VERSION, createServer, renderUrlsFromEnv } from "./mcp.js";
 import { agentName, publisherSites } from "./pieces.js";
 import { renderBaseDir, renderDocument } from "./render.js";
+import { renderRoutes } from "./render-api.js";
 import type { TermSyncStatus } from "./terminology.js";
 
 export interface ServeOptions {
@@ -188,6 +189,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
   const access = options.access ?? requestAccessConfig(process.env, ["iasp-mcp", "iasp-mcp.localdomain"]);
   const editor = editorRoutes(db);
   const ghost = ghostRoutes(db);
+  const render = renderRoutes(db);
   for (const problem of publisherSites().problems) console.error(problem);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -229,6 +231,7 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
 
       if (await editor.handle(req, res, url.pathname)) return;
       if (await ghost(req, res, url.pathname, via)) return;
+      if (await render.handle(req, res, url.pathname, via)) return;
 
       if (url.pathname !== "/mcp" && !rootMcp) {
         res.writeHead(404).end();
@@ -267,7 +270,10 @@ export function serveHttp(db: DB, options: ServeOptions): Promise<http.Server> {
     }
   });
 
-  server.on("close", () => void editor.close());
+  server.on("close", () => {
+    void editor.close();
+    void render.close();
+  });
   return new Promise((resolveServer) =>
     server.listen(options.port, options.host, () => {
       const a = server.address();

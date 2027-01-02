@@ -1,14 +1,20 @@
 import { z } from "zod";
-import { AI_PLACEMENTS } from "./ai-credit.js";
+import { SENT_PLACES } from "./ai-credit.js";
 import { compareSources } from "./compare.js";
 import type { DB } from "./db.js";
+import { iaspEdition } from "./edition.js";
 import { checkSource, EditorRequestError } from "./editor-check.js";
 import { PreviewError, previewSource } from "./editor-preview.js";
+import { KEPT_FORMATS, type KeptFormat, renderFormat } from "./format-render.js";
+import { asSource, SENT_SOURCE } from "./ghost-render.js";
+import { ToolError } from "./queries.js";
 import { SentFiles } from "./sent-files.js";
 
 /** What the editor's endpoints do, apart from HTTP. editor-worker.ts runs these; editor-api.ts passes it the requests. */
 export const EDITOR_JOBS = ["check", "preview", "compare"] as const;
 export type EditorJob = (typeof EDITOR_JOBS)[number];
+/** render-api.ts has its own address and workers for the last one. */
+export type WorkerJob = EditorJob | "render";
 
 export interface JobAnswer {
   status: number;
@@ -48,13 +54,14 @@ const PREVIEW = CHECK.extend({
   csl: z.string().max(200).optional(),
   credit: z
     .union([
-      z.strictObject({ line: z.string().min(1).max(2000), placement: z.enum(AI_PLACEMENTS).optional() }),
-      z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(AI_PLACEMENTS).optional() }),
+      z.strictObject({ line: z.string().min(1).max(2000), ...SENT_PLACES }),
+      z.strictObject({ provenance: z.record(z.string(), z.unknown()), ...SENT_PLACES }),
     ])
     .optional(),
   look_up: z.boolean().default(false),
 }).refine((p) => p.look_up || !p.credit || "line" in p.credit, "credit: send its 'line', or 'look_up' to have it made from 'provenance'");
 const COMPARE = z.strictObject({ before: source, after: source, stage, files });
+const RENDER = z.strictObject({ format: z.enum(Object.keys(KEPT_FORMATS) as [KeptFormat, ...KeptFormat[]]), version: SENT_SOURCE });
 
 class BadRequest extends Error {}
 
@@ -74,7 +81,7 @@ function sentFiles(record: z.infer<typeof files>): SentFiles {
   }
 }
 
-const JOBS: Record<EditorJob, (db: DB, body: unknown, deadline: number) => unknown> = {
+const JOBS: Record<WorkerJob, (db: DB, body: unknown, deadline: number) => unknown> = {
   check: async (db, body) => {
     const input = parsed(CHECK, body);
     const { scan: _scan, lookup: _lookup, ...result } = await checkSource(db, { ...input, files: sentFiles(input.files) });
@@ -88,10 +95,15 @@ const JOBS: Record<EditorJob, (db: DB, body: unknown, deadline: number) => unkno
     const input = parsed(COMPARE, body);
     return compareSources(input.before, input.after, sentFiles(input.files), input.stage);
   },
+  render: async (db, body) => {
+    const { format, version } = parsed(RENDER, body);
+    const iasp = iaspEdition(db);
+    return { ...(await renderFormat(format, asSource(version))), iasp };
+  },
 };
 
 /** Runs a job on a request's JSON text. `deadline` (a Date.now() time) is when the caller stops waiting. */
-export async function runEditorJob(db: DB, job: EditorJob, json: string, deadline: number): Promise<JobAnswer> {
+export async function runEditorJob(db: DB, job: WorkerJob, json: string, deadline: number): Promise<JobAnswer> {
   const refuse = (status: number, error: string): JobAnswer => ({ status, body: { error } });
   let body: unknown;
   try {
@@ -102,6 +114,7 @@ export async function runEditorJob(db: DB, job: EditorJob, json: string, deadlin
   try {
     return { status: 200, body: await JOBS[job](db, body, deadline) };
   } catch (error) {
+    if (error instanceof ToolError) return refuse(422, error.message);
     if (error instanceof PreviewError) return refuse(error.status, error.message);
     if (error instanceof BadRequest || error instanceof EditorRequestError) return refuse(400, error.message);
     if (error instanceof RangeError && /call stack/i.test(error.message)) return refuse(422, "The source's blocks are nested too deeply to read.");
