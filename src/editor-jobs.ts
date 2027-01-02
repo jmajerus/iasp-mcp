@@ -5,16 +5,16 @@ import type { DB } from "./db.js";
 import { iaspEdition } from "./edition.js";
 import { checkSource, EditorRequestError } from "./editor-check.js";
 import { PreviewError, previewSource } from "./editor-preview.js";
+import { KEPT_FORMATS, type KeptFormat, renderFormat } from "./format-render.js";
 import { asSource, SENT_SOURCE } from "./ghost-render.js";
-import { renderPdf } from "./pdf-render.js";
 import { ToolError } from "./queries.js";
 import { SentFiles } from "./sent-files.js";
 
 /** What the editor's endpoints do, apart from HTTP. editor-worker.ts runs these; editor-api.ts passes it the requests. */
 export const EDITOR_JOBS = ["check", "preview", "compare"] as const;
 export type EditorJob = (typeof EDITOR_JOBS)[number];
-/** pdf-api.ts has its own address and workers for the last one. */
-export type WorkerJob = EditorJob | "pdf";
+/** render-api.ts has its own address and workers for the last one. */
+export type WorkerJob = EditorJob | "render";
 
 export interface JobAnswer {
   status: number;
@@ -61,7 +61,7 @@ const PREVIEW = CHECK.extend({
   look_up: z.boolean().default(false),
 }).refine((p) => p.look_up || !p.credit || "line" in p.credit, "credit: send its 'line', or 'look_up' to have it made from 'provenance'");
 const COMPARE = z.strictObject({ before: source, after: source, stage, files });
-const PDF = z.strictObject({ version: SENT_SOURCE });
+const RENDER = z.strictObject({ format: z.enum(Object.keys(KEPT_FORMATS) as [KeptFormat, ...KeptFormat[]]), version: SENT_SOURCE });
 
 class BadRequest extends Error {}
 
@@ -95,10 +95,10 @@ const JOBS: Record<WorkerJob, (db: DB, body: unknown, deadline: number) => unkno
     const input = parsed(COMPARE, body);
     return compareSources(input.before, input.after, sentFiles(input.files), input.stage);
   },
-  pdf: async (db, body) => {
-    const { version } = parsed(PDF, body);
+  render: async (db, body) => {
+    const { format, version } = parsed(RENDER, body);
     const iasp = iaspEdition(db);
-    return { ...(await renderPdf(asSource(version))), iasp };
+    return { ...(await renderFormat(format, asSource(version))), iasp };
   },
 };
 

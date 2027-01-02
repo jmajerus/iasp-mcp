@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb } from "../src/db.js";
-import { PDF_RENDER_PATH, pdfRoutes } from "../src/pdf-api.js";
-import { renderPdf } from "../src/pdf-render.js";
+import { renderFormat } from "../src/format-render.js";
+import { RENDER_PATH, renderRoutes } from "../src/render-api.js";
 import { detectToolchain } from "../src/render.js";
 
-const routes = pdfRoutes(openDb(":memory:"));
+const routes = renderRoutes(openDb(":memory:"));
 const servers: http.Server[] = [];
 const start = async (via: string) => {
   const server = http.createServer(async (req, res) => void ((await routes.handle(req, res, req.url!, via)) || res.writeHead(404).end()));
@@ -27,7 +27,7 @@ afterAll(async () => {
   await routes.close();
 });
 const ask = async (body: unknown, base = lan, more: RequestInit = {}) => {
-  const res = await fetch(base + PDF_RENDER_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...more });
+  const res = await fetch(base + RENDER_PATH, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...more });
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 };
 /** Nothing outside is asked. */
@@ -45,31 +45,46 @@ const textOf = (pdf: Buffer, ...options: string[]) => {
   }
 };
 
-describe("POST /api/pdf/render", () => {
+describe("POST /api/render", () => {
   it.skipIf(!canRender)("answers with the PDF of a version, and which IASP made it", async () => {
-    const { status, body } = await ask({ version: { markdown: "# Tides\n\nThe sea rises.\n\n::: {.note .warning}\nMind it.\n:::\n" } });
-    const pdf = Buffer.from(body.pdf, "base64");
+    const { status, body } = await ask({ format: "pdf", version: { markdown: "# Tides\n\nThe sea rises.\n\n::: {.note .warning}\nMind it.\n:::\n" } });
+    const pdf = Buffer.from(body.content, "base64");
     expect([status, pdf.subarray(0, 5).toString()]).toEqual([200, "%PDF-"]);
-    expect(body).toMatchObject({ sha256: createHash("sha256").update(pdf).digest("hex"), warnings: [], iasp: { renderer: null } });
+    expect(body).toMatchObject({ format: "pdf", media_type: "application/pdf", extension: "pdf", encoding: "base64", title: "Tides", sha256: createHash("sha256").update(pdf).digest("hex"), warnings: [], iasp: { renderer: null } });
     for (const said of ["The sea rises.", "Mind it."]) expect(textOf(pdf)).toContain(said);
   }, 60_000);
 
   it("says why a request can't be taken", async () => {
-    for (const body of [{}, { version: { markdown: "" } }, { version: { markdown: "a", source: ".env" } }]) expect((await ask(body)).status, JSON.stringify(body)).toBe(400);
-    expect(await ask({ version: { markdown: "a", csl: "no-such-style" } })).toMatchObject({ status: 422, body: { error: expect.stringContaining("no-such-style") } });
+    for (const body of [{}, { version: { markdown: "a" } }, { format: "ghost", version: { markdown: "a" } }, { format: "toString", version: { markdown: "a" } }, { format: "md", version: { markdown: "" } }, { format: "md", version: { markdown: "a", source: ".env" } }]) expect((await ask(body)).status, JSON.stringify(body)).toBe(400);
+    expect(await ask({ format: "md", version: { markdown: "a", csl: "no-such-style" } })).toMatchObject({ status: 422, body: { error: expect.stringContaining("no-such-style") } });
     expect((await ask(null, lan, { method: "GET", body: undefined })).status).toBe(405);
-    expect((await fetch(`${lan}/api/pdf/other`)).status).toBe(404);
+    expect((await fetch(`${lan}/api/render/other`)).status).toBe(404);
   }, 30_000);
 
   it("is for the local network only", async () => {
-    expect((await ask({ version: { markdown: "a" } }, await start("access"))).status).toBe(403);
+    expect((await ask({ format: "md", version: { markdown: "a" } }, await start("access"))).status).toBe(403);
+  });
+});
+
+describe("a version's Markdown", () => {
+  const made = (markdown: string) => renderFormat("md", { markdown }, ENV);
+
+  it("is plain, and gives the title, summary and tags apart", async () => {
+    const { content, ...rest } = await made("---\nsummary: On tides.\ntags: [Sea, Moon]\n---\n\n# Tides\n\nThe sea rises.[^1]\n\n::: {.note .warning}\nMind it.\n:::\n\n[^1]: Twice.\n");
+    expect(content).toBe("The sea rises.[^1]\n\n> **⚠ WARNING**\n>\n> Mind it.\n\n[^1]: Twice.\n");
+    expect(rest).toEqual({ format: "md", media_type: "text/markdown", extension: "md", encoding: "utf8", title: "Tides", excerpt: "On tides.", tags: ["Sea", "Moon"], sha256: createHash("sha256").update(content).digest("hex"), warnings: [] });
+  });
+
+  it("needs no title, and says what is missing", async () => {
+    expect(await made("Text.\n\n# Part\n")).toMatchObject({ title: null, excerpt: null, tags: null, content: "Text.\n\n# Part\n" });
+    expect((await made("So [@nobody2020].\n")).warnings.join()).toContain("@nobody2020");
   });
 });
 
 describe.skipIf(!canRender)("a version's PDF", () => {
   const made = async (markdown: string) => {
-    const { pdf, ...rest } = await renderPdf({ markdown }, ENV);
-    return { ...rest, text: textOf(Buffer.from(pdf, "base64")) };
+    const { content, warnings } = await renderFormat("pdf", { markdown }, ENV);
+    return { warnings, text: textOf(Buffer.from(content, "base64")) };
   };
 
   it("has its title once, however the source gives it", async () => {
