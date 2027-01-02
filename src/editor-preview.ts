@@ -9,7 +9,7 @@ import { bundledCslNames, DEFAULT_GHOST_CSL, ghostCsl, resolveCslPath } from "./
 import { type DB, PROJECT_ROOT } from "./db.js";
 import { type CheckInput, type CheckResult, checkSource } from "./editor-check.js";
 import { type Lookups, lookups, webImages } from "./editor-lookup.js";
-import { MIME_TYPES } from "./embed-resources.js";
+import { MIME_TYPES, stylesForHtml } from "./embed-resources.js";
 import { extractFrontmatter } from "./ghost.js";
 import type { ValidationIssue } from "./markdown.js";
 import { buildProvenanceManifest, terminologyPublicBase } from "./provenance.js";
@@ -22,6 +22,7 @@ import {
   LUA_RUNNING_HEADERS_FILTER,
   LUA_SEMANTICS_FILTER,
   LUA_TITLE_FILTER,
+  LUA_TITLE_ONCE_FILTER,
   PANDOC_READER,
 } from "./render.js";
 import { findImage, projectPath, type SentFiles } from "./sent-files.js";
@@ -158,12 +159,15 @@ function placeImages(html: string, files: SentFiles, missing: Set<string>, fetch
  */
 const withoutPageTags = (html: string) => html.replace(/<(?=\/?(?:link|meta|base)\b)/gi, "&lt;");
 
-const PREVIEW_STYLE = `.iasp-image-not-shown { display: inline-block; padding: 0.5em 0.75em; border: 1px dashed #999; color: #555; font-size: 0.9em; }
+/** An author needs to see which block is which, so each is named, which the output doesn't do. */
+const PREVIEW_STYLE = `:is(div, aside, section):is([data-iasp-delivery], [data-iasp-modifiers]) { position: relative; }
+:is(div, aside, section):is([data-iasp-delivery], [data-iasp-modifiers])::after { content: attr(data-iasp-delivery) " " attr(data-iasp-modifiers); position: absolute; inset: auto 0 100% auto; margin: 0; padding: 0; border: 0; background: none; color: #666; font: 0.72rem/1.3 ui-monospace, monospace; letter-spacing: 0; text-transform: none; }
+.iasp-image-not-shown { display: inline-block; padding: 0.5em 0.75em; border: 1px dashed #999; color: #555; font-size: 0.9em; }
 .iasp-image-not-shown code { overflow-wrap: anywhere; }`;
 
 /** The whole page. Everything from the source is in `body`, after the policy. */
 function page(body: string): string {
-  const styles = [CSS_SHARED, CSS_HTML].map((file) => readFileSync(file, "utf8")).join("\n");
+  const styles = [CSS_SHARED, CSS_HTML].map(stylesForHtml).join("\n");
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -280,7 +284,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
       "-f", PANDOC_READER,
       "-t", "html",
       `--template=${resolve(ASSETS_DIR, "templates/preview.html")}`,
-      ...[LUA_AI_DISCLOSURE_FILTER, LUA_SEMANTICS_FILTER, LUA_TITLE_FILTER, LUA_RUNNING_HEADERS_FILTER, LUA_RESOURCES_FILTER].map((f) => `--lua-filter=${f}`),
+      ...[LUA_AI_DISCLOSURE_FILTER, LUA_SEMANTICS_FILTER, LUA_TITLE_FILTER, LUA_TITLE_ONCE_FILTER, LUA_RUNNING_HEADERS_FILTER, LUA_RESOURCES_FILTER].map((f) => `--lua-filter=${f}`),
       "--citeproc",
       // Always given, so that a path in the source's own metadata is never read.
       `--bibliography=${own("bibliography.json", records)}`,

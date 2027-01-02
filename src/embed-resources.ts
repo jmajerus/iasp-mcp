@@ -74,6 +74,12 @@ async function webFile(url: string): Promise<string | null> {
 }
 
 /**
+ * A stylesheet for a page that is read as HTML. The sheets are written for EPUB, where `epub:type` is in a namespace. In
+ * HTML it is an attribute with a colon in its name, and a selector with a namespace never finds it.
+ */
+export const stylesForHtml = (path: string): string => readFileSync(path, "utf8").replace(/@namespace\b[^;]*;/g, "").replaceAll("[epub|type", "[epub\\:type");
+
+/**
  * Puts the stylesheets (linked by file name) and the media an HTML render names into the page, so it is one file. This stands in for
  * Pandoc's --embed-resources, which reads any path: here a local file must pass the same check as an include
  * (include-path.ts), and one that doesn't stays a link.
@@ -107,7 +113,7 @@ export async function embedResources(
   );
   // Last, so that nothing in the page's own text is taken for one of these links.
   return stylesheets.reduce(
-    (page, path) => page.replace(`<link rel="stylesheet" href="${basename(path)}" />`, () => `<style type="text/css">${readFileSync(path, "utf8")}</style>`),
+    (page, path) => page.replace(`<link rel="stylesheet" href="${basename(path)}" />`, () => `<style type="text/css">${stylesForHtml(path)}</style>`),
     embedded,
   );
 }

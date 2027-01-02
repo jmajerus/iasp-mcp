@@ -60,6 +60,8 @@ With `"look_up": true`, a preview asks this suite's own services, as `render_doc
 <iframe sandbox="" srcdoc="…the html, escaped as an attribute…"></iframe>
 ```
 
+It has the look of the HTML output. Each block also has its IASP name above it, such as `note reflexive`, which no output has. A first heading that repeats the title is left out, as in the HTML output and on Ghost.
+
 The page starts with a policy that lets it load nothing, and the empty `sandbox` stops scripts, forms and access to the page around it. Use both. An image that wasn't sent shows as a placeholder with its address, and so does a web image that wasn't looked up. An image's path is always read from the project root, even in an included file, as in every output.
 
 **compare:** `identical`, `changes`, `blank_lines_changed_at`, `line_endings_changed` and `missing_files`. Each change is a passage: a paragraph, heading, code block, fence line or front-matter key.

@@ -24,6 +24,8 @@ export const DEMO_ARTICLE_PATH = resolve(PROJECT_ROOT, "demo/essay-on-attentive-
 export const ASSETS_DIR = resolve(PROJECT_ROOT, "assets");
 export const LUA_SEMANTICS_FILTER = resolve(ASSETS_DIR, "lua/iasp-semantics.lua");
 export const LUA_TITLE_FILTER = resolve(ASSETS_DIR, "lua/title_from_first_heading.lua");
+/** HTML only, whose page shows the title above the text. */
+export const LUA_TITLE_ONCE_FILTER = resolve(ASSETS_DIR, "lua/title_once.lua");
 export const LUA_RUNNING_HEADERS_FILTER = resolve(ASSETS_DIR, "lua/running_headers.lua");
 export const LUA_AI_DISCLOSURE_FILTER = resolve(ASSETS_DIR, "lua/ai_disclosure.lua");
 export const LUA_RESOURCES_FILTER = resolve(ASSETS_DIR, "lua/resources.lua");
@@ -456,6 +458,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         `--lua-filter=${LUA_AI_DISCLOSURE_FILTER}`,
         `--lua-filter=${LUA_SEMANTICS_FILTER}`,
         `--lua-filter=${LUA_TITLE_FILTER}`,
+        ...(format === "html" ? [`--lua-filter=${LUA_TITLE_ONCE_FILTER}`] : []),
         `--lua-filter=${LUA_RUNNING_HEADERS_FILTER}`,
         `--lua-filter=${LUA_RESOURCES_FILTER}`,
         "-M",

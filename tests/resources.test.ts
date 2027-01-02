@@ -24,6 +24,8 @@ describe("files that a document names", () => {
     expect(text.split(`data:image/png;base64,${IN}"`).length - 1).toBe(8);
     expect(text).toContain(`alt=" src='pic.png'"`);
     expect(text).not.toMatch(/<link rel="stylesheet"/);
+    expect(text).toContain('[epub\\:type~="note"].reflexive {'); // in the form that finds something in HTML
+    expect(text).not.toContain("[epub|");
     expect(warnings).toBe("");
   });
 
