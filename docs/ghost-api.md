@@ -27,7 +27,7 @@ POST /api/ghost/render
 | `rendered_sha256` | The fingerprint of `markdown` |
 | `title` | The post's title |
 | `excerpt`, `tags` | The same for these. Each is `null` when the source doesn't give it, so that what the post has can stay |
-| `credit` | Who the version's `credit` names, wherever the text says it: `line` (plain text), `names_person` and `credits_ai`. Each is `null` when it isn't known, as while provenance-mcp can't be reached. `null` when no credit was sent |
+| `credit` | Who the version's `credit` names, or else its source's own `provenance`, whether or not the text says it: `line` (plain text), `names_person` and `credits_ai`. Each is `null` when it isn't known, as while provenance-mcp can't be reached. `null` when there is no credit |
 | `slug` | The title as an address, to look for a post that the site may have already. Ghost makes the real address. Empty when the title has no Latin letters or digits |
 | `changes_elsewhere` | The first place, as `{ before, after }`, where the version in `live` now comes out in other words than the `markdown` given with it. The post will change there although the source didn't. Otherwise `null` |
 | `warnings`, `iasp` | As for `publish_to_ghost` |

@@ -206,7 +206,7 @@ export interface ResolvedDisclosure {
   warnings: string[];
   /** provenance-mcp's answer, when it was asked. */
   credit?: CreditResponse;
-  /** Who a caller's credit names, wherever it is printed; absent without one. */
+  /** Who the credit names, a caller's or else the source's own, wherever it is printed; absent without one. */
   summary?: CreditSummary;
 }
 
@@ -304,8 +304,18 @@ async function resolveCallerCredit(input: ResolveDisclosureInput, given: Documen
 
 export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promise<ResolvedDisclosure> {
   if (input.credit) return resolveCallerCredit(input, input.credit);
-  const warnings: string[] = [];
   const fm = readFrontMatter(input.markdown);
+  const { provenance } = fm.data;
+  if (provenance === undefined) return resolveOwn(input, fm, null);
+  // Asked once, for the line and for the summary, which an application needs also when nothing is printed.
+  const said: string[] = [];
+  const asked = await creditLineFor(provenance, authorNames(fm.data), input, said);
+  return { ...resolveOwn(input, fm, { ...asked, said }), summary: asked.credit ? summaryOf(asked.credit) : UNKNOWN_CREDIT };
+}
+
+/** The disclosure from the source's own front matter, or a legacy sidecar. `own` is its credit, with what was said of it. */
+function resolveOwn(input: ResolveDisclosureInput, fm: FrontMatter, own: { line?: string; credit?: CreditResponse; said: string[] } | null): ResolvedDisclosure {
+  const warnings: string[] = [];
   if (fm.error) warnings.push(`${fm.error} AI disclosure front matter was not read.`);
 
   const rawSettings = fm.data["ai-disclosure"];
@@ -364,8 +374,9 @@ export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promis
   } else if (legacyText) {
     line = formatDisclosureLine(legacyText, tokens);
     source = "legacy";
-  } else if (fm.data.provenance !== undefined) {
-    ({ line, credit } = await creditLineFor(fm.data.provenance, authorNames(fm.data), input, warnings));
+  } else if (own) {
+    ({ line, credit } = own);
+    warnings.push(...own.said);
     if (line) source = "credit";
   }
 

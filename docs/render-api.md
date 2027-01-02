@@ -21,7 +21,7 @@ Another of `render_document`'s formats takes one line in [`src/format-render.ts`
 | `content` | The text, or the file in base64. `encoding` says which: `utf8` or `base64` |
 | `media_type`, `extension` | For saving or sending the file |
 | `title`, `excerpt`, `tags` | For a place that has fields for them. Each is `null` when the source doesn't give it |
-| `credit` | Who the version's `credit` names, wherever the text says it: `line` (plain text), `names_person` and `credits_ai`. Each is `null` when it isn't known, as while provenance-mcp can't be reached. `null` when no credit was sent |
+| `credit` | Who the version's `credit` names, or else its source's own `provenance`, whether or not the text says it: `line` (plain text), `names_person` and `credits_ai`. Each is `null` when it isn't known, as while provenance-mcp can't be reached. `null` when there is no credit |
 | `sha256` | The content's fingerprint. Each render of a PDF has another one, because a PDF has the time in it |
 | `warnings` | What is missing or was left out, such as a citation with no record |
 | `format`, `iasp` | The format, and which IASP made it: the vocabulary's place in its change log, and the renderer's commit |

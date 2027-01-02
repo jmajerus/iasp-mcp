@@ -19,8 +19,8 @@ export const KEPT_FORMATS = {
 } as const satisfies Partial<Record<RenderFormat, { media_type: string; extension: string; text: boolean }>>;
 export type KeptFormat = keyof typeof KEPT_FORMATS;
 
-/** A heading's words, without the marks for emphasis and code. */
-const words = (heading: string) => heading.replace(/[*_`\\]/g, "").replace(/\s+/g, " ").trim();
+/** A heading's words as Pandoc gives them for the other formats: a link's text, without the marks for emphasis and code. */
+const words = (heading: string) => heading.replace(/!?\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])/g, "$1").replace(/<[^>]+>|[*_`\\]/g, "").replace(/\s+/g, " ").trim();
 
 /** A version in one format. It cites as the version's Ghost post does. */
 export async function renderFormat(format: KeptFormat, { csl, ...version }: GhostSource, env: NodeJS.ProcessEnv = process.env) {

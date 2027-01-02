@@ -77,7 +77,7 @@ describe("a version's Markdown", () => {
 
   it("leaves out only the heading that is the title, however the source gives it", async () => {
     const wrapped = "::: {.article}\n# Why Tides Turn\n\nText.\n:::\n";
-    for (const source of ["# Why Tides Turn {#top}\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n", wrapped]) expect(await made(source), source).toMatchObject({ title: "Why Tides Turn", content: "Text.\n" });
+    for (const source of ["# Why Tides Turn {#top}\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why [Tides](https://example.org) Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n", wrapped]) expect(await made(source), source).toMatchObject({ title: "Why Tides Turn", content: "Text.\n" });
     expect(await made(`<!--\na note\n-->\n\n${wrapped}`)).toMatchObject({ title: "Why Tides Turn", content: "<!--\na note\n-->\n\nText.\n" });
     expect(await made("---\ntitle: Article\n---\n\n# Section\n\nText.\n")).toMatchObject({ title: "Article", content: "# Section\n\nText.\n" });
   });
@@ -91,6 +91,8 @@ describe("a version's Markdown", () => {
     for (const [byline, content] of [["none", "Text.\n"], ["titlepage", "By Ana\n\nText.\n"], ["inline", "Text.\n\nBy Ana\n"]] as const) {
       expect(await renderFormat("md", { markdown: "# Tides\n\nText.\n", credit: { provenance: { contributors: ["Ana"] }, byline } }, env), byline).toMatchObject({ credit, content });
     }
+    // The source's own credit, printed or not.
+    for (const more of ["", "ai-disclosure:\n  placement: titlepage\n"]) expect((await renderFormat("md", { markdown: `---\nprovenance:\n  contributors: [Ana]\n${more}---\n\n# Tides\n\nText.\n` }, env))).toMatchObject({ credit, content: more ? "By Ana\n\nText.\n" : "Text.\n", warnings: [] });
     expect((await made("# Tides\n", { provenance: { contributors: ["Ana"] } })).credit).toEqual({ line: null, names_person: null, credits_ai: null });
   });
 
