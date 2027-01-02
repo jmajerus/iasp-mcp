@@ -11,7 +11,6 @@ POST /api/pdf/render
 
 | In the answer | What it is |
 |---|---|
-| `title` | The title on its first page |
 | `pdf` | The file, in base64 |
 | `sha256` | The file's fingerprint. Another render of the same version has another one, because a PDF has the time in it |
 | `warnings` | What is missing or was left out, such as a citation with no record |

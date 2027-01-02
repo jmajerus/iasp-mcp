@@ -16,7 +16,6 @@ export async function renderPdf({ csl, ...version }: GhostSource, env: NodeJS.Pr
     const pdf = readFileSync(join(outputDir, "piece.pdf"));
     const warnings = [...made.ai_disclosure.warnings, ...(made.bibliography?.warnings ?? []), ...made.artifacts[0].warnings];
     return {
-      title: made.title,
       pdf: pdf.toString("base64"),
       sha256: createHash("sha256").update(pdf).digest("hex"),
       warnings: [...new Set(warnings)].filter((w) => !isAboutPandocData(w)),

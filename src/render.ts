@@ -258,9 +258,7 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
   const givenTitle = options.title ?? frontmatter.title;
-  // A title that is only a heading is left to the title filter, which keeps its italics.
-  const headingTitle = givenTitle === undefined ? leadingTitleH1(rawMarkdown) : undefined;
-  const docTitle = givenTitle ?? headingTitle ?? baseStem;
+  const docTitle = givenTitle ?? leadingTitleH1(rawMarkdown) ?? baseStem;
   const docLang = frontmatter.lang ?? "en";
 
   const env = options.env ?? process.env;
@@ -468,7 +466,9 @@ export async function renderDocument(options: RenderDocumentOptions = {}) {
         `build-stage=${stage}`,
         "-M",
         `lang=${docLang}`,
-        ...(headingTitle === undefined ? ["-M", `title=${docTitle}`] : []),
+        // Without a title, the title filter takes it from the heading that the document starts with, if there is one.
+        "-M",
+        givenTitle === undefined ? `title-fallback=${baseStem}` : `title=${givenTitle}`,
       ];
       const termBase = terminologyPublicBase(env);
       if (termBase) args.push("-M", `iasp-term-base=${termBase}`);

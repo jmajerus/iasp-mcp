@@ -2,6 +2,9 @@
 -- Promote the first heading in a document to the metadata title when the
 -- document lacks an explicit title. This keeps sidebars/standalone inserts
 -- from showing raw file identifiers in EPUB/PDF navigation.
+--
+-- With the metadata `title-fallback`, such as the file's name, only a level-1 heading that the document starts with
+-- is promoted, and otherwise that is the title.
 
 local utils = pandoc.utils
 
@@ -65,6 +68,20 @@ local function capture_first_heading(blocks)
   return first
 end
 
+-- The level-1 heading that the blocks start with, also inside a wrapper such as `::: {.article}`.
+local function leading_heading(blocks)
+  for _, block in ipairs(blocks) do
+    if block.t == "Header" and block.level == 1 and has_text(utils.stringify(block.content)) then
+      return block
+    elseif block.t == "Div" then
+      return leading_heading(block.content)
+    elseif block.t ~= "RawBlock" then
+      return nil
+    end
+  end
+  return nil
+end
+
 local function inject_nav_comment(doc, title_text)
   if not FORMAT:match("html") then
     return
@@ -86,7 +103,16 @@ return {
         return doc
       end
 
+      local fallback = doc.meta and doc.meta["title-fallback"]
+      if fallback then
+        doc.meta["title-fallback"] = nil
+      end
       if meta_has_title(doc.meta) then
+        return doc
+      end
+      if fallback then
+        local leading = leading_heading(doc.blocks)
+        doc.meta.title = leading and pandoc.MetaInlines(leading.content) or fallback
         return doc
       end
 

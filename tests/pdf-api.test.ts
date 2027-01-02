@@ -33,7 +33,8 @@ const ask = async (body: unknown, base = lan, more: RequestInit = {}) => {
 /** Nothing outside is asked. */
 const ENV = { ...process.env, QUOTE_BASE: "off", HOLDINGS_BASE: "off", CORPUS_BASE: "off", TERMINOLOGY_BASE: "off", PROVENANCE_BASE: "off" };
 
-const canRender = detectToolchain().xelatex.available && !spawnSync("pdftotext", ["-v"]).error;
+const { pandoc, xelatex } = detectToolchain();
+const canRender = pandoc.available && xelatex.available && !spawnSync("pdftotext", ["-v"]).error;
 const textOf = (pdf: Buffer, ...options: string[]) => {
   const dir = mkdtempSync(join(tmpdir(), "pdf-text-"));
   try {
@@ -48,7 +49,7 @@ describe("POST /api/pdf/render", () => {
   it.skipIf(!canRender)("answers with the PDF of a version, and which IASP made it", async () => {
     const { status, body } = await ask({ version: { markdown: "# Tides\n\nThe sea rises.\n\n::: {.note .warning}\nMind it.\n:::\n" } });
     const pdf = Buffer.from(body.pdf, "base64");
-    expect([status, body.title, pdf.subarray(0, 5).toString()]).toEqual([200, "Tides", "%PDF-"]);
+    expect([status, pdf.subarray(0, 5).toString()]).toEqual([200, "%PDF-"]);
     expect(body).toMatchObject({ sha256: createHash("sha256").update(pdf).digest("hex"), warnings: [], iasp: { renderer: null } });
     for (const said of ["The sea rises.", "Mind it."]) expect(textOf(pdf)).toContain(said);
   }, 60_000);
@@ -72,12 +73,16 @@ describe.skipIf(!canRender)("a version's PDF", () => {
   };
 
   it("has its title once, however the source gives it", async () => {
-    for (const source of ["# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why Tides Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n"]) {
+    for (const source of ["# Why *Tides* Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\n# Why Tides Turn\n\nText.\n", "---\ntitle: Why Tides Turn\n---\n\nText.\n", "<!--\na note\n-->\n\n::: {.article}\n# Why Tides Turn\n\nText.\n:::\n"]) {
       const { text } = await made(source);
       expect(text.match(/Why Tides Turn/g), source).toHaveLength(1);
       expect(text).not.toContain("piece");
     }
   }, 60_000);
+
+  it("isn't titled by a heading further on", async () => {
+    expect((await made("Text.\n\n# Part\n\nMore.\n")).text).toMatch(/piece[^]*Text\.[^]*Part/);
+  }, 30_000);
 
   it("says what is missing, and leaves no file behind", async () => {
     const before = process.env.TMPDIR;
