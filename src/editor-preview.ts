@@ -7,6 +7,7 @@ import { bibliographyFileKeys } from "./bibliography.js";
 import { citedKeys, findCitations } from "./citeproc.js";
 import { bundledCslNames, DEFAULT_GHOST_CSL, ghostCsl, resolveCslPath } from "./csl.js";
 import { type DB, PROJECT_ROOT } from "./db.js";
+import { type IaspEdition, iaspEdition } from "./edition.js";
 import { type CheckInput, type CheckResult, checkSource } from "./editor-check.js";
 import { type Lookups, lookups, webImages } from "./editor-lookup.js";
 import { MIME_TYPES, stylesForHtml } from "./embed-resources.js";
@@ -44,6 +45,8 @@ export interface PreviewResult extends CheckResult {
   html: string;
   /** What the renderer said that belongs to no line. */
   warnings: string[];
+  /** Which IASP made it, for an application that keeps it. */
+  iasp: IaspEdition;
 }
 
 /** The preview could not be made, for a reason worth showing the person. */
@@ -205,6 +208,8 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
     // Without a credit, the source may name who contributed, and that lookup has the same limit.
     return credit ? services.credit(credit.provenance) : services.credit;
   })();
+  // Read before rendering: the terminology sync can move the vocabulary meanwhile.
+  const iasp = iaspEdition(db);
   const { scan, issues, missing_files, missing_quotes, lookup } = await checkSource(db, input, services);
   const missing = new Set(missing_files);
   const warnings: string[] = [];
@@ -313,7 +318,7 @@ export async function previewSource(db: DB, input: PreviewInput, deadline = Infi
   const addresses = input.look_up ? [...html.matchAll(IMG_RE)].map(([tag]) => attributeOf(tag, "src")) : [];
   const fetched = await webImages(addresses, Math.min(6000, deadline - Date.now() - 2000));
   const body = withoutPageTags(placeImages(html, files, missing, fetched));
-  return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings };
+  return { html: page(body), issues: issues.sort((a, b) => a.line - b.line), missing_files: [...missing], missing_quotes, warnings, iasp };
 }
 
 /** The citation style to use, as its file's content; undefined for Pandoc's own. */

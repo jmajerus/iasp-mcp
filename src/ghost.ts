@@ -656,6 +656,18 @@ export function injectAiDisclosures(
   return injectDisclosureBlock(body, { paragraphs, variant: metadata.disclosure_variant ?? "ai", position: "end" }, mode);
 }
 
+/** The text of the first `# Heading` before any other content (blank lines and HTML comments may precede it). */
+export function leadingTitleH1(markdown: string): string | undefined {
+  const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "");
+  for (const line of body.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || /^<!--.*-->$/.test(t)) continue;
+    const m = /^#[ \t]+(.+?)[ \t#]*$/.exec(t);
+    return m ? m[1].trim() : undefined;
+  }
+  return undefined;
+}
+
 /** A resolved AI disclosure block (see ai-credit.ts): its paragraphs, box variant, and where it goes. */
 export interface DisclosureBlock {
   paragraphs: string[];

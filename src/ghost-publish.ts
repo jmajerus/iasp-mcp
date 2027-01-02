@@ -6,6 +6,7 @@ import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
 import { ghostCsl } from "./csl.js";
 import { PROJECT_ROOT } from "./db.js";
 import { firstPersonWarning } from "./first-person.js";
+import { leadingTitleH1 } from "./ghost.js";
 import { ToolError } from "./queries.js";
 import { GHOST_STYLESHEET_PATH, ghostStylesheetSnippet } from "./ghost-stylesheet.js";
 import { type RenderDocumentOptions, renderDocument } from "./render.js";
@@ -111,18 +112,6 @@ export function slugify(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-/** The text of the first `# Heading` before any other content (blank lines and HTML comments may precede it). */
-export function leadingTitleH1(markdown: string): string | undefined {
-  const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/, "");
-  for (const line of body.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || /^<!--.*-->$/.test(t)) continue;
-    const m = /^#[ \t]+(.+?)[ \t#]*$/.exec(t);
-    return m ? m[1].trim() : undefined;
-  }
-  return undefined;
 }
 
 function stringList(value: unknown): string[] {

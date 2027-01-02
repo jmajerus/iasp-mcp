@@ -31,6 +31,7 @@ The profile itself (IASP Core, the review of open questions, how to propose term
 | [Editor endpoints and elements](docs/editor-api.md) | For applications that let people edit IASP: checking, previewing and comparing a source, and `<iasp-changes>` |
 | [Publishing to Ghost](docs/ghost-api.md) | For the application where a person approves a text: rendering a Ghost post for its own site, or publishing and changing one on the site set up here |
 | [Save rule cases](conformance/README.md) | Test cases for any application that stores IASP documents |
+| [Rendering a PDF](docs/pdf-api.md) | For applications that keep the PDFs of their texts |
 | [Shared editor, resolved document and publishing app](docs/editor-and-resolved-document.md) | Design, partly built: an output-neutral document between source and outputs, an `<iasp-editor>` any application can embed, the rules for saving, and an app that takes essays and blog posts to Ghost |
 | [PLAN.md](PLAN.md) | The plan of record: audit of `iasp_tooling/`, architecture, data model, and phases |
 

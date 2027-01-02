@@ -391,17 +391,18 @@ An instance keeps the outputs of a version side by side, so that one version can
 | Output | Made | Used for |
 |---|---|---|
 | Ghost post | When the version is sent for review | The draft, and then what is published |
-| Text to paste | When the version is approved | Substack, and any other place by hand. Today the browser makes it each time the page opens |
+| Text to paste | When the version is approved | Substack, and any other place by hand |
 | PDF | When someone asks for it, because it is slow and large | Reading, sending and printing |
 
 - **What was approved is what is published.** The saved post goes to Ghost unchanged, and nothing is rendered again at that moment. A change in the renderer or in a cited record can't get in between approval and publishing.
+- **The text to paste is made in the app**, from iasp-mcp's preview, because it depends on what other places' editors accept, which isn't part of IASP. iasp-mcp makes the [PDF](pdf-api.md).
 - **A saved output never changes.** Each has its version, format, fingerprint, the time and the IASP it was made with. Making it again adds another, and if that is the one to publish, it is reviewed first.
 - **They are derived.** A lost output can be made again from its version, and nobody edits one.
 - **One that fails holds up only itself.** A PDF that can't be made doesn't stop a Ghost draft.
 
 Each is a row in one table, by piece, version and format. A new format then needs no change to the database, which a column for each would.
 
-The piece's page shows them as a table, with a row for each version and a column for each format. With the [resolved document](#the-resolved-document), all of a version's outputs are made from the same resolved text, which is saved with them.
+A page of the piece shows them as a table, with a row for each version and a column for each format. With the [resolved document](#the-resolved-document), all of a version's outputs are made from the same resolved text, which is saved with them.
 
 ## Checked against its clients
 

@@ -8,12 +8,12 @@ import {
   ghostAdminToken,
   ghostConfigFromEnv,
   ghostPostDetails,
-  leadingTitleH1,
   lexicalMarkdownDocument,
   checkGhostStylesheet,
   publishToGhost,
   slugify,
 } from "../src/ghost-publish.js";
+import { leadingTitleH1 } from "../src/ghost.js";
 import {
   GHOST_BOX_STYLES,
   GHOST_DECLARATIONS,
