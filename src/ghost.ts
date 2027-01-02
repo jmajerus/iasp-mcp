@@ -656,21 +656,31 @@ export function injectAiDisclosures(
   return injectDisclosureBlock(body, { paragraphs, variant: metadata.disclosure_variant ?? "ai", position: "end" }, mode);
 }
 
+/** In place of a box variant: a credit that names only people is a plain line, as it discloses no AI. assets/lua/ai_disclosure.lua knows it too. */
+export const BYLINE = "byline";
+
 /** A resolved AI disclosure block (see ai-credit.ts): its paragraphs, box variant, and where it goes. */
 export interface DisclosureBlock {
   paragraphs: string[];
+  /** A note variant, or BYLINE. */
   variant: string;
   /** "top": after the leading `# Title` (or at the top); "end": before Works Cited / References / Bibliography, or at the end. */
   position: "top" | "end" | null;
 }
 
+/** The block as it stands in the text. */
+export function disclosureText({ paragraphs, variant }: Pick<DisclosureBlock, "paragraphs" | "variant">, mode: "ghost" | "md"): string {
+  const key = variant.trim().toLowerCase() || "ai";
+  const text = paragraphs.join("\n\n");
+  if (key === BYLINE) return `\n${text}\n`;
+  const style = NOTE_VARIANT_SPECS[key]?.ghost ?? NOTE_VARIANT_SPECS.ai.ghost;
+  return mode === "md" ? wrapMarkdownBlock(text, style) : wrapGhostBlock(text, style, false, ["note", key]);
+}
+
 export function injectDisclosureBlock(body: string, block: DisclosureBlock, mode: "ghost" | "md" = "ghost"): string {
   if (!block.position || !block.paragraphs.length) return body;
 
-  const variantKey = block.variant.trim().toLowerCase() || "ai";
-  const style = NOTE_VARIANT_SPECS[variantKey]?.ghost ?? NOTE_VARIANT_SPECS.ai.ghost;
-  const text = block.paragraphs.join("\n\n");
-  const wrapped = mode === "md" ? wrapMarkdownBlock(text, style) : wrapGhostBlock(text, style, false, ["note", variantKey]);
+  const wrapped = disclosureText(block, mode);
 
   const bodyLines = body.split(/\r?\n/);
   let insertAt = block.position === "top" ? 0 : bodyLines.length;

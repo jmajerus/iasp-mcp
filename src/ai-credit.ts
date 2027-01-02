@@ -20,7 +20,7 @@
  * off or unreachable there is no generated line (never an invented one).
  */
 import { LineCounter, parseDocument, isMap, type Document } from "yaml";
-import { buildTurnTokens, formatDisclosureLine, type AiDisclosureMetadata } from "./ghost.js";
+import { BYLINE, buildTurnTokens, formatDisclosureLine, type AiDisclosureMetadata } from "./ghost.js";
 import type { ValidationIssue } from "./markdown.js";
 
 export const DEFAULT_PROVENANCE_BASE = "http://provenance-mcp.localdomain:8000";
@@ -176,6 +176,15 @@ export async function fetchCreditLine(
 // Resolving what to print
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * Whether only people are credited, so that the line discloses no AI. Any doubt about a name, or about the whole credit,
+ * leaves it a disclosure.
+ */
+function onlyPeople({ contributors, errors }: CreditResponse): boolean {
+  const list = (contributors ?? []) as { kind?: unknown; valid?: unknown; warnings?: unknown[] }[];
+  return errors.length === 0 && list.length > 0 && list.every((c) => c.kind === "human" && c.valid !== false && !c.warnings?.length);
+}
+
 export interface ResolvedDisclosure {
   placement: AiPlacement;
   /** Where the block goes, or null when nothing is printed. */
@@ -184,7 +193,7 @@ export interface ResolvedDisclosure {
   source: "statement" | "legacy" | "credit" | "none";
   /** The block's paragraphs, as Markdown (the line, then the technical note). Empty when nothing is printed. */
   paragraphs: string[];
-  /** The note variant that styles the box (`ai` unless a legacy sidecar chose another). */
+  /** The note variant that styles the box (`ai` unless a legacy sidecar chose another), or BYLINE for a line without a box. */
   variant: string;
   warnings: string[];
   /** provenance-mcp's answer, when it was asked. */
@@ -270,7 +279,7 @@ async function resolveCallerCredit(input: ResolveDisclosureInput, given: Documen
   if (!position) return base;
   const { line, credit } = await creditLineFor(given.provenance, [], input, warnings);
   if (!line) return { ...base, ...(credit ? { credit } : {}) };
-  return { placement, position, source: "credit", paragraphs: [line], variant: "ai", warnings, ...(credit ? { credit } : {}) };
+  return { placement, position, source: "credit", paragraphs: [line], variant: credit && onlyPeople(credit) ? BYLINE : "ai", warnings, ...(credit ? { credit } : {}) };
 }
 
 export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promise<ResolvedDisclosure> {
@@ -351,7 +360,8 @@ export async function resolveAiDisclosure(input: ResolveDisclosureInput): Promis
     (p): p is string => Boolean(p),
   );
   if (!paragraphs.length) return nothing(source, credit);
-  return { placement, position, source, paragraphs, variant, warnings, ...(credit ? { credit } : {}) };
+  const plain = source === "credit" && !technicalNote && credit && onlyPeople(credit);
+  return { placement, position, source, paragraphs, variant: plain ? BYLINE : variant, warnings, ...(credit ? { credit } : {}) };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
