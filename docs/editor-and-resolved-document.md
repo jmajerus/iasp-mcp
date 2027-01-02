@@ -1,6 +1,6 @@
 # Design: a shared editor, a resolved document and a publishing app
 
-**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The publishing app is built and can publish to Ghost (A4). It has copies of the existing essays, and Concept Clusters doesn't use it for them yet (the rest of A3). The rest is proposed, except where it says "today".
+**Status:** partly built. Steps A1 and A2 of [the order of work](#order-of-work) are done in iasp-mcp: the [save rule cases](../conformance/README.md), and the [endpoints and `<iasp-changes>`](editor-api.md). `<iasp-changes>` isn't used in Concept Clusters yet. The publishing app is built and can publish to Ghost (A4). It has copies of the existing essays, and Concept Clusters doesn't use it for them yet (the rest of A3). The first part of A6 is done too: iasp-mcp renders a Ghost post for an app that publishes on a site of its own. The rest is proposed, except where it says "today".
 
 Any application should be able to let people and AI agents write IASP documents together, without knowing how IASP is parsed or how Ghost works. This proposes four things:
 
@@ -34,7 +34,7 @@ Any application should be able to let people and AI agents write IASP documents 
 | The editor element | iasp-mcp |
 | Credit, and its editor | provenance-mcp (`<provenance-editor>`, shown beside this one) |
 | Storage, history, sign-in, review, who may publish | The application: an instance of the publishing app for essays or blog posts, Concept Clusters for puzzles and their introductory lessons |
-| Posting to Ghost | A client of the Ghost output. Neither the editor nor the resolved document knows about it |
+| Publishing, and the keys for it | Each instance of the publishing app, for its own site. iasp-mcp knows formats, such as what a Ghost post needs, and in the end [no site](#iasp-mcp-renders-and-the-app-publishes) |
 
 ## Who saves what, and when
 
@@ -50,7 +50,7 @@ Any application should be able to let people and AI agents write IASP documents 
 | Change a published piece | Either proposes it; a human approves | A new version and snapshot, approved, then published to each destination. See [Changing a published piece](#changing-a-published-piece) |
 | Renderer changes | Automatic check, human approves | A new output from the same snapshot. No new version, and nobody is credited for one |
 
-Snapshots begin at review because that is when someone needs a record of exactly what was read and approved. Until the resolved document exists, a snapshot is the output that was sent, such as the Ghost body.
+Snapshots begin at review because that is when someone needs a record of exactly what was read and approved. Until the resolved document exists, a snapshot is the [outputs that were made](#saved-outputs), such as the Ghost post.
 
 ## The resolved document
 
@@ -193,11 +193,11 @@ The live output is updated only if what the person saw is still what would happe
 
 - the live post was edited in Ghost after the version was sent for review
 - a newer version had been saved when the person approved
-- the version no longer comes out as it did when it was sent, for example because the renderer has changed. It is sent again first
+- the version no longer comes out as it did when it was sent, for example because the renderer has changed. It is sent again first. This can't happen once an instance [saves what it sent](#saved-outputs)
 
 The output can also change somewhere the source didn't, when the renderer or a cited record has changed since the post was published. The review says so, and where, so the person decides with that in view. Refusing would leave no way on, since a published post's words can't be rendered again on their own.
 
-**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. iasp-mcp has [an operation of its own](ghost-api.md) for updating a published post, and it accepts only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
+**Only a person can approve.** Approval happens in the application, by someone signed in, and no MCP tool offers it to an agent. Only the app has the key for publishing. For the essay site, until [that moves too](#iasp-mcp-renders-and-the-app-publishes), iasp-mcp has [an operation of its own](ghost-api.md), and it accepts only an application's server, not any MCP client. `rerender_ghost_post` goes on refusing to change a published post's words.
 
 ## Essays and blog posts: the publishing app
 
@@ -229,7 +229,7 @@ The app's code is in its own repository, `iasp-publisher`. Each instance runs in
 |---|---|
 | `iasp-publisher` repository | The code, the database migrations, the scripts that set up and deploy an instance, and an example settings file. No site's settings or keys |
 | Each container | One site's settings and keys, and its database |
-| iasp-mcp | Checking, previewing, comparing and rendering, the elements, the agents' tools for pieces, and the protected publishing operation. It still stores no documents |
+| iasp-mcp | Checking, previewing, comparing and rendering, the elements, and the agents' tools for pieces. It still stores no documents. For now, also the publishing operation for the essay site |
 
 The instances are `essay` and `blog`, in the containers `iasp-essay` and `iasp-blog`. Adding a site means setting up another container with its own settings, not changing the code.
 
@@ -304,7 +304,7 @@ The flag matters because most catalogues are already published. Their essays hav
 | Published | Published | The link, straight away |
 | Not published | Published | The essay at its own address. The link appears when the catalogue or puzzle is published |
 
-Publishing to Ghost happens in the app, both the first time and for later changes, so a person doesn't approve in one place and publish in another. It uses the same protected iasp-mcp operation as a change to a published piece. Someone can still publish in Ghost directly. The app then records it, and says whether the body is the one it sent.
+Publishing to Ghost happens in the app, both the first time and for later changes, so a person doesn't approve in one place and publish in another. Someone can still publish in Ghost directly. The app then records it, and says whether the body is the one it sent.
 
 ### Where a piece is published
 
@@ -312,7 +312,7 @@ Ghost is one place among several. A piece can be published in more than one, suc
 
 | | Ghost | By hand |
 |---|---|---|
-| For | A Ghost site, through iasp-mcp | Any place that takes pasted text, such as Substack |
+| For | The instance's own Ghost site | Any place that takes pasted text, such as Substack |
 | Review | A draft post there | The app's own preview |
 | Publishing | The app does it, with the approval or later | The app gives the finished text to copy. A person publishes it, then gives its address |
 | A later change | The app updates the post in place | The app shows it as behind, until a person says it was updated |
@@ -362,9 +362,46 @@ The alternative is to build essay pages in Concept Clusters, then build them aga
 
 The cost is moving the essays Concept Clusters holds now, with their credits and Ghost post ids.
 
-### Two Ghost sites
+### iasp-mcp renders, and the app publishes
 
-iasp-mcp can be set up for only one Ghost site today. It needs a named list of sites, each with its address and key, and its Ghost tools need to know which site a call is for. The publishing operation has one key, for that one site. With more sites, each app instance that publishes to Ghost needs its own, and iasp-mcp has to tie that key to one site, so an instance can't publish to the other. The site stylesheet has to be deployed to each.
+Publishing began with one Ghost site, whose address and key are in iasp-mcp's settings. A second site could have been added there, and then a wiki, and so on. iasp-mcp would then hold the keys of every place where anything is published, though its job is the IASP format. So the work is split instead:
+
+| | iasp-mcp | Each instance of the app |
+|---|---|---|
+| Job | Checks and renders IASP | Keeps, reviews and publishes its own site's pieces |
+| Knows | Formats, such as what a Ghost post needs | Its own destinations |
+| Has keys for | No site, in the end | Its own site only |
+
+An instance asks iasp-mcp for the finished post (`POST /api/ghost/render`, in [Publishing to Ghost](ghost-api.md)) and sends it to Ghost itself. Agents lose nothing: they save a piece and send it for review, and the app makes the draft.
+
+It changes in three steps, so that essays go on working throughout:
+
+1. **The blog publishes to its own Ghost site.** Its key is in the instance's settings.
+2. **Essays follow**, once Concept Clusters uses the app. An essay's post needs its `#cc-…` tag, which iasp-mcp writes today. The renderer then gives the tag with the post.
+3. **iasp-mcp's Ghost connection is removed**: its address and key, `publish_to_ghost`, `get_ghost_post`, `rerender_ghost_post` and the publishing operation. The [ghost-publish skill](https://github.com/jmajerus/authoring-skills) then saves pieces instead.
+
+The cost is two ways of reaching Ghost until step 3.
+
+**Posts don't depend on the site stylesheet.** Each block carries its look inline. The essay site's [stylesheet](tools.md#publish_to_ghost) also lets a change of colours reach old posts without rendering them again. The blog starts without one.
+
+### Saved outputs
+
+An instance keeps the outputs of a version side by side, so that one version can have a Ghost post, a text for Substack and a PDF at the same time:
+
+| Output | Made | Used for |
+|---|---|---|
+| Ghost post | When the version is sent for review | The draft, and then what is published |
+| Text to paste | When the version is approved | Substack, and any other place by hand. Today the browser makes it each time the page opens |
+| PDF | When someone asks for it, because it is slow and large | Reading, sending and printing |
+
+- **What was approved is what is published.** The saved post goes to Ghost unchanged, and nothing is rendered again at that moment. A change in the renderer or in a cited record can't get in between approval and publishing.
+- **A saved output never changes.** Each has its version, format, fingerprint, the time and the IASP it was made with. Making it again adds another, and if that is the one to publish, it is reviewed first.
+- **They are derived.** A lost output can be made again from its version, and nobody edits one.
+- **One that fails holds up only itself.** A PDF that can't be made doesn't stop a Ghost draft.
+
+Each is a row in one table, by piece, version and format. A new format then needs no change to the database, which a column for each would.
+
+The piece's page shows them as a table, with a row for each version and a column for each format. With the [resolved document](#the-resolved-document), all of a version's outputs are made from the same resolved text, which is saved with them.
 
 ## Checked against its clients
 
@@ -409,7 +446,12 @@ Tracks A and B don't depend on each other.
 3. Build the publishing app, with one instance, for essays: storage, versions, proposals and review, with a plain text field. Have Concept Clusters [use it](#concept-clusters-uses-the-app), move the existing essays into it, and add the catalogue reminder. Until step 4, the app saves Ghost drafts and a person publishes them in Ghost, as today. **Built, and the essays are copied.** Still to do: switch Concept Clusters to it, and the reminder.
 4. Record in the app what is published where, for each destination. Add the protected publishing operation to iasp-mcp, and publish to Ghost from the app. **Done.**
 5. Build `<iasp-editor>`, and use it in the app. In the app, a person can already [write in Typora](https://github.com/jmajerus/iasp-publisher/blob/main/docs/typora.md) or another editor on their own computer: each save there goes to the app, whose page shows the checks and preview. That makes no version: the person presses **Save version** on the page for one.
-6. Publish from the `blog` instance: to a second Ghost site in iasp-mcp, by hand elsewhere, or both.
+6. Publish from the instances, and not from iasp-mcp:
+   1. Render a Ghost post without contacting a site. **Done**, in iasp-mcp.
+   2. Publish the blog to its own Ghost site, and [save what is sent](#saved-outputs).
+   3. Save the text to paste and the PDF too, and show a version's outputs side by side.
+   4. Publish essays to their own Ghost site in the same way, once Concept Clusters uses the app.
+   5. Take the Ghost connection out of iasp-mcp.
 7. Render introductory lessons with iasp-mcp, comparing every existing lesson with what players see now.
 8. Host the editor for files in git, with a manuscript as the test.
 
@@ -418,7 +460,7 @@ Tracks A and B don't depend on each other.
 1. Move the general code out of `src/ghost.ts`, with no change in any output.
 2. Add `resolved` as a `render_document` format.
 3. Make Ghost and `md` from it.
-4. Keep resolved documents as the app's snapshots, and make outputs again from them.
+4. Keep resolved documents with the app's [saved outputs](#saved-outputs), and make outputs again from them.
 
 HTML, PDF and the rest stay on their current path until B3 has proved itself.
 
@@ -427,7 +469,7 @@ HTML, PDF and the rest stay on their current path until B3 has proved itself.
 - **B3 changes every Ghost body.** Ghost Markdown is now the author's text with parts replaced. Written from Pandoc's model, it would differ in line breaks and escapes even when it looks the same. The comparison has to be of the HTML that Ghost's renderer makes, for every stored essay, and every published post's fingerprint will need updating.
 - **Pandoc becomes required** for Ghost and `md`, which can run without it today.
 - **Pandoc's model can change** between versions. Each snapshot records its `pandoc-api-version`, and the source can always be resolved again.
-- **One operation can change live posts.** It accepts only a publishing app's server, and the app records each use with the person who asked for it.
+- **An instance can change live posts on its site.** Only a signed-in person can ask for that, and the app records who did. The same goes for iasp-mcp's operation for the essay site, which accepts only the app's server.
 - **Storage is still written more than once**: in the app, in Concept Clusters for lessons, and as files for manuscripts. The test cases keep them to the same rules.
 - **Losing a container could lose the originals.** Published text is also where it was published, but not its IASP source, drafts or history. The copies on Proxmox Backup Server are what protects them.
 

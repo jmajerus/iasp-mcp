@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { type DocumentCredit, readFrontMatter } from "./ai-credit.js";
 import { ghostCsl } from "./csl.js";
 import { PROJECT_ROOT } from "./db.js";
@@ -292,6 +293,8 @@ export async function renderGhostBody(
   options: GhostRenderOptions & { source?: string; markdown?: string; rootDir?: string; env?: NodeJS.ProcessEnv },
 ) {
   const env = options.env ?? process.env;
+  // Only the content is wanted. In the render folder, anyone on the network could read the last draft at /renders/.
+  const outputDir = mkdtempSync(join(tmpdir(), "iasp-ghost-"));
   const rendered = await renderDocument({
     source: options.source,
     markdown: options.markdown,
@@ -305,8 +308,8 @@ export async function renderGhostBody(
     env,
     formats: ["ghost"],
     returnContent: true,
-    outputDir: "ghost-publish",
-  });
+    outputDir,
+  }).finally(() => rmSync(outputDir, { recursive: true, force: true }));
   const artifact = rendered.artifacts.find((a) => a.format === "ghost");
   if (!artifact?.content) throw new ToolError("The ghost render produced no content.");
   return { rendered, artifact: artifact as typeof artifact & { content: string } };

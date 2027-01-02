@@ -1,6 +1,5 @@
 import {
   type GhostEssayTarget,
-  type GhostRenderOptions,
   ghostAdminApi,
   ghostBodySha256,
   ghostConfigFromEnv,
@@ -12,6 +11,7 @@ import {
   targetTag,
 } from "./ghost-publish.js";
 import { firstPersonWarning } from "./first-person.js";
+import type { GhostSource } from "./ghost-render.js";
 import { WHOLE_POST, firstTextDifference, type GhostPostSummary, getGhostPost, markdownCard, postSummary, visibleText } from "./ghost-rerender.js";
 
 /**
@@ -23,9 +23,8 @@ import { WHOLE_POST, firstTextDifference, type GhostPostSummary, getGhostPost, m
  * (its fingerprint), and nothing is written once either is another.
  */
 
-/** A version of a source, with all that changes how it renders. */
-export interface GhostVersion extends Omit<GhostRenderOptions, "bibliography"> {
-  markdown: string;
+/** A version of a source, and what it is for. */
+export interface GhostVersion extends GhostSource {
   for?: GhostEssayTarget;
   notFor?: GhostEssayTarget[];
 }
