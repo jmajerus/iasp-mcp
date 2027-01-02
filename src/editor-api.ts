@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import { type DB, PROJECT_ROOT } from "./db.js";
-import { EDITOR_JOBS, type EditorJob } from "./editor-jobs.js";
+import { EDITOR_JOBS, type WorkerJob } from "./editor-jobs.js";
 import type { WorkerRequest } from "./editor-worker.js";
 
 /**
@@ -40,6 +40,7 @@ export class EditorWorkers {
   constructor(
     private readonly database: string,
     private readonly limitMs = JOB_LIMIT_MS,
+    private readonly most = MAX_WORKERS,
   ) {}
 
   private start(): Worker {
@@ -59,9 +60,9 @@ export class EditorWorkers {
     return worker;
   }
 
-  async run(job: EditorJob, json: string): Promise<Answer> {
-    if (this.busy >= MAX_WORKERS) {
-      if (this.waiting.length >= MAX_WAITING) return refusal(503, "The editor service is busy; try again in a moment.");
+  async run(job: WorkerJob, json: string): Promise<Answer> {
+    if (this.busy >= this.most) {
+      if (this.waiting.length >= MAX_WAITING) return refusal(503, "The server is busy; try again in a moment.");
       await new Promise<void>((ready) => this.waiting.push(ready)); // whoever finishes hands over its place, still counted in `busy`
     } else this.busy++;
     const worker = this.idle.pop() ?? this.start();
@@ -77,7 +78,7 @@ export class EditorWorkers {
         const onMessage = (answer: Answer) => finish(answer, true);
         const onExit = () => finish(refusal(500, "The server failed to answer."), false);
         const timer = setTimeout(
-          () => finish(refusal(422, `The source took more than ${this.limitMs / 1000} seconds to read, so this was stopped.`), false),
+          () => finish(refusal(422, `The source took more than ${this.limitMs / 1000} seconds, so this was stopped.`), false),
           this.limitMs,
         );
         worker.on("message", onMessage).on("exit", onExit);

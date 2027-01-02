@@ -1,10 +1,10 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { openDb } from "./db.js";
-import { type EditorJob, runEditorJob } from "./editor-jobs.js";
+import { type WorkerJob, runEditorJob } from "./editor-jobs.js";
 
 /** One job at a time from editor-api.ts, which stops this thread when a job takes too long. */
 export interface WorkerRequest {
-  job: EditorJob;
+  job: WorkerJob;
   json: string;
   deadline: number;
 }

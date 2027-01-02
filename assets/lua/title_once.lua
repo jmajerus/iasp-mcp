@@ -1,5 +1,5 @@
 -- title_once.lua
--- For an HTML page, which shows the document's title above the text: a leading level-1 heading that says the same is left
+-- For HTML and PDF, which show the document's title above the text: a leading level-1 heading that says the same is left
 -- out, also when a wrapper such as `::: {.article}` is around it. Runs after title_from_first_heading.lua, which makes the
 -- title of that heading when the document gives none.
 

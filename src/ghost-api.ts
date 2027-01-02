@@ -5,7 +5,7 @@ import type { DB } from "./db.js";
 import { iaspEdition } from "./edition.js";
 import { type Answer, JSON_HEADERS, readBody, refusal } from "./editor-api.js";
 import { type GhostVersion, NotAsApproved, prepareGhostPost, publishGhostPost } from "./ghost-live.js";
-import { type GhostSource, renderGhostPost } from "./ghost-render.js";
+import { asSource, renderGhostPost, SENT_SOURCE } from "./ghost-render.js";
 import { ToolError } from "./queries.js";
 
 /**
@@ -17,19 +17,11 @@ import { ToolError } from "./queries.js";
 
 const TARGET = z.strictObject({ kind: z.enum(["catalogue", "puzzle"]), id: z.string().min(1) });
 const SHA256 = z.string().regex(/^[0-9a-f]{64}$/, "a fingerprint is 64 hexadecimal digits");
-const SOURCE = z.strictObject({
-  markdown: z.string().min(1),
-  stage: z.enum(["final", "draft"]).optional(),
-  csl: z.string().optional(),
-  bibtex_content: z.string().optional(),
-  credit: z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(["copyright", "titlepage", "inline", "none"]).optional() }).optional(),
-});
-const VERSION = SOURCE.extend({ for: TARGET.optional(), not_for: z.array(TARGET).optional() });
-const RENDER = z.strictObject({ version: SOURCE, live: z.strictObject({ version: SOURCE, markdown: z.string() }).optional() });
+const VERSION = SENT_SOURCE.extend({ for: TARGET.optional(), not_for: z.array(TARGET).optional() });
+const RENDER = z.strictObject({ version: SENT_SOURCE, live: z.strictObject({ version: SENT_SOURCE, markdown: z.string() }).optional() });
 const PREPARE = z.strictObject({ post_id: z.string().min(1), version: VERSION, live: z.strictObject({ version: VERSION, rendered_sha256: SHA256 }).optional() });
 const PUBLISH = z.strictObject({ post_id: z.string().min(1), updated_at: z.string().min(1), rendered_sha256: SHA256, version: VERSION.optional() });
 
-const asSource = ({ bibtex_content, ...rest }: z.infer<typeof SOURCE>): GhostSource => ({ ...rest, bibtexContent: bibtex_content });
 const asVersion = ({ not_for, ...rest }: z.infer<typeof VERSION>): GhostVersion => ({ ...asSource(rest), notFor: not_for });
 
 /** Changes nothing anywhere, so it needs no key. */

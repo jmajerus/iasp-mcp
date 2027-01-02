@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { AI_PLACEMENTS } from "./ai-credit.js";
 import { firstPersonWarning } from "./first-person.js";
 import { ghostBodySha256, ghostPostDetails, type GhostRenderOptions, renderGhostBody } from "./ghost-publish.js";
 import { firstTextDifference, visibleText } from "./ghost-rerender.js";
@@ -11,6 +13,16 @@ import { firstTextDifference, visibleText } from "./ghost-rerender.js";
 export interface GhostSource extends Omit<GhostRenderOptions, "bibliography"> {
   markdown: string;
 }
+
+/** The same, as an application sends it. */
+export const SENT_SOURCE = z.strictObject({
+  markdown: z.string().min(1),
+  stage: z.enum(["final", "draft"]).optional(),
+  csl: z.string().optional(),
+  bibtex_content: z.string().optional(),
+  credit: z.strictObject({ provenance: z.record(z.string(), z.unknown()), placement: z.enum(AI_PLACEMENTS).optional() }).optional(),
+});
+export const asSource = ({ bibtex_content, ...rest }: z.infer<typeof SENT_SOURCE>): GhostSource => ({ ...rest, bibtexContent: bibtex_content });
 
 /**
  * `live` is the version that the published post has, and the text it was published with. When that version comes out in
