@@ -22,6 +22,16 @@ interface Answer {
   html: string;
 }
 
+// Other tests make previews at the same time, and one here looks for what is left behind.
+const shared = process.env.TMPDIR;
+const temp = mkdtempSync(join(tmpdir(), "iasp-editor-test-"));
+process.env.TMPDIR = temp;
+afterAll(() => {
+  if (shared === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = shared;
+  rmSync(temp, { recursive: true });
+});
+
 // The first job starts a thread, and each preview starts Pandoc.
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -205,6 +215,21 @@ describe.skipIf(!detectToolchain().pandoc.available)("POST /api/editor/preview",
     }
   });
 
+  it("styles the boxes, and shows the title once", async () => {
+    const preview = (source: string) => call("preview", { source });
+    const { html } = await preview("# Tides\n\n::: note.reflexive\nA thought.\n:::\n");
+    // In a page that is read as HTML, a selector with a namespace finds nothing.
+    expect(html).toContain('[epub\\:type~="note"].reflexive {');
+    expect(html).not.toMatch(/\[epub\||@namespace/);
+    expect(bodyOf(html)).toMatch(/<div class="note reflexive" epub:type="note"/);
+    const titles = async (source: string) => bodyOf((await preview(source)).html).match(/<h1[^>]*>[^<]*/g)!.map((h) => h.replace(/<.*>/, ""));
+    expect(await titles("# Tides\n\nText.\n")).toEqual(["Tides"]);
+    expect(await titles("---\ntitle: Tides\n---\n\n::: {.article}\n\n# Tides\n\nText.\n\n# More\n\n:::\n")).toEqual(["Tides", "More"]);
+    // Another heading, or one further down, is part of the text.
+    expect(await titles("---\ntitle: Tides\n---\n\n# Ebb\n\nText.\n")).toEqual(["Tides", "Ebb"]);
+    expect(await titles("---\ntitle: Tides\n---\n\nText.\n\n# Tides\n")).toEqual(["Tides", "Tides"]);
+  });
+
   it("starts with the policy, ahead of anything from the source", async () => {
     const { html } = await call("preview", { source: '---\ntitle: Mine\nlang: "x\\"><script>"\nheader-includes: "<script>1</script>"\n---\n\nText.\n' });
     const policy = html.indexOf(`<meta http-equiv="Content-Security-Policy" content="${PREVIEW_POLICY}">`);
@@ -274,7 +299,7 @@ ${[`${outside}/secret.md`, "../secret.md", "package.json", "/etc/passwd"].map((p
     expect(answer.warnings).toEqual(["No credit line: the application sent no credit."]);
     expect(answer.html).toContain("human-work:curiosity");
     expect(heard).toEqual([]);
-    expect(readdirSync(tmpdir()).filter((f) => f.startsWith("iasp-preview-"))).toEqual([]);
+    expect(readdirSync(temp).filter((f) => f.startsWith("iasp-preview-"))).toEqual([]);
   });
 });
 
