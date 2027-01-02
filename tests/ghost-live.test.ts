@@ -156,6 +156,48 @@ describe("publishing", () => {
   });
 });
 
+describe("rendering for an application that has its own Ghost site", () => {
+  const render = (body: object) => call("render", body, {});
+  it("gives the finished post without a key, and asks no Ghost", async () => {
+    post = null;
+    const { status, body } = await render({ version: { markdown: NEW } });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ title: "The Tides", slug: "the-tides", excerpt: "Why the sea rises.", tags: ["Sea", "Moon"], changes_elsewhere: null, warnings: [], iasp: { renderer: null } });
+    expect(body.markdown).toContain("the Moon is why");
+    expect(body.rendered_sha256).toBe(ghostBodySha256(body.markdown));
+    const site = { GHOST_ADMIN_URL: env.GHOST_ADMIN_URL, GHOST_API_URL: env.GHOST_API_URL, GHOST_ADMIN_API_KEY: env.GHOST_ADMIN_API_KEY, GHOST_PUBLISH_KEY: env.GHOST_PUBLISH_KEY };
+    try {
+      for (const name of Object.keys(site)) delete env[name];
+      const routes = ghostRoutes(openDb(":memory:"), env);
+      const server = http.createServer(async (req, res) => void (await routes(req, res, req.url!, "lan")));
+      servers.push(server);
+      const res = await fetch(`${await listen(server)}/api/ghost/render`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ version: { markdown: NEW } }) });
+      expect([res.status, (await res.json()).markdown]).toEqual([200, body.markdown]);
+    } finally {
+      Object.assign(env, site);
+    }
+  });
+
+  it("says what the source doesn't give, and what readers should know", async () => {
+    const { body } = await render({ version: { markdown: "# Tides\n\nI saw the sea.\n" } });
+    expect(body).toMatchObject({ title: "Tides", excerpt: null, tags: null, warnings: [expect.stringContaining("I saw the sea.")] });
+  });
+
+  it("says where the published version comes out in other words now", async () => {
+    const live = { version: { markdown: OLD }, markdown: old };
+    expect((await render({ version: { markdown: NEW }, live })).body.changes_elsewhere).toBeNull();
+    expect((await render({ version: { markdown: NEW }, live: { ...live, markdown: old.replace("twice a day", "once a day") } })).body.changes_elsewhere).toMatchObject({ before: expect.stringContaining("once"), after: expect.stringContaining("twice") });
+  });
+
+  it("refuses what it can't render or doesn't know, and whoever is outside", async () => {
+    expect((await render({ version: { markdown: "No title.\n" } })).status).toBe(422);
+    // A post's tag for what it is for is only on the site set up here.
+    expect((await render({ version: { markdown: NEW, for: { kind: "catalogue", id: "tides" } } })).status).toBe(400);
+    via = "access";
+    expect((await render({ version: { markdown: NEW } })).status).toBe(403);
+  });
+});
+
 describe("who may ask", () => {
   it("is an application on the local network that has the key", async () => {
     for (const headers of [{}, { authorization: KEY }, { authorization: `Bearer ${"x".repeat(64)}` }] as Record<string, string>[]) expect((await call("publish", {}, headers)).status).toBe(401);
