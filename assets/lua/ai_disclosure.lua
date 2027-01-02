@@ -35,6 +35,8 @@ local function build_div(block)
   end
   if #content == 0 then return nil end
   local variant = (type(block.variant) == "string" and block.variant ~= "") and block.variant:lower() or "ai"
+  -- A credit that names only people, which is no note (BYLINE in src/ghost.ts).
+  if variant == "byline" then return pandoc.Div(content, pandoc.Attr("", { "byline" })) end
   return pandoc.Div(content, pandoc.Attr("", { "note", variant }, { ["data-iasp-ai-disclosure"] = "true" }))
 end
 

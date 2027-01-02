@@ -236,6 +236,45 @@ describe("POST /api/credit client", () => {
   });
 });
 
+describe("a credit that names only people", () => {
+  const person = { name: "Ana", kind: "human", valid: true, warnings: [] };
+  const lookup = (contributors: unknown[] | undefined, errors: string[] = [], warnings: { code: string }[] = []): CreditLookup => ({ response: { creditLine: "By Ana", contributors, warnings, errors } });
+  const variant = async (creditLookup: CreditLookup, markdown = "# T\n", credit: object | null = { provenance: {} }) => (await resolveAiDisclosure({ markdown, creditLookup, ...(credit && { credit: credit as never }) })).variant;
+
+  it("is no AI disclosure, unless anything about it is in doubt", async () => {
+    expect(await variant(lookup([person]))).toBe("byline");
+    for (const doubtful of [lookup([person, { ...person, kind: "ai" }]), lookup([{ ...person, warnings: ["x"] }]), lookup([{ ...person, valid: false }]), lookup([{ ...person, valid: undefined }]), lookup([person], ["x"]), lookup([person], [], [{ code: "x" }]), lookup([]), lookup(undefined)]) {
+      expect(await variant(doubtful), JSON.stringify(doubtful)).toBe("ai");
+    }
+  });
+
+  it("is one when the source states something about AI itself", async () => {
+    const source = (more: string) => `---\nprovenance:\n  contributors: [Ana]\nai-disclosure:\n  placement: titlepage\n${more}---\n\n# T\n`;
+    expect(await variant(lookup([person]), source(""), null)).toBe("byline");
+    expect(await variant(lookup([person]), source('  technical-note: "Checked with a model."\n'), null)).toBe("ai");
+    expect(await variant(lookup([person]), source('  statement: "Drafted with a model."\n'), null)).toBe("ai");
+  });
+
+  it("is a plain line in every format", async () => {
+    const block = { paragraphs: ["By Ana"], variant: "byline", position: "top" as const };
+    expect(renderGhostMarkdown("# T\n\nBody.\n", { mode: "md", disclosure: block })).toBe("# T\n\nBy Ana\n\nBody.\n");
+    expect(renderGhostMarkdown("# T\n\nBody.\n", { mode: "ghost", disclosure: block }).trim()).toMatch(/^By Ana\s+Body\.$/);
+
+    const server = createServer((_, res) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(lookup([person]).response)));
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const tmp = mkdtempSync(join(tmpdir(), "iasp-ai-credit-"));
+    try {
+      const env = { ...OFF, PROVENANCE_BASE: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+      const { artifacts } = await renderDocument({ markdown: "# T\n\nBody.\n", formats: ["html"], returnContent: true, outputDir: tmp, credit: { provenance: { contributors: ["Ana"] } }, env });
+      expect(artifacts[0].content).toMatch(/<div class="byline">\s*<p>By Ana<\/p>\s*<\/div>/);
+      expect(artifacts[0].content).not.toContain("data-iasp-ai-disclosure");
+    } finally {
+      server.close();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("placing the block", () => {
   const block = { paragraphs: ["By Claude (Opus 5.5)"], variant: "ai" };
 

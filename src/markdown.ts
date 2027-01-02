@@ -10,7 +10,7 @@ import {
   formatDisclosureLine,
   normalizeFenceLines,
   parseMarkdownFences,
-  wrapGhostBlock,
+  disclosureText,
 } from "./ghost.js";
 import { Document as YamlDocument, isMap as isYamlMap } from "yaml";
 import { type AiPlacement, frontMatterBlock, frontMatterDocument, readFrontMatter, resolveAiDisclosure } from "./ai-credit.js";
@@ -673,10 +673,7 @@ export async function manageAiDisclosure(args: AiDisclosureToolArgs) {
 
   const fm = readFrontMatter(markdown);
   const resolved = await resolveAiDisclosure({ markdown, legacy, legacyFromSidecar: true, env: args.env });
-  const style = NOTE_VARIANT_SPECS[resolved.variant]?.ghost ?? NOTE_VARIANT_SPECS.ai.ghost;
-  const previewHtml = resolved.paragraphs.length
-    ? wrapGhostBlock(resolved.paragraphs.join("\n\n"), style, false, ["note", resolved.variant]).trim()
-    : null;
+  const previewHtml = resolved.paragraphs.length ? disclosureText(resolved, "ghost").trim() : null;
 
   return {
     article: relative(rootDir, articlePath) || articlePath,
